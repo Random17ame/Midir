@@ -6,9 +6,13 @@ import { timeShiftEvidence, type TimeShiftCategory, type TimeShiftInterval } fro
 /** The independent personal-record index is computed only from saved, precise hits. */
 export const BURST_WINDOW_MS = 30_000;
 export const BURST_INDEX_KEY = 'midir_burst_leaderboard_v1';
-export const BURST_INDEX_VERSION = 5;
+export const BURST_INDEX_VERSION = 6;
+export const MIXED_BURST_BOARD = "Mixed";
 export const REDOUBLED_OFFENSIVE_SKILL_ID = 58009;
-export function isExcludedBurstSkill(skillId: number): boolean { return skillId === REDOUBLED_OFFENSIVE_SKILL_ID; }
+export const EXCLUDED_BURST_SKILLS: Readonly<Record<number,string>> = Object.freeze({
+  [REDOUBLED_OFFENSIVE_SKILL_ID]: 'Redoubled Offensive', 58100: 'Blast', 58101: 'Flare', 58104: 'Veil',
+});
+export function isExcludedBurstSkill(skillId: number): boolean { return Object.prototype.hasOwnProperty.call(EXCLUDED_BURST_SKILLS, skillId); }
 
 export interface BurstRecord {
   playerName: string;
@@ -285,7 +289,7 @@ export function rankBurstRecords(index: BurstIndex, arcanaName: string, category
   const bestByPlayer = new Map<string, BurstRecord>();
   for (const entry of Object.values(index.sessions)) {
     for (const record of entry.records) {
-      if (record.arcanaName !== arcanaName || record.timeShiftCategory !== category || !isValidBurstRecord(record)) continue;
+      if ((arcanaName !== MIXED_BURST_BOARD && record.arcanaName !== arcanaName) || record.timeShiftCategory !== category || !isValidBurstRecord(record)) continue;
       const key = normalizeBurstPlayerName(record.playerName);
       if (!key) continue;
       if (preferBurst(record, bestByPlayer.get(key))) bestByPlayer.set(key, record);

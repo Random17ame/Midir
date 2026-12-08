@@ -22,6 +22,22 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 ## Combat analysis and player progress
 
+- **Single-row Arcana selector (56.a):** Keep all eleven category buttons on one line; use full names, abbreviations or icons according to available panel width. Preserve accessible full names, selection and scoring. [^60]
+
+- **Mixed leaderboards (Midir 56):** Rank each character’s strongest eligible recorded burst across Arcana independently on each board, retaining the actual winning Arcana and v6 cache. Use compact Arcana buttons, support historical range and CSV, and provide concise cross-skill hit timing/frequency and damage similarities in Mixed comparison reports instead of detailed rotation differences. [^59]
+
+- **Comparison ordering and aligned hit patterns (55.e):** Use player selection order for comparison columns and pair choices; display unsigned damage differences in the leading player’s chart color, with neutral ties. Keep context and skill statistics aligned when reversed. Show the closest matching 10-second hit patterns, with optional non-overlapping matches. No scoring change. [^58]
+
+- **Fateweaver context (55.d):** Use one Fateweaver icon per player/enemy scope when each compared side has all four relevant aspects fully active or all absent; split mixed or partial coverage into individual rows. Omit Aspect of Focus from comparison while retaining recorded evidence. No scoring change. [^57]
+
+- **Compact buff/debuff panel (55.c):** Use embedded game icons in an expandable side panel, combine full-window pet debuffs and Brionac effects, and compact Vivace metrics when both primary values cover the window. Decode recorded BFO/Vivace bonus damage across the dashboard and HTML viewers; distinguish zero from missing strength. No scoring change. [^56]
+
+- **Recorded song strengths (55.b):** Decode March Song player movement speed from SPDPC and show Enduring Melody protective values together in one entry (provisional protective field mapping). Omit pet movement and regeneration from interpreted metrics, preserve raw metadata, and share the decoder across the condition dashboard, session viewer and both leaderboard exports. No scoring change. [^55]
+
+- **Focused leaderboard buff/debuff context (55.a):** Show only the requested combat effect categories; combine related intervals without overlap double-counting, distinguish player/enemy Fateweaver aspects and both Brionac effects, use a checkmark for full 30s coverage and a dash for absence. Display BFO/Vivace recorded strength rather than uptime and mark unknown March Song strength explicitly. Preserve underlying evidence and v6 scoring. [^54]
+
+- **Leaderboard comparison redesign (Midir 55):** Exclude Flare, Blast and Veil alongside Redoubled Offensive from both boards before choosing best windows; rebuild pre-v6 indexes. Retain raw passive hits with player-colored centers and red exclusion rings/slashes. Open comparison HTML on one row of selectable player previews; show an overlay and full details below, and carry selection into compact side-by-side analysis with a declared skill shorthand key. Report recorded boss/player active seconds within each burst, merge Purrling's Furious Charge variants, and consolidate condition context into tables with less central effects collapsed. Preserve ordinary session evidence and Time Shift classification. [^53]
+
 - **Per-player Time Shift overlay (54.a):** Show an optional checkbox only when the current encounter contains recorded Time Shift evidence for that player. Shade the recorded active interval in their scoped Arcana color, show use timestamps separately, and retain the existing Time Shift evidence and scoring contracts. Respect chart filters, encounter bounds and Private names. [^52]
 
 - **Time Shift boards and hit-based comparison refinement (Midir 54):** Separate Leaderboard and TS Burstboard for each Arcana, including historical searches. Any overlap with a recorded Time Shift use’s 40-second span qualifies only for TS Burstboard; preserve recorded condition-only evidence. Rebuild old indexes (v5). Export Time Shift observations and classification intervals for Companion. Compare damaging skill frequencies and order without inferring activations, restrict condition context to combat-relevant effects, retain rank-neutral descriptive feedback, and preprocess each player once for all comparison pairs. Preserve passive exclusion and ordinary combat evidence. [^51]
@@ -205,3 +221,19 @@ References identify relevant files in the Midir source, not specific commits. Th
 [^51]: Time Shift and hit-based analytics: [`timeShiftEvidence.ts`](front/src/utils/timeShiftEvidence.ts), [`burstLeaderboard.ts`](front/src/utils/burstLeaderboard.ts), [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burstContext.ts`](front/src/utils/burstContext.ts), [`burstConditions.ts`](front/src/utils/burstConditions.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), [`portableReport.ts`](front/src/utils/portableReport.ts), and the leaderboard, comparison and session-bundle regression suites.
 
 [^52]: Time Shift report overlay: [`portableReport.ts`](front/src/utils/portableReport.ts), [`session-bundle.test.cjs`](front/tests/session-bundle.test.cjs), and [`report-time-shift-browser.py`](front/tests/report-time-shift-browser.py).
+
+[^53]: Leaderboard viewer and passive scoring: [`burstLeaderboard.ts`](front/src/utils/burstLeaderboard.ts), [`burstContext.ts`](front/src/utils/burstContext.ts), [`burstConditions.ts`](front/src/utils/burstConditions.ts), [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), and the leaderboard, comparison and browser regression suites.
+
+[^54]: Focused comparison context: [`burstConditions.ts`](front/src/utils/burstConditions.ts), [`burstContext.ts`](front/src/utils/burstContext.ts), [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), and comparison/browser regression suites.
+
+[^55]: Music strength decoder and presentation: [`musicStrength.ts`](front/src/utils/musicStrength.ts), [`TargetConditionView.vue`](front/src/components/TargetConditionView.vue), [`portableReport.ts`](front/src/utils/portableReport.ts), [`burstContext.ts`](front/src/utils/burstContext.ts), [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), and music/comparison/bundle regression suites.
+
+[^56]: Context rail and bonus damage: [`burstContextIcons.ts`](front/src/utils/burstContextIcons.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), [`musicStrength.ts`](front/src/utils/musicStrength.ts), and comparison/music/bundle regression suites.
+
+[^57]: Fateweaver grouping: [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), [`burstContextIcons.ts`](front/src/utils/burstContextIcons.ts), and comparison/browser regression suites.
+
+[^58]: Selection order, damage gaps and aligned hit patterns: [`burstSegments.ts`](front/src/utils/burstSegments.ts), [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burst-comparison.test.cjs`](front/tests/burst-comparison.test.cjs), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), [`report-burst-analysis-browser.py`](front/tests/report-burst-analysis-browser.py).
+
+[^59]: Mixed categories and comparisons: [`PersonalBestsView.vue`](front/src/components/PersonalBestsView.vue), [`burstLeaderboard.ts`](front/src/utils/burstLeaderboard.ts), [`burstDateRange.ts`](front/src/utils/burstDateRange.ts), [`burstMixedAnalysis.ts`](front/src/utils/burstMixedAnalysis.ts), [`burstAnalysis.ts`](front/src/utils/burstAnalysis.ts), [`burstComparisonExport.ts`](front/src/utils/burstComparisonExport.ts), and mixed regression suites.
+
+[^60]: [`PersonalBestsView.vue`](front/src/components/PersonalBestsView.vue), [`burst-leaderboard.test.cjs`](front/tests/burst-leaderboard.test.cjs), and [`arcana-selector-browser.py`](front/tests/arcana-selector-browser.py).

@@ -38,24 +38,25 @@
       <v-btn value="with-time-shift">TS Burstboard</v-btn>
     </v-btn-toggle>
 
-    <v-slide-group v-model="selectedIndex" mandatory show-arrows class="mb-4 records-arcana-list">
-      <v-slide-group-item v-for="(arcana, i) in arcanas" :key="arcana.name" :value="i"
-        v-slot="{ isSelected, toggle }">
-        <v-chip class="mr-2 mb-2" size="large" :variant="isSelected ? 'flat' : 'tonal'"
-          :style="isSelected ? { backgroundColor: arcana.color, color: '#fff' } : {}"
-          @click="toggle">
-          <img v-if="arcana.icon" :src="arcana.icon" width="20" height="20" class="mr-2" alt="" />
-          {{ arcana.name }}
-        </v-chip>
-      </v-slide-group-item>
-    </v-slide-group>
+    <div class="mb-4 records-arcana-container">
+      <div class="records-arcana-list" role="group" aria-label="Leaderboard category">
+        <button v-for="(arcana, i) in arcanas" :key="arcana.name" type="button" class="records-arcana-button"
+          :aria-pressed="selectedIndex === i" :disabled="scanning || exporting" :title="arcana.name" :aria-label="arcana.name"
+          :style="{ '--arcana-accent': arcana.color }" @click="selectedIndex = i">
+          <img v-if="arcana.icon" class="records-arcana-icon" :src="arcana.icon" width="24" height="24" alt="" />
+          <svg v-else class="records-arcana-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4 19h16v2H2V3h2zm2-2v-5h4v5zm5 0V7h4v10zm5 0V3h4v14z" /></svg>
+          <span class="records-arcana-name" aria-hidden="true">{{ arcana.name }}</span>
+          <span class="records-arcana-short" aria-hidden="true">{{ arcana.name === MIXED_BURST_BOARD ? 'Mix' : arcana.name.split(' ').map(word => word[0]).join('') }}</span>
+        </button>
+      </div>
+    </div>
 
     <v-card class="records-card" elevation="0" variant="outlined" rounded="lg">
       <div class="d-flex align-center ga-3 px-4 pt-4 pb-3">
         <img v-if="selectedArcana?.icon" :src="selectedArcana.icon" width="35" height="35" alt="" />
         <div class="min-w-0 flex-grow-1">
           <div class="font-weight-bold text-h6">{{ selectedArcana?.name || 'Arcana' }}</div>
-          <div class="text-caption text-medium-emphasis">One personal record per character</div>
+          <div class="text-caption text-medium-emphasis">{{ selectedArcana.name === MIXED_BURST_BOARD ? 'Best eligible burst across all Arcana per character' : 'One personal record per character' }}</div>
         </div>
         <span class="text-caption text-medium-emphasis">{{ ranked.length }} {{ ranked.length === 1 ? 'player' : 'players' }}</span>
       </div>
@@ -93,9 +94,12 @@
               :aria-label="`Compare ${record.playerName}`" @update:model-value="toggleCompared(record.playerKey, !!$event)" /></td>
             <td class="text-medium-emphasis">{{ i + 1 }}</td>
             <td class="font-weight-medium">{{ record.playerName }}
+              <div v-if="selectedArcana.name === MIXED_BURST_BOARD" class="text-caption d-flex align-center ga-1" :style="{ color: arcanaByName.get(record.arcanaName)?.color }">
+                <img v-if="arcanaByName.get(record.arcanaName)?.icon" :src="arcanaByName.get(record.arcanaName)?.icon" width="18" height="18" alt="" />{{ record.arcanaName }}
+              </div>
               <div class="text-caption text-medium-emphasis d-sm-none">{{ formatSessionDate(record) }}</div>
             </td>
-            <td class="text-right font-weight-bold" :style="{ color: selectedArcana?.color }"
+            <td class="text-right font-weight-bold" :style="{ color: arcanaByName.get(record.arcanaName)?.color }"
               :title="`${formatNumber(record.damage)} damage · ${record.hits} observed hits · ${formatTimestamp(record.startMs)}`">
               {{ formatNumber(record.damage) }}
             </td>
@@ -128,13 +132,15 @@ import { listArcanaIdentities } from '@/utils/arcanaEncounter';
 import { skillNameMap, condNameMap } from '@/store';
 import { prepareBurstComparison, downloadBurstComparisonHTML, BurstRecordMismatchError, type ComparisonPlayer } from '@/utils/burstComparisonExport';
 import {
-  BURST_INDEX_KEY, burstSessionSignature, computeSessionBursts,
+  BURST_INDEX_KEY, MIXED_BURST_BOARD, burstSessionSignature, computeSessionBursts,
   loadBurstIndex, newBurstIndex, rankBurstRecords, retainAvailableBurstSessions,
   type BurstIndex, type BurstRecord
 } from '@/utils/burstLeaderboard';
 import { buildBurstRangeIndex, resolveBurstDateRange, burstRangeLabel, burstRangeFilename, buildBurstRangeCsv, sessionsInBurstRange, type ResolvedBurstDateRange } from '@/utils/burstDateRange';
 
-const arcanas = listArcanaIdentities();
+const arcanaIdentities = listArcanaIdentities();
+const arcanas = [...arcanaIdentities, { name: MIXED_BURST_BOARD, color: '#a8bdd6', icon: '' }];
+const arcanaByName = new Map(arcanaIdentities.map(a => [a.name, a]));
 const selectedIndex = ref(0);
 const timeShiftCategory = ref<TimeShiftCategory>('without-time-shift');
 const selectedArcana = computed(() => arcanas[selectedIndex.value] || arcanas[0]);
@@ -451,7 +457,28 @@ onUnmounted(() => { isUnmounted = true; runId++; });
 .range-date { flex: 0 1 210px; min-width: 150px; }
 .records-view { max-width: 1240px; margin: 0 auto; }
 .records-card { background: rgba(30, 39, 53, .55); }
-.records-arcana-list :deep(.v-slide-group__content) { padding-bottom: 2px; }
+/* Measure the actual available panel width, not the browser viewport. The
+   eleven categories always occupy one row; only their labels change. */
+.records-arcana-container { container: arcana-selector / inline-size; min-width:0; }
+.records-arcana-list { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:2px; min-width:0; }
+.records-arcana-button { display:flex; align-items:center; justify-content:center; gap:3px; min-width:0; min-height:44px; padding:3px 1px; border:1px solid rgba(160,181,205,.26); border-radius:6px; background:rgba(90,115,146,.12); color:inherit; font-size:.72rem; line-height:1.15; text-align:center; }
+.records-arcana-icon { display:block; width:min(24px,100%); height:auto; aspect-ratio:1; flex-shrink:1; object-fit:contain; }
+.records-arcana-name, .records-arcana-short { display:none; }
+.records-arcana-button[aria-pressed="true"] { border-color:var(--arcana-accent); box-shadow:inset 0 -3px var(--arcana-accent); background:rgba(130,155,185,.25); }
+.records-arcana-button:hover:not(:disabled) { background:rgba(130,155,185,.22); }
+.records-arcana-button:focus-visible { outline:2px solid #b6dafe; outline-offset:-2px; }
+.records-arcana-button:disabled { opacity:.55; }
+@container arcana-selector (min-width:650px) {
+  .records-arcana-list { gap:4px; }
+  .records-arcana-button { padding:4px 3px; }
+  .records-arcana-short { display:block; white-space:nowrap; font-weight:600; }
+}
+@container arcana-selector (min-width:1100px) {
+  .records-arcana-list { gap:6px; }
+  .records-arcana-button { flex-direction:column; min-height:62px; padding:4px 3px; }
+  .records-arcana-short { display:none; }
+  .records-arcana-name { display:block; min-width:0; max-width:100%; overflow-wrap:normal; }
+}
 .records-table { background: transparent; }
 .records-table :deep(th) { color: rgba(210, 219, 230, .75); }
 .records-table :deep(td), .records-table :deep(th) { padding: 10px 12px; }

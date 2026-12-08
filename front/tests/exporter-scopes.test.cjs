@@ -82,6 +82,7 @@ const encounterList=[
   {id:'g2',label:'Gate 2 — Bronntanas · Attempt 1',entityIds:['g2'],start:150,end:165,hp:[],phases:[],clear:'observed-zero-hp'}
 ];
 const portable=load('portableReport.ts', {
+  './musicStrength':load('musicStrength.ts',{}),
   './timeShiftEvidence':load('timeShiftEvidence.ts',{}),
   './reportPlayers':load('reportPlayers.ts',{'./enemyScatter':{identifyBossScatterSources:()=>new Map()}}),
   './petLabels':{PET_DAMAGE_SKILL_ID:9999,PET_DAMAGE_SKILL_LABEL:'Pets',petEventLabel:()=> 'Pets'},

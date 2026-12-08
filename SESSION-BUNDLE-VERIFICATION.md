@@ -84,3 +84,48 @@ Reproduce with the installed frontend test dependencies: from `front/`, run `MID
 - Targeted strict TypeScript checks passed using minimal external declarations.
   No backend or leaderboard scoring changes. Production build still requires
   supported Node; installed Companion and real historical game captures unverified.
+
+## Midir 55 — leaderboard redesign
+
+- All eleven frontend suites passed, including an independent 120-recording brute-force comparison with all four passive IDs, both-board export matching, passive-only rejection, exact window durations versus hit exposure, union of condition IDs 912/913, and neutral five-player report generation.
+- Standalone and sandboxed mobile Chromium: real player-preview taps, same-row previews, selected-only overlay, red-slash glyph ownership and passive tooltips, comparison pair carryover, seconds/alias table, independent skill/hit highlights and clearing. Desktop Chromium inspected at 1440px; comparison pair selector contains all ten pairs when five players selected.
+- Ordinary report browser regressions passed for touch/Pall, Time Shift, music and Private/Split Report, including sandboxed viewers. Session-bundle tests passed (manifest exporterVersion 55); ordinary combat evidence and schema unchanged.
+- Targeted strict TypeScript checking of the comparison exporter and its imported source modules passed with minimal external declarations. Full Vue template typechecking and production build remain unverified: Node 22.16.0 is below the enforced security gate. The Go 1.24.4 download failed in the offline environment; no Go changes or integrated Go rerun. Installed Windows application, real gameplay re-export and actual Companion importer remain unverified. Preview is fictional synthetic evidence, not a rescored copy of the supplied historical comparison HTML.
+
+## Midir 55.a — focused leaderboard context
+
+- All eleven frontend suites passed. New fixtures verify overlapping same-scope and cross-scope interval unions, both Brio channels, separate enemy/player aspects, Pet Amp/Lightning and Balloon variants, no ordinary Death Mark row, grouped damage increases, known BFO/Vivace strength, and unknown versus absent March Song.
+- Standalone and sandboxed mobile Chromium passed the selection, comparison and independent highlight regressions, including full-window checkmarks, absent dashes, unknown strength and numeric song values. Desktop report rendered at 1440px. Targeted strict TypeScript checking passed with minimal external declarations.
+- Session bundle tests passed with exporter version 55.a. No scoring/cache version change or Go changes. Full production build, full Vue typechecking, Go suite, installed application and real gameplay/Companion compatibility were not rerun; current Node is below the source security gate. Group mappings are based on the bundled registry, not newly verified game captures. March Song strength mapping remains unknown.
+
+## Midir 55.b — song strengths
+
+- All eleven frontend suites passed against 55.b; baseline ordinary combat payload, including raw music metadata, matches 55.a except exporter version. New fixtures cover SPDPC multiplier conversion, missing and invalid metadata, zero strength, window-weighted averaging, conflicting overlap, protective fields and omitted pet/regeneration metrics.
+- Standalone and sandboxed mobile Chromium music and comparison tests passed, including one Enduring Melody row, March Song strength, partial protective metadata, BFO/Vivace values, selected-player interactions and music tooltip privacy. Targeted strict TypeScript checks of comparison and portable exporter dependency graphs passed with external declarations.
+- Two historical recordings supplied the numeric keys. The user confirmed the expected player-speed ranges; protective-stat label/unit interpretation remains provisional. No source recording data or personal names were added to fixtures. No Go or scoring/cache changes. Full supported-toolchain build, Vue template typechecking, Go tests and installed application verification remain outstanding.
+
+## Midir 55.c — compact context and bonus damage
+
+- All eleven frontend suites passed; new fixtures verify direct bonus percentage decoding, explicit zero vs missing, known-duration weighting, and ordinary metadata preservation.
+- Standalone and sandboxed Chromium mobile comparison and music browser checks passed, including expand/collapse names, icons, full pet/Brio grouping, partial pet groups, full/split Vivace, bonus values and existing selection/highlight controls. Desktop screenshot reviewed.
+- Targeted strict TypeScript check passed with existing minimal external declarations. Full production build, Vue template typecheck, integrated Go suite and installed application remain unverified; supported build toolchains unavailable. No build gate bypass.
+
+## Midir 55.d — Fateweaver context
+
+- All eleven frontend regression suites passed; synthetic fixtures verify full versus absent, full versus full, mixed missing/partial aspect coverage and exclusion of Focus from comparative findings while preserving its grouped and per-ID evidence.
+- Standalone and sandboxed mobile Chromium comparison tests passed, including single Fateweaver icon, scope isolation, individual aspect fallback, selection, and existing context and scatter controls. Targeted strict TypeScript checks passed with minimal external declarations.
+- No scoring/cache, Go or ordinary evidence changes beyond exporter version. Full production build, Vue template typechecking, integrated Go suite and installed application remain unverified (supported toolchains unavailable).
+
+## Midir 55.e — selection order and aligned hit patterns
+
+- All eleven frontend suites passed, including pair-preprocessing parity and new half-second offset search fixtures: 12.5s shifted identical patterns at different damage magnitudes, half-open endpoints, passive/use exclusion, repeated and simultaneous hits, reversed order, sparse evidence and non-overlapping extra matches.
+- Standalone and sandboxed mobile Chromium passed selection order, reselection, pair reversal (skill statistics, context, colored absolute damage gaps and segment timelines), scrollable ten-second bins and expandable additional matches; desktop comparison screenshot inspected. Targeted strict TypeScript check passed using existing minimal external declarations.
+- No scoring/cache changes, Go changes or ordinary evidence changes beyond exporter version. Full supported-toolchain production build, Vue template typecheck, integrated Go suite, installed Windows application and real gameplay/Companion validation remain unverified. Preview is synthetic and does not contain submitted player identities.
+
+## Midir 56 — Mixed boards
+
+All eleven frontend suites passed, including historical mixed reranking, actual Arcana CSV, exact export winner, distinct TS categories, material cross-skill timing/damage matches, exclusions and no-match behavior. Targeted strict TypeScript checks passed with minimal external declarations. Chromium standalone and sandboxed mobile tests passed for Mixed and existing 55.e comparisons, including pair reversal, actual Arcana labels and no-match UI. The production Vue application and new category-grid rendering were not run because the supported Node toolchain is unavailable; Go and installed Windows builds were not tested. No source changes outside frontend/docs.
+
+## Midir 56.a — single-row category selector
+
+All eleven frontend regression suites passed. Chromium layout regression used the actual scoped selector CSS, registry names/colors and bundled icon assets in a static DOM equivalent of the Vue selector. At panel widths 220, 288, 320, 480, 649, 650, 900, 1099, 1100 and 1192 CSS px, all eleven buttons stayed in one row without horizontal overflow, icons loaded, label modes changed at the intended breakpoints, and full accessible names remained available. A 320px touch viewport accepted a tap on Mixed. This test does not mount Vue or verify its selection state; production compilation, full Vue typechecking and installed application rendering remain unverified. No change to scoring v6, rankings, raw evidence or report payloads apart from the exporter version.

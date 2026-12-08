@@ -44,7 +44,7 @@ const {
   assignedHits
 } = load('burstLeaderboard');
 assert.equal(BURST_WINDOW_MS, 30000);
-assert.equal(BURST_INDEX_VERSION, 5);
+assert.equal(BURST_INDEX_VERSION, 6);
 const base = 1790000000000;
 const sec = base / 1000;
 const hit = (ms, damage, skillId = 1, targetId = 'boss') =>
@@ -204,6 +204,21 @@ async function testRanges() {
   assert.equal(ranked.find(r=>r.playerName==='Player Two').damage,600);
   assert(!ranked.some(r=>r.playerName==='Player Three'||r.playerName==='Deleted'));
   assert.equal(rankBurstRecords(result.index,'Sacred Guardian')[0].damage,800);
+  const mixed=rankBurstRecords(result.index,'Mixed');
+  assert.equal(mixed.find(r=>r.playerName==='Player One').damage,800);
+  assert.equal(mixed.find(r=>r.playerName==='Player One').arcanaName,'Sacred Guardian');
+  assert.equal(mixed.filter(r=>r.playerName==='Player One').length,1);
+  assert.equal(rankBurstRecords(result.index,'Mixed','with-time-shift')[0].damage,750);
+  assert.equal(rankBurstRecords(all,'Mixed','with-time-shift')[0].damage,9000);
+  assert(buildBurstRangeCsv(mixed,'Mixed',range).includes('"Sacred Guardian"'));
+  assert.equal(rankBurstRecords(loadBurstIndex(JSON.stringify(result.index)),'Mixed')[0].damage,mixed[0].damage);
+  assert.doesNotMatch(ui,/<v-slide-group/);
+  assert.match(ui,/records-arcana-button/);
+  assert.match(ui,/grid-auto-flow:column/);
+  assert.match(ui,/grid-auto-columns:minmax\(0,1fr\)/);
+  assert.match(ui,/@container arcana-selector/);
+  assert.match(ui,/:aria-label="arcana.name"/);
+  assert.doesNotMatch(ui,/\.records-arcana-list[^{}]*\{[^}]*grid-template-columns/);
   assert.equal(rankBurstRecords(result.index,arc,'with-time-shift')[0].damage,750);
   assert.equal(rankBurstRecords(all,arc,'with-time-shift')[0].damage,9000);
   assert.equal(JSON.stringify(all),original,'primary index stays untouched');
@@ -270,7 +285,7 @@ const twoBoardIndex=newBurstIndex();twoBoardIndex.sessions['ts.ndjson']={signatu
 assert.equal(rankBurstRecords(twoBoardIndex,arc,TS)[0].damage,3100);
 assert.equal(rankBurstRecords(twoBoardIndex,arc,BASE)[0].damage,2100);
 assert.equal(rankBurstRecords(loadBurstIndex(JSON.stringify(twoBoardIndex)),arc,TS)[0].damage,3100);
-assert.equal(Object.keys(loadBurstIndex(JSON.stringify({...twoBoardIndex,version:4})).sessions).length,0);
+assert.equal(Object.keys(loadBurstIndex(JSON.stringify({...twoBoardIndex,version:5})).sessions).length,0);
 assert.match(ui,/>Leaderboard<\/v-btn>/);assert.match(ui,/>TS Burstboard<\/v-btn>/);
 // A second player's unassisted record must never inherit another player's TS.
 const other=withTS([[95000,300]],[]);other.id='other';other.name='Another Example Player';
@@ -283,8 +298,8 @@ let seed=421;
 const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;};
 for(let n=0;n<120;n++){
   const p=withTS(Array.from({length:35},()=>[Math.floor(random()*160)*1000,1+Math.floor(random()*1000)]),[Math.floor(random()*140000),Math.floor(random()*140000)]);
-  for(let j=0;j<p.damageEvents.length;j++)if(random()<0.2)p.damageEvents[j].skillId=58009;
-  const hits=p.damageEvents.filter(h=>h.skillId!==58009).sort((a,b)=>a.atMs-b.atMs);
+  for(let j=0;j<p.damageEvents.length;j++)if(random()<0.2)p.damageEvents[j].skillId=[58009,58100,58101,58104][j%4];
+  const hits=p.damageEvents.filter(h=>![58009,58100,58101,58104].includes(h.skillId)).sort((a,b)=>a.atMs-b.atMs);
   const expected={};const spans=tsTools.timeShiftEvidence(p);
   for(const h of hits){const category=spans.some(([lo,hi])=>h.atMs<hi&&h.atMs+30000>lo)?TS:BASE;
     const damage=hits.filter(x=>x.atMs>=h.atMs&&x.atMs<h.atMs+30000).reduce((sum,x)=>sum+x.damage,0);
@@ -293,4 +308,4 @@ for(let n=0;n<120;n++){
   const actual=categories(p);assert.equal(actual.length,Object.keys(expected).length);
   for(const r of actual){assert.equal(r.damage,expected[r.timeShiftCategory].damage);assert.equal(r.startMs,expected[r.timeShiftCategory].startMs);}
 }
-console.log('Midir 54: Time Shift overlap and exact boundaries, dual winners, player isolation, condition fallback, cache v5, 120 independent scoring comparisons passed.');
+console.log('Midir 54: Time Shift overlap and exact boundaries, dual winners, player isolation, condition fallback, cache v6, 120 independent scoring comparisons passed.');

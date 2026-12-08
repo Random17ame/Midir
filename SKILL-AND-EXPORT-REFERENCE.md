@@ -1,4 +1,4 @@
-# Skill Recording & Portable Export — Developer Reference (Midir-54.a)
+# Skill Recording & Portable Export — Developer Reference (Midir-56.a)
 
 **Purpose:** Current data contract and best-supported packet interpretations for the Companion. This document describes **what the source does now**, rather than every experiment that led here. Superseded hypotheses are omitted, and unverified dungeon/packet interpretations are marked explicitly. Build success alone does not validate inferred gameplay mechanics.
 
@@ -152,16 +152,17 @@ production build and installed-app testing remain unverified (available Node
 22.16.0 does not meet the existing security baseline). No Go source changed;
 Go regression tests were not rerun.
 
-### Leaderboard scoring and descriptive hit comparison (Midir 53–54)
+### Leaderboard scoring and descriptive hit comparison (Midir 53–55)
 
-**Redoubled Offensive (58009)** is excluded from the eligible boss hit stream
-before selecting each 30,000 ms window and counting damage/hits. Its presence
-does not invalidate a window. Only excluded damage cannot create a record.
-Retain its actual in-window hits in muted violet in comparison HTML, flagged
-`excluded: true` in `burst-data`; omit those values from scored totals and
-analytical comparisons. Ordinary reports, saved evidence and live damage are
-unchanged. Do not normalize scores or hit frequency for short encounters,
-invulnerability or gaps: compare the actual winning windows.
+**Leaderboard-only passive exclusion (55):** Redoubled Offensive (58009),
+Blast (58100), Flare (58101), and Veil (58104) are excluded before selecting
+each 30,000 ms window and counting scored damage/hits, on both boards. An
+excluded-only window cannot create a record. Retain actual in-window boss hits
+in comparison HTML and `burst-data` as `excluded: true`, using a grey body, red
+ring/slash and normal player-color center in the overlay and previews (normal
+skill color in detailed individual charts). Excluded skills are omitted from
+analytical comparisons, not ordinary session reports, capture, or Companion
+combat evidence. Do not normalize scores for short encounters or downtime.
 
 **Time Shift (Midir 54).** The bundled registries identify skill 58005 and
 player condition 487. The existing precise observed activation stream supplies
@@ -187,7 +188,7 @@ to Leaderboard. These are evidence-based classification rules, not a guarantee
 of complete capture; out-of-combat uses or absent packets may be missing.
 Neither remaining charges nor actual cooldown resets have a verified mapping.
 
-Index/scoring version **5** invalidates pre-54 caches. **Update Leaderboards**
+Index/scoring version **6** invalidates pre-55 caches. **Update Leaderboards**
 reindexes saved sessions; do not numerically migrate old scores. Retain the best
 eligible hit-anchored window per recording/player/Arcana/category and rank each
 board separately. Historical date searches use the same independent categories
@@ -204,7 +205,7 @@ Include each selected player, including empty arrays. Preserve original
 `skillUseEvents`, `skillObservations`, conditions and combat payloads. Manifest
 `dataSchemas.timeShift` is optional version 1. Scope and privacy behavior are
 unchanged. Comparison-only `burst-data` adds `timeShiftSchemaVersion: 1`,
-`timeShiftCategory`, `timeShiftLabel`, `scoringVersion: 5` and each player's
+`timeShiftCategory`, `timeShiftLabel`, `scoringVersion: 6` and each player's
 `timeShiftCategory` and `timeShift` object. That object is limited to evidence
 relevant to the winning window, retaining untrimmed timestamps including
 pre-window uses. Do not interpret it as full recording evidence. Companion
@@ -260,15 +261,36 @@ manifest or Companion Time Shift schema v1.
   allowlist is intentionally extensible, not an exhaustive damage formula.
   Absent condition history counts as zero active coverage, per product policy.
   Unknown numeric strength remains unknown, not 0%. BFO uses MCMBAMAX; Vivace
-  uses LSMA/MFCP; March Song and Enduring Melody remain presence-only. Use
+  uses LSMA/MFCP; March Song uses (SPDPC − 1) × 100 for walk speed, and Enduring Melody uses the recorded protective fields (provisional mapping). Use
   duration-weighted known music values and recorded coverage; do not treat
-  conflicting overlapping values as known. Compare boss exposure at eligible
-  hit timestamps, not inferred damage multipliers. Music strength differences
-  >=5 percentage points with >=5s known coverage both sides, and coverage or
-  exposure differences >=10 points, qualify as material. When hit strength
+  conflicting overlapping values as known. As of 55, compare recorded active seconds rather than percentages of hits or
+  time. Add `activeMs` to comparison-only player/target condition entries;
+  preserve `percent` (player coverage or boss hit exposure) as separate evidence.
+  Clip to the winning 30s window and recognized encounter end; target durations
+  additionally clip to the lifespan of exact boss entities receiving eligible
+  hits. Union overlapping intervals across those entities, never adds. Merge
+  explicit alias IDs 912/913 into 912 before counting coverage or exposure;
+  do not merge unrelated equal names. A recorded interval with zero exposed
+  hits can have nonzero duration. Missing history remains zero recorded coverage;
+  absent/late removals and second-level condition precision remain limitations.
+  Music strength differences >=5 percentage points with >=5s known coverage
+  both sides and duration differences >=3s qualify as material. Recorded song
+  presence differences may also be material without assigning a numeric strength.
+  As of 55.a, the comparison uses exact grouped durations; old contexts lacking
+  grouped evidence cannot establish a group duration. Never convert historical
+  boss hit exposure to seconds. When hit strength
   differs but recorded condition context is comparable and boss race matches,
   report a likely gear/build difference; gear itself is not verified. Different
   or unknown bosses remain a contextual distinction. No causal damage model.
+- The standalone viewer starts with all player previews in one row, none selected.
+  Preview taps select/deselect; All/Clear controls are explicit. Selected-player
+  full charts/skill rows and the shared overlay appear below. Compare uses the
+  same selection, filters the pair list, and recalculates shared sequences using
+  additive `analysis.sequenceEvidence` (per-player skills and recorded gap pairs
+  in ms; not activations). Declare unique skill abbreviations with full-name key.
+  Skill table highlights material hit-count differences, condition table replaces
+  duplicated prose; the requested grouped context is visible and other allowlisted
+  conditions remain in the payload but are not rendered. Retain existing payload notes for compatibility.
 - Preprocess each player's skill stats, noncritical medians and ordered hit
   patterns once; reuse them for all pairs and shared sequence summaries.
   Condition context construction and sorted exposure sweeps are separated
@@ -491,11 +513,80 @@ Standalone HTML encounter recognition continues to show the observed bosses with
 
 The existing NDJSON condition enable event (ID 4), condition disable (ID 5) and entity appearance snapshots supply song state. The publisher already retains changed normalized metadata; volatile `SBT` is excluded by existing normalization. The new music-only `recordMusicApplication` closes a previous interval at a changed metadata observation and begins the replacement at that timestamp. Unchanged metadata refreshes retain a contiguous interval; same-second replacements use the latest observed value, because condition event timestamps have second precision. No other song is removed by inference. Explicit observed disable events and existing combat-window clipping define the interval ends. Missing disable packets may leave a condition represented up to the window end; no fixed song duration is assumed. The recorded DisableAt field is not used to predict expiry in this reconstruction. Raw events, identity, damage, skill-use evidence and other condition semantics remain intact.
 
-| ID | Song | Known percentage metadata |
+| ID | Song | Interpreted numeric metadata |
 |---|---|---|
-| 680 | Battlefield Overture | `MCMBAMAX` maximum attack |
-| 192 | Vivace | `LSMA` magic attack; `MFCP` casting speed |
-| 193 | March Song | No verified percentage mapping |
-| 681 | Enduring Melody | No verified percentage mapping |
+| 680 | Battlefield Overture | `MCMBAMAX` maximum attack; `MCMBBD` bonus damage |
+| 192 | Vivace | `LSMA` magic attack; `MFCP` casting speed; `MCMLSSBBD` bonus damage |
+| 193 | March Song | `SPDPC` player movement multiplier; `(value − 1) × 100` |
+| 681 | Enduring Melody | `MCMPD` defense, `MCMPP` protection, `MCMPMD` magic defense, `MCMPMP` magic protection (provisional labels/units) |
 
-The existing `companion.players[].conditions` fields (`conditionId`, session-relative `start`/`end`, `metadata`, `attackerId`, `evidence`) are unchanged. Values in known numeric metadata fields are displayed as recorded percentages, without conversion to inferred damage multipliers. Unmapped or missing values display Percentage unavailable; do not treat as zero. The viewer clips intervals to the current encounter and zoom viewport, allocates tracks from actual simultaneous overlap, and displays one selected player's timeline at a time. Three simultaneous songs are supported; additional observed overlaps are not truncated. The control is inside the expanded player breakdown; the chart uses the same horizontal coordinates as the damage scatter. Private reports use masked display labels in the timeline and its tooltips. Older NDJSON logs can be re-exported to recover recorded replacements; previously exported HTML and missing event evidence cannot be repaired retroactively.
+The existing `companion.players[].conditions` fields (`conditionId`, session-relative `start`/`end`, `metadata`, `attackerId`, `evidence`) are unchanged. The shared decoder in `musicStrength.ts` preserves BFO/Vivace numeric percentages, converts March Song movement multipliers to percentage increases, and displays Enduring Melody protective fields as recorded numeric values without a percent suffix. Missing values are unknown; do not treat as zero. The viewer clips intervals to the current encounter and zoom viewport, allocates tracks from actual simultaneous overlap, and displays one selected player's timeline at a time. Three simultaneous songs are supported; additional observed overlaps are not truncated. The control is inside the expanded player breakdown; the chart uses the same horizontal coordinates as the damage scatter. Private reports use masked display labels in the timeline and its tooltips. Older NDJSON logs can be re-exported to recover recorded replacements; previously exported HTML and missing event evidence cannot be repaired retroactively.
+
+### Focused leaderboard context (55.a)
+
+Comparison-only `context.groupedConditions` adds `{key, activeMs}` entries,
+formed by unioning clipped intervals across the explicitly listed member IDs
+and scopes in `burstConditions.ts`. It is not a new damage formula, source
+attribution mechanism or ordinary session schema. The raw per-ID context
+entries, target hit exposure, music evidence and original recording remain
+available. Scope-specific mappings are:
+
+- Boss: Purrling 912/913; Pet Lightning 392/504; Pet Amp 716/721;
+  KartRider Balloon 594/598; Physical Debuff 182/351/1164; Magic Debuff
+  1092/351/1165; Brio Protection 1093 and Magic Protection 1094 separately;
+  Pall 803; enemy Aspect of Might/Fortification/Swiftness/Focus/Reversal
+  511–515 separately. Generic condition names do not establish a specific caster
+  or skill origin (including Fateweaver, pet variants and generic debuffs).
+- Damage Amp unions player Death Mark Damage Increase 437 with target Support
+  Shot 129 and generic Increased Damage Taken 1166. Death Mark 426 alone is
+  not counted in this group.
+- Player: Physical/Alchemic/Magic Increase 1016/1045/1046/906/1150, and player
+  Aspects 511–515 separately. Cross-scope and same-scope overlaps count once
+  per group. Smokescreen can contribute to both physical and magic categories;
+  categories are not additive. Mappings are based on bundled condition names
+  and the requested group definitions, not newly verified live packets.
+
+Only these groups and BFO (MCMBAMAX), Vivace (LSMA, MFCP), March Song and Enduring Melody strength
+are rendered in the comparison table; groups absent for both sides are omitted.
+Music strength rows never show uptime or a checkmark instead of a known
+percentage or protective value. A recorded song with no recognized numeric metric is shown as `?`; an absent effect is `—`. A checkmark is reserved for an exact full
+30,000 ms duration, not rounded near-full coverage or a shorter encounter.
+Partial durations are seconds. There is no redundant condition list or delta
+column; material differences are highlighted in the two player columns.
+No change to cache/scoring version 6, Time Shift classification or Companion evidence schema. Normal HTML music presentation is updated in 55.b.
+
+### March Song and Enduring Melody (55.b)
+
+Two supplied historical recordings contained `SPDPC` and `SPDPET` on condition 193; observed player multipliers 1.6188 and 1.735 convert to 61.88% and 73.5%, consistent with the user-confirmed in-game buff ranges. No direct tooltip screenshot was supplied. Only `SPDPC` is interpreted for display. Condition 681 contained `MCMPD`, `MCMPP`, `MCMPMD`, `MCMPMP` alongside regeneration fields. The protective labels follow the apparent metadata identifiers; exact stat units and tooltip correspondence remain provisional. Do not attach a percent suffix or infer a damage formula. Pet movement and stamina/mana regeneration are omitted from interpreted metrics, not removed from recorded metadata or Companion evidence.
+
+The live condition view retains its highest-uptime metadata selection; the ordinary HTML timeline shows individual recorded interval strengths; burst context uses duration-weighted known values clipped to the selected window, excluding ambiguous overlapping or missing metadata. Enduring Melody retains four independent numeric metrics in comparison JSON but renders one row with Def / Prot and MDef / MProt pairs. Missing fields show `?`, absent song `—`. The existing 5 percentage-point significance threshold applies only to percentage metrics; Enduring Melody presence differences may be material, but no numeric threshold is established for the provisional protective fields. Ordinary payload fields and scoring v6 remain unchanged apart from exporter version 55.b.
+
+### Compact context and Harmonic Saint bonus damage (55.c)
+
+BFO `MCMBBD` and Vivace `MCMLSSBBD` are direct percentage fields verified in supplied session metadata: for example BFO 77.008141 / 7.700814 and 92.259567 / 0; Vivace 76.397865 / 7.639786 and 91.162399 / 0. Do not derive bonus damage from song strength, bard identity, Arcana or boolean flags. Explicit zero is known; missing or conflicting metadata is not zero. All interpreted strength metrics share the existing dashboard, timeline and window-weighted known-coverage decoder. No capture changes.
+
+The comparison context rail defaults to compact embedded representative game icons and expands to reveal effect names. On narrow displays it stacks above the main analysis. Pet debuffs (Purrling, Pet Lightning, KartRider Balloon) and both Brionac effects collapse to one row only when every member has 30 seconds recorded coverage on both sides; otherwise individual rows retain missing or partial coverage. BFO groups attack and bonus damage; Vivace groups magic attack, casting speed and bonus damage when both primary metrics have known full-window coverage on both sides, otherwise splits into individual rows. Bonus values retain separate numeric meaning and unknown markers. Partial known numeric coverage is labelled separately from song uptime. Icons do not prove originating skill or caster. Raw condition evidence, scoring v6 and ordinary payload schema remain unchanged. Exporter version 55.c.
+
+### Fateweaver context (55.d)
+
+Enemy and player groups are independent. Only Might (511), Fortification (512), Swiftness (513), and Reversal (515) participate in comparison. Focus (514) remains in raw/grouped context evidence but not comparative findings. A scope with recorded evidence on either side uses the bundled Fateweaver skill icon (58011) and one row if each side has either four exact full-window durations or four absent durations (including full vs absent). If a side has mixed, partial or unknown durations, display all four aspects separately. Both-absent scopes remain omitted. No changes to ordinary evidence or scoring v6; exporter version 55.d.
+
+### Comparison ordering (55.e)
+
+Preview positions and player colors retain original export order. Selected-player detail cards, overlay legend, pair choices and comparison columns follow insertion order of the selection; deselect/reselect appends the player. Select all retains already selected order and appends remaining players in export order. The canonical embedded pair analysis is unchanged; reversing a displayed pair swaps its skill and condition side fields (including presence and sample counts) and negates signed condition deltas. Named descriptive findings retain their original explicit player labels. Skill and total damage gaps show absolute values, colored by the leading player with accessible lead labels and neutral ties. Scoring v6 and ordinary evidence are unchanged; exporter version 55.e.
+
+### Aligned ten-second hit patterns (55.e)
+
+`burstSegments.ts` searches independently over each player's already-selected 30-second window, at 500 ms start increments from 0 to 20,000 ms inclusive. Each candidate is exactly 10,000 ms, half-open. One-second buckets retain all scored hit counts and damage; known positive skill IDs contribute one observation per occupied skill/bucket, so repeated hits inside that second do not inflate matching. Excluded passive hits and explicit use markers never participate. Unknown/zero skill IDs contribute to displayed scored totals but not similarity. Inside a bucket there is no inferred ordering, including ties. Weighted ordered bucket alignment maximizes shared distinct skill IDs across paired buckets within one second of each other's relative position, matching each bucket at most once. Require at least three matched observations and 40% normalized overlap (twice matched divided by combined observations); ranking multiplies overlap by min(1, matched/6) to discount sparse matches, then prefers higher matched count, smaller start-offset difference, and earlier canonical starts. Search resolution is approximate, not exhaustive at exact millisecond boundaries. Return the closest supported pair, then greedily at most two additional matches with no overlap on either player's timeline. No forced matches, no inferred casts/cooldown/gear conclusions, and no effect on ranking. Matching uses skill/time evidence, not damage, and is performed only during comparison export using per-player preprocessed buckets.
+
+The additive `analysis.pairs[].segments` list carries `{a,b,matched}`; each side has relative `startMs`, `endMs`, `hits`, `damage`, `observations`, and ten `bins` with `skills: [{id,hits}]`, `hits`, `damage`. Pair reversal swaps both segment sides without reselecting. Timeline labels reference the player's own winning window. Additional matches are collapsed by default. The raw comparison events remain authoritative; this derived summary is not Companion rotation evidence.
+
+### Mixed boards and comparison mode (56)
+
+`Mixed` is a view category, not an actual Arcana or a stored index record. Select each normalized character's greatest existing eligible per-Arcana result, independently for ordinary and TS boards, using the original damage/tie rules. Missing or conflicting Arcana evidence remains ineligible, as do unrecognized bosses and excluded passives. Historical searches reuse the existing temporary index and Mixed CSV rows carry their actual winning Arcana. Existing v6 records are sufficient; no cache migration or scoring change.
+
+Mixed comparison HTML has `arcanaName: "Mixed"`, additive `comparisonMode: "mixed"`, and unchanged actual `players[].arcanaName`, exact hit streams, conditions and Time Shift fields. `analysis.pairs[].mixedMatches` records `{a,b,timing,damage}`; each side is `{id,name,damage,hits}`. Only positive, timestamped scored hits within [0,30000) and named skill IDs > 0 are considered. Each candidate skill must contribute at least 5% of its own player's scored total. Timing requires at least 3 hits per side spanning at least 2s, smaller/larger hit count ratio >=0.75, and mean absolute difference of five nearest-index elapsed-time quantiles <=2500ms. Damage similarity requires smaller/larger skill totals >=0.8. Greedily choose up to three one-to-one matches per criterion by similarity then smaller total damage contribution (descending), then IDs; deduplicate identical pairs. No forced match, inferred activation, skill equivalence, damage model or rotation evaluation. Mixed leaves detailed skills/notes/trends/segments empty or absent in derived analysis; full charts, individual skill rows and compact context remain. Pair display respects selection order and unsigned color-coded damage gaps. Same-Arcana category analysis is unchanged.
+
+### Arcana selector layout (56.a)
+
+The Personal Bests selector uses one equal-width grid track per category in a single row, with container-width breakpoints at 650 and 1100 CSS px for icons, icon/initials and full names respectively. Full accessible names and titles are retained at all widths; the Mixed category has a chart icon. Selection and cache behavior are unchanged.

@@ -9,10 +9,10 @@ backend and a Vue/TypeScript frontend. It is based on the
 - Live and recorded damage, DPS, healing, skill breakdowns, and combat charts.
 - Target-, boss-, and dungeon-run selections with evidence-based encounter grouping.
 - Boss HP views, Ghost Runner comparisons, death flags, and Personal Best history.
-- Separate **Personal Bests** tab with **Leaderboard** and **TS Burstboard** for all ten Arcana.
+- Separate **Personal Bests** tab with **Leaderboard** and **TS Burstboard** for all ten Arcana plus **Mixed**. The category selector keeps all eleven buttons in one row, adapting full names to abbreviations or icons as panel width decreases.
   Select **Update Leaderboards** to index new saved sessions with a progress bar;
   simply opening the page does not scan recordings or affect live capture.
-  Each username occupies one place per Arcana and board, using their strongest eligible recorded 30-second boss-damage burst. Any overlap with the 40 seconds following a recorded Time Shift use qualifies only for TS Burstboard; recorded condition-only evidence is also supported.
+  Mixed selects the strongest eligible indexed Arcana result per character and board without reindexing; it retains the winning Arcana. Each username occupies one place per Arcana and board, using their strongest eligible recorded 30-second boss-damage burst. Any overlap with the 40 seconds following a recorded Time Shift use qualifies only for TS Burstboard; recorded condition-only evidence is also supported.
   Select up to eight players (top five selected by default) and use **Export Comparison**
   to save a self-contained HTML report of their winning 30-second windows,
   including per-skill scatter hits and distinct observed skill-use markers.
@@ -21,13 +21,14 @@ backend and a Vue/TypeScript frontend. It is based on the
   Comparisons are descriptive and rank-neutral; activation/cooldown advice belongs
   to Companion. Short or interrupted windows are not normalized. Similar damaging
   skill mixes with substantial strength gaps receive constructive feedback.
-  Scores exclude Redoubled Offensive. **Update Leaderboards** rebuilds pre-v5 indexes.
+  Scores exclude Redoubled Offensive, Flare, Blast and Veil. **Update Leaderboards** rebuilds pre-v6 indexes. Comparison HTML opens on compact selectable player charts, with an overlay and full selected-player detail below; Compare carries the same selection into abbreviated, side-by-side analysis with a focused buff/debuff table (55.a): grouped recorded durations, full-window checkmarks, absent-effect dashes and known song strengths only. March Song shows recorded walk-speed strength; Enduring Melody shows the four recorded protective values in one row (55.b, provisional protective-stat mapping). In 55.c, the context panel uses compact offline icons with expandable names, groups full-window pet/Brionac effects, and displays recorded BFO/Vivace bonus damage alongside song strengths. In 55.d, player/enemy Fateweaver aspects collapse independently when each compared side has all four relevant aspects fully active or all absent; mixed or partial coverage stays individual, and Focus is omitted from comparison. In 55.e, comparison columns follow selection order and damage gaps show unsigned magnitudes in the leading player’s chart color; the hit-pattern section aligns similar 10-second portions of each burst.
+  Mixed comparison reports show a small set of material cross-skill hit-frequency/timing or total-damage similarities, instead of detailed hit-order differences or aligned sequences. Similarity does not establish skill equivalence.
   **Historical date range** searches saved recordings by inclusive local start dates
   (either bound optional) and re-ranks each character's best eligible burst in that
   period. Search / Update Range evaluates new or changed recordings and reuses
   current per-session cache entries without changing the all-time leaderboard.
   Export selected players as interactive comparison HTML or the entire selected
-  Arcana's temporary ranking as CSV. Back to All-time restores the primary index.
+  category's temporary ranking as CSV. Back to All-time restores the primary index.
   Range results are a temporary snapshot; no automatic scans occur.
 - Encounter-scoped Arcana identification, customized colors, and multi-Arcana gradients.
 - Pet-attributed damage under one category, with individual pet names on scatter
@@ -43,8 +44,9 @@ backend and a Vue/TypeScript frontend. It is based on the
 - **Music Buffs (52):** Expand a player and select Show Music Buffs to inspect
   their recorded song intervals under the damage scatter chart. Lanes accommodate
   actual overlap (including three or more observed simultaneous intervals).
-  BFO and Vivace show known recorded percentage metrics; March Song and Enduring
-  Melody show intervals, with percentage unavailable until their metadata is verified.
+  BFO, Vivace and March Song show known recorded percentage metrics; Enduring
+  Melody shows protective values together (provisional field interpretation).
+  Pet movement speed and regeneration are not displayed as interpreted metrics.
   Re-export saved sessions to obtain the updated viewer and replay recorded replacements.
 
 Recognition of some dungeon runs and boss mechanics is **provisional**. Midir

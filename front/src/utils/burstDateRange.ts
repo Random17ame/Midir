@@ -1,6 +1,6 @@
 import type { Session } from '@/types';
 import type { FightSummary } from '@/protocols';
-import { burstSessionSignature, computeSessionBursts, newBurstIndex, BURST_INDEX_VERSION, type BurstIndex, type BurstRecord } from './burstLeaderboard';
+import { burstSessionSignature, computeSessionBursts, newBurstIndex, BURST_INDEX_VERSION, MIXED_BURST_BOARD, type BurstIndex, type BurstRecord } from './burstLeaderboard';
 
 export interface BurstDateRange { from: string; through: string; timeZone: string }
 export interface ResolvedBurstDateRange extends BurstDateRange { startMs: number; endExclusiveMs: number }
@@ -82,6 +82,6 @@ export function buildBurstRangeCsv(records: BurstRecord[], arcana: string, range
   };
   const rows: (string | number)[][] = [['Rank','Character','Arcana','30s Damage','30s DPS','Observed Hits','Session','Recording Start (ISO)','Burst Start (ISO)','From (inclusive)','Through (inclusive)','Time Zone','Time Shift Category']];
   const iso = (ms: number | undefined) => ms && Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString() : '';
-  records.forEach((r, i) => rows.push([i+1, r.playerName, arcana, r.damage, Math.round(r.damage / 30), r.hits, r.sessionName, iso(r.sessionStartMs), iso(r.startMs), range.from, range.through, range.timeZone,r.timeShiftCategory]));
+  records.forEach((r, i) => rows.push([i+1, r.playerName, arcana === MIXED_BURST_BOARD ? r.arcanaName : arcana, r.damage, Math.round(r.damage / 30), r.hits, r.sessionName, iso(r.sessionStartMs), iso(r.startMs), range.from, range.through, range.timeZone,r.timeShiftCategory]));
   return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }

@@ -84,7 +84,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'54.a');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'56.a');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -198,10 +198,10 @@ async function main(){
   // Music overlays reuse unchanged Companion conditions, including three simultaneous songs and replacement values.
   const music=structuredClone(pall), musicPlayer=music.players[otherId];
   const song=(a,b,metaData)=>({...interval(a,b),metaData});
-  musicPlayer.overallStats.conditions={680:{intervals:[song(0,20,'MCMBAMAX:f:55;'),song(20,60,'MCMBAMAX:f:62;'),song(65,90,'MCMBAMAX:f:58;')]},192:{intervals:[song(10,40,'LSMA:f:35;MFCP:f:40;')]},193:{intervals:[song(5,45,'Unverified:f:19;')]},681:{intervals:[song(60,80,'')]}};
+  musicPlayer.overallStats.conditions={680:{intervals:[song(0,20,'MCMBAMAX:f:55;MCMBBD:f:5.5;'),song(20,60,'MCMBAMAX:f:62;MCMBBD:f:0;'),song(65,90,'MCMBAMAX:f:58;')]},192:{intervals:[song(10,40,'LSMA:f:35;MFCP:f:40;MCMLSSBBD:f:3.5;')]},193:{intervals:[song(5,45,'SPDPC:f:1.735;SPDPET:f:1.315;')]},681:{intervals:[song(60,80,'MCMPD:f:24.53;MCMPP:f:15.61;MCMPMD:f:24.53;MCMPMP:f:11.15;MCMPSR:f:914.30;MCMPMR:f:914.30;')]}};
   const musicHtml=buildPortableReportHTML(music,'Music fixture',selection.scope,names,'',selection.privateIds),mp=JSON.parse(extract(musicHtml));
   const mc=mp.companion.players.find(p=>p.entityId===otherId).conditions;
-  assert.equal(mc.length,6);assert.deepEqual(mc.filter(c=>c.conditionId===680).map(c=>[c.start,c.end,c.metadata]),[[0,20,'MCMBAMAX:f:55;'],[20,60,'MCMBAMAX:f:62;'],[65,90,'MCMBAMAX:f:58;']]);
+  assert.equal(mc.length,6);assert.deepEqual(mc.filter(c=>c.conditionId===680).map(c=>[c.start,c.end,c.metadata]),[[0,20,'MCMBAMAX:f:55;MCMBBD:f:5.5;'],[20,60,'MCMBAMAX:f:62;MCMBBD:f:0;'],[65,90,'MCMBAMAX:f:58;']]);
   assert.equal(mp.companion.players.find(p=>p.entityId===playerId).conditions.length,0);
   assert.equal(mp.companion.version,1);
   const musicBundle=await bundle([prepareBundleReport(music,'Music fixture','music.ndjson',selection.scope,names,selection.privateIds)],'music.zip');
@@ -243,7 +243,7 @@ async function main(){
     const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}return p;};
     const oldPrior=JSON.parse(extract(baseline.buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names)));
     assert.deepEqual(alignTS(JSON.parse(extract(oldHtml)),oldPrior),oldPrior);
-    for(const s of [A,B,C,pall,tsFixture]){
+    for(const s of [A,B,C,pall,tsFixture,music]){
       const before=baseline.buildPortableReportHTML(s,title,'all',names);
       const after=buildPortableReportHTML(s,title,'all',names);
       const payload=JSON.parse(extract(after)),prior=JSON.parse(extract(before));

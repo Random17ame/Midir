@@ -19,10 +19,14 @@ with sync_playwright() as p:
         segments=f.locator('.music-segment');assert segments.count()==6
         assert len(set(segments.evaluate_all('(els)=>els.map(e=>e.getAttribute("y"))')))==3
         labels=segments.evaluate_all('(els)=>els.map(e=>e.getAttribute("aria-label"))')
+        assert any('Bonus Dmg 5.5%' in label for label in labels)
+        assert any('Bonus Dmg 0%' in label for label in labels)
         assert any('55%' in label and '0.0–20.0s' in label for label in labels)
         assert any('62%' in label and '20.0–60.0s' in label for label in labels)
-        assert any('Magic Att 35% · Cast Speed 40%' in label for label in labels)
-        assert any('March Song · Percentage unavailable' in label for label in labels)
+        assert any('Magic Att 35% · Cast Speed 40% · Bonus Dmg 3.5%' in label for label in labels)
+        assert any('March Song · Walk speed 73.5%' in label for label in labels)
+        assert any('Enduring Melody · Def 24.53 · Prot 15.61 · MDef 24.53 · MProt 11.15' in label for label in labels)
+        assert all('914.3' not in label and '31.5%' not in label for label in labels)
         assert 'Example Damage Player' not in f.locator('body').inner_text()
         segment=f.locator('.music-segment[aria-label*="62%"]')
         segment.scroll_into_view_if_needed();page.wait_for_timeout(500);b=segment.bounding_box();page.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2)

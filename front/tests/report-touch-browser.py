@@ -52,11 +52,11 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2)
     page.set_content((base/'pall-no-evidence.html').read_text());assert page.locator('.pall-toggle:not(.music-toggle):disabled').count()==2;assert page.locator('.pall-band').count()==0
     page.set_content(args.burst_html.read_text())
+    page.locator('#select-all').tap()
     for overlay in [False,True]:
-        if overlay:page.locator('#overlay-mode').tap()
-        mark=page.locator('#overlay-chart circle.mark' if overlay else '.card svg circle.mark').first
+        mark=page.locator('#overlay-chart circle.mark' if overlay else '#players .card svg circle.mark').first
         mark.scroll_into_view_if_needed();b=mark.bounding_box();page.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2);page.wait_for_timeout(350)
-        tip=page.locator('#overlay-tip' if overlay else '.tip:not([hidden])').first
+        tip=page.locator('#overlay-tip' if overlay else '#players .tip:not([hidden])').first
         assert tip.is_visible(), ('burst tip hidden',page.locator('.tip').evaluate_all('(els)=>els.map(e=>[e.id,e.hidden,e.textContent])'),page.locator('circle.chosen-hit').count(),b)
         assert 'Damage' in tip.inner_text(),tip.inner_text()
         assert page.locator('circle.chosen-hit:visible').count()>0

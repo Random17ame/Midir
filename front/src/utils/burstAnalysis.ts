@@ -1,6 +1,8 @@
 import type { ComparisonPlayer, ComparisonEvent } from './burstComparisonExport';
 import { isExcludedBurstSkill } from './burstLeaderboard';
-import { relevantPlayerCondition, relevantTargetCondition } from './burstConditions';
+import { prepareMixedSkills, matchMixedSkills, type MixedMatch } from './burstMixedAnalysis';
+import { prepareSegments, matchSegments, type PreparedSegments, type SegmentMatch } from './burstSegments';
+import { BURST_CONDITION_GROUPS } from './burstConditions';
 import { SONGS, type BurstContext } from './burstContext';
 export { burstContext, type BurstContext } from './burstContext';
 
@@ -8,8 +10,8 @@ const scored=(e:ComparisonEvent)=>!isExcludedBurstSkill(e.skillId)&&!e.excluded;
 function median(v:number[]):number|null{return v.length?(v[Math.floor((v.length-1)/2)]+v[Math.floor(v.length/2)])/2:null}
 export interface SequenceTrend { skills:number[]; players:string[]; occurrences:number; counts:{name:string;count:number}[]; medianGapsMs:[number,number] }
 export interface SkillComparison {id:number; name:string; aDamage:number; bDamage:number; aHits:number; bHits:number; aMedian:number|null; bMedian:number|null; aSamples:number; bSamples:number }
-export interface ContextComparison { name:string; measure:string; a:number|null; b:number|null; delta:number|null; significant:boolean }
-export interface PairAnalysis { skills:SkillComparison[]; notes:string[]; focus:'rotation'|'conditions'|'gear'|'damage'|'none'; conditions:ContextComparison[]; rotationNoteCount?:number; secondaryFocus?:'conditions'|'gear'|'damage'; takeaway?:string }
+export interface ContextComparison { name:string; measure:string; a:number|null; b:number|null; delta:number|null; significant:boolean; aPresent?:boolean; bPresent?:boolean }
+export interface PairAnalysis { mixedMatches?:MixedMatch[]; segments?:SegmentMatch[]; skills:SkillComparison[]; notes:string[]; focus:'rotation'|'conditions'|'gear'|'damage'|'none'; conditions:ContextComparison[]; rotationNoteCount?:number; secondaryFocus?:'conditions'|'gear'|'damage'; takeaway?:string }
 const materialCount=(x:number,y:number)=>Math.abs(x-y)>=2&&Math.abs(x-y)>=0.25*Math.max(x,y);
 const signed=(n:number)=>`${n>=0?'+':''}${n.toFixed(1)}`;
 const amount=(n:number)=>Math.round(n).toLocaleString('en-US');
@@ -18,7 +20,7 @@ const materialSkill=(s:SkillComparison,a:ComparisonPlayer,b:ComparisonPlayer,sha
 type SkillStats = {id:number;name:string;damage:number;hits:number;median:number|null;samples:number};
 export interface PreparedBurstPlayer {
   player:ComparisonPlayer; skills:Map<number,SkillStats>;
-  firstHits:Map<number,number>; transitions:Map<string,number[]>; sequences:Map<string,[number,number][]>;
+  segments:PreparedSegments; firstHits:Map<number,number>; transitions:Map<string,number[]>; sequences:Map<string,[number,number][]>;
 }
 /** One pass over each player's hits. Explicit activation markers are retained
  * in the report, but never interpreted as part of the leaderboard comparison. */
@@ -54,7 +56,7 @@ export function prepareBurstAnalysis(player:ComparisonPlayer):PreparedBurstPlaye
     chain.push({id,first:t,last:t});if(chain.length>2)chain.shift();i=j;
   }
   for(const values of transitions.values())values.sort((a,b)=>a-b);
-  return {player,skills,firstHits,transitions,sequences};
+  return {player,skills,firstHits,transitions,sequences,segments:prepareSegments(hits)};
 }
 function sharedPreparedSequences(players:PreparedBurstPlayer[]):SequenceTrend[]{
   const result=new Map<string,{counts:{name:string;count:number}[];gaps:[number,number][]}>();
@@ -66,31 +68,31 @@ function sharedPreparedSequences(players:PreparedBurstPlayer[]):SequenceTrend[]{
 export function sharedSequences(players:ComparisonPlayer[]):SequenceTrend[]{return sharedPreparedSequences(players.map(prepareBurstAnalysis));}
 function compareConditions(ac:BurstContext|undefined,bc:BurstContext|undefined):ContextComparison[]{
   const rows:ContextComparison[]=[];
-  const push=(name:string,measure:string,a:number|null,b:number|null,threshold:number,eligible=true)=>{
-    const delta=a!==null&&b!==null?a-b:null;
-    rows.push({name,measure,a,b,delta,significant:eligible&&delta!==null&&Math.abs(delta)>=threshold});
-  };
   if(!ac||!bc)return rows;
+  for(const g of BURST_CONDITION_GROUPS){
+    if(g.key==='enemy-aspect-514'||g.key==='player-aspect-514')continue; // Focus is not part of the Fateweaver comparison.
+    // New exports always carry exact unions. Do not derive group duration
+    // from legacy percentages or sums of individual condition durations.
+    const x=ac.groupedConditions?.find(c=>c.key===g.key),y=bc.groupedConditions?.find(c=>c.key===g.key);
+    if(!x&&!y)continue;
+    const a=ac.groupedConditions?(x?.activeMs||0)/1000:null,b=bc.groupedConditions?(y?.activeMs||0)/1000:null;
+    const delta=a!==null&&b!==null?a-b:null;
+    const scope=g.playerIds.length&&g.targetIds.length?'Player / boss':g.playerIds.length?'Player':'Boss';
+    rows.push({name:g.name,measure:`${scope} active time (s)`,a,b,delta,significant:delta!==null&&Math.abs(delta)>=3});
+  }
   for(const song of SONGS){
     const x=ac.music.find(m=>m.id===song.id),y=bc.music.find(m=>m.id===song.id);
     if(!x&&!y)continue;
-    push(song.name,'Active time %',ac.observedMs?100*(x?.coveredMs||0)/ac.observedMs:null,bc.observedMs?100*(y?.coveredMs||0)/bc.observedMs:null,10);
-    for(const [key,label] of song.metrics){
+    // Presence and numeric strength are independent. Never use a song's
+    // active-time fraction as its effect magnitude.
+    for(const {key,label,unit} of song.metrics){
       const m=x?.metrics.find(v=>v.key===key),n=y?.metrics.find(v=>v.key===key);
-      if(m||n)push(song.name,`${label} %`,m?.average??null,n?.average??null,5,!!m&&!!n&&m.coveredMs>=5000&&n.coveredMs>=5000);
+      const a=m?.average??null,b=n?.average??null,delta=a!==null&&b!==null?a-b:null;
+      const aPresent=!!x,bPresent=!!y;
+      rows.push({name:song.name,measure:unit==='%'?`${label} %`:label,a,b,delta,aPresent,bPresent,significant:aPresent!==bPresent||unit==='%'&&!!m&&!!n&&m.coveredMs>=5000&&n.coveredMs>=5000&&delta!==null&&Math.abs(delta)>=5});
     }
   }
-  for(const [left,right,measure] of [[ac.playerConditions,bc.playerConditions,'Player active time %'],[ac.targetConditions,bc.targetConditions,'Boss hit exposure %']] as const){
-    const l=left||[],r=right||[];
-    const ids=new Set([...l,...r].map(c=>c.id));
-    for(const id of ids){
-      if(!(measure==='Player active time %'?relevantPlayerCondition(id):relevantTargetCondition(id)))continue;
-      if(measure==='Player active time %'&&SONGS.some(s=>s.id===id))continue;
-      const x=l.find(c=>c.id===id),y=r.find(c=>c.id===id);
-      push(x?.name||y?.name||`Condition ${id}`,measure,x?.percent??0,y?.percent??0,10);
-    }
-  }
-  return rows.sort((x,y)=>Number(y.significant)-Number(x.significant)||Math.abs(y.delta??0)-Math.abs(x.delta??0)||x.name.localeCompare(y.name));
+  return rows;
 }
 /** Compare skill choice, raw hit counts and ordered damage patterns only. */
 function compareHitPatterns(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer,skills:SkillComparison[]):string[] {
@@ -169,15 +171,15 @@ function comparePreparedPair(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer):Pair
   const ac=a.context,bc=b.context;
   const {supported,hitFindings}=compareHitStrength(a,b,skills,rotationNoteCount>0);
   const rotationTakeaway = 'Compare the damage patterns in both directions; a higher score does not automatically mean a better rotation.';
-  if(rotationNoteCount&&!hitFindings.length)return {skills,notes,focus:'rotation',conditions:[],takeaway:rotationTakeaway};
   const conditions=compareConditions(ac,bc),material=conditions.filter(c=>c.significant);
+  if(rotationNoteCount&&!hitFindings.length)return {skills,notes,focus:'rotation',conditions,takeaway:rotationTakeaway};
   const sameTarget=!!ac&&!!bc&&ac.targets.length===1&&bc.targets.length===1&&ac.targets[0].raceId>0&&ac.targets[0].raceId===bc.targets[0].raceId;
   // In a reconstructed context, absent conditions count as zero coverage.
   const hasContext=!!ac&&!!bc;
   let secondaryFocus:'conditions'|'gear'|'damage'|undefined;
   if(material.length&&hitFindings.length){
     secondaryFocus='conditions';
-    for(const c of material)notes.push(`Significant difference in ${c.name} (${c.measure}): ${signed(c.delta!)} percentage points (${a.name} − ${b.name}).`);
+    for(const c of material)notes.push(c.delta===null?`Significant difference in ${c.name}: recorded presence differs.`:`Significant difference in ${c.name} (${c.measure}): ${signed(c.delta)} ${c.measure.endsWith('(s)')?'seconds':c.measure.endsWith('%')?'percentage points':'recorded units'} (${a.name} − ${b.name}).`);
   }else if(hitFindings.length){
     if(sameTarget&&hasContext){secondaryFocus='gear';notes.push('Likely gear/build difference.');}
     else {secondaryFocus='damage';if(!sameTarget)notes.push('Different or unknown boss targets.');}
@@ -201,13 +203,26 @@ function comparePreparedPair(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer):Pair
     notes.push(`${s.aDamage>s.bDamage?a.name:b.name} dealt ${amount(Math.abs(s.aDamage-s.bDamage))} more ${s.name} damage (${s.aHits} vs ${s.bHits} hits, ${a.name} / ${b.name}).`);
   }
   if(!notes.length)notes.push('No major differences in damaging skill mix, hit frequency, hit order or hit strength.');
-  return {skills,notes,focus:notes.length===1&&notes[0].startsWith('No major')?'none':'damage',conditions:[],takeaway:undefined};
+  return {skills,notes,focus:notes.length===1&&notes[0].startsWith('No major')?'none':'damage',conditions,takeaway:undefined};
 }
 
-export function compareBurstPair(a:ComparisonPlayer,b:ComparisonPlayer):PairAnalysis{return comparePreparedPair(prepareBurstAnalysis(a),prepareBurstAnalysis(b));}
+function compareWithSegments(a:PreparedBurstPlayer,b:PreparedBurstPlayer):PairAnalysis {
+  return {...comparePreparedPair(a,b),segments:matchSegments(a.segments,b.segments)};
+}
+export function compareBurstPair(a:ComparisonPlayer,b:ComparisonPlayer):PairAnalysis{return compareWithSegments(prepareBurstAnalysis(a),prepareBurstAnalysis(b));}
 /** Export path: exactly one player preprocessing pass per selected player. */
-export function buildBurstAnalysis(players:ComparisonPlayer[]){
+export function buildBurstAnalysis(players:ComparisonPlayer[],mixed=false){
+  if(mixed){
+    const prepared=players.map(prepareMixedSkills);
+    const pairs=players.flatMap((a,i)=>players.slice(i+1).map((b,j)=>{
+      const k=i+j+1;
+      const pair:PairAnalysis={mixedMatches:matchMixedSkills(prepared[i],prepared[k]),skills:[],notes:[],focus:'none',conditions:compareConditions(a.context,b.context)};
+      return {a:i,b:k,...pair};
+    }));
+    return {pairs,trends:[],sequenceEvidence:players.map(()=>[])};
+  }
   const prepared=players.map(prepareBurstAnalysis);
-  const pairs=prepared.flatMap((a,i)=>prepared.slice(i+1).map((b,j)=>({a:i,b:i+j+1,...comparePreparedPair(a,b)})));
-  return {pairs,trends:sharedPreparedSequences(prepared)};
+  const pairs=prepared.flatMap((a,i)=>prepared.slice(i+1).map((b,j)=>({a:i,b:i+j+1,...compareWithSegments(a,b)})));
+  return {pairs,trends:sharedPreparedSequences(prepared),
+    sequenceEvidence:prepared.map(p=>[...p.sequences].map(([key,gaps])=>({skills:key.split(',').map(Number),gaps})))};
 }

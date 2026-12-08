@@ -1,6 +1,6 @@
 # Midir session bundle — interoperability specification v1
 
-**Producer:** Midir 54.a (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion 0.3.13 ZIP importing (developed separately). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [baseline audit](BULK-EXPORT-AUDIT.md), [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+**Producer:** Midir 56 (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion 0.3.13 ZIP importing (developed separately). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [baseline audit](BULK-EXPORT-AUDIT.md), [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
 
 ## 1. Archive and payload formats
 
@@ -164,3 +164,35 @@ versions, manifest version and stable identity/scope rules remain unchanged.
 technical reference and Companion handoff for the full timing contract. The
 comparison-only format now uses scoringVersion 5 and one of the two Time Shift
 categories; older scoringVersion 4 comparisons remain historical artifacts.
+
+### Midir 55 comparison-only update
+
+Ordinary `data`, Time Shift v1, manifest schema and raw evidence are unchanged apart from exporter version 55. Comparison-only `burst-data` scoringVersion 6 excludes skills 58009, 58100, 58101 and 58104 before choosing the winning window. Retained passive hits and rows are marked `excluded: true`. Additive context `activeMs` is recorded window-clipped active duration; existing `percent` remains distinct hit exposure or player coverage. `analysis.sequenceEvidence` provides recorded hit-pattern gap pairs for the selected-player viewer. Do not treat these comparison artifacts as full recordings. Earlier scoring versions remain historical artifacts; regenerate from saved NDJSON for current rankings and durations.
+
+### Midir 55.a focused comparison context
+
+Comparison-only `context.groupedConditions` adds window-clipped interval unions by named category (`key`, `activeMs`). Pair rows distinguish missing effect from unknown numeric song strength (`aPresent`/`bPresent`); no duration is derived from historical hit-exposure percentages. Ordinary `data`, manifest and Time Shift v1 evidence are unchanged except exporter version 55.a. Scoring version remains 6. See the technical reference for mappings.
+
+### Midir 55.b song metric interpretation
+
+Comparison-only `context.music[].metrics[]` adds `SPDPC` (player speed increase in percent, converted from the raw multiplier) and `MCMPD`, `MCMPP`, `MCMPMD`, `MCMPMP` (provisional protective-stat labels; raw numeric values, not percentages). Ordinary embedded condition metadata remains unchanged, including unused pet movement and regeneration fields. No schema or scoring version change; exporter version 55.b.
+
+### Midir 55.c bonus damage metrics
+
+Comparison-only music metrics add `MCMBBD` (BFO bonus damage %) and `MCMLSSBBD` (Vivace bonus damage %), using the same known-coverage average/min/max/coveredMs contract. Recorded zero is a valid numeric observation. Ordinary condition metadata is unchanged; no bundle schema or scoring change. Exporter version 55.c.
+
+### Midir 55.d comparison context
+
+Fateweaver presentation grouping and Focus omission from comparative findings do not change recorded/grouped evidence, bundle schema or scoring v6. Exporter version 55.d.
+
+### Midir 55.e comparison presentation
+
+Selection order and unsigned color-coded displayed damage gaps affect only the viewer. Comparison-only `analysis.pairs[].segments` adds derived ten-second hit summaries; ordinary recording evidence, bundle schema and scoring v6 are unchanged. Exporter version 55.e.
+
+### Midir 56 Mixed comparison exports
+
+Mixed is comparison-only: `burst-data.arcanaName` is `Mixed`, `comparisonMode` is `mixed`, and each player retains their actual winning Arcana. Additive `analysis.pairs[].mixedMatches` describes material recorded hit similarities; no change to ordinary session bundle schema, scoring v6, raw evidence or session identity. See the Skill and Export Reference for thresholds.
+
+### Midir 56.a
+
+Category selector layout only; ordinary export metadata version 56.a, with no schema, evidence or scoring changes.

@@ -1,3 +1,4 @@
+import { SONGS, readMusicMetrics } from './musicStrength';
 import { selectReportPlayers, canonicalReportScope, type ReportPlayerScope } from './reportPlayers';
 import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL, petEventLabel } from './petLabels';
 import { buildCompanionExport } from './companionExport';
@@ -19,7 +20,7 @@ type ReportEnemy = {name:string;color:string;kind:'enemy';hits:ScatterHit[]};
 // Session is the container; encounters are individually selectable, with
 // timestamps expressed relative to the currently displayed fight window.
 // Existing companion JSON remains embedded unmodified for v1 importers.
-export const SESSION_EXPORTER_VERSION = '54.a';
+export const SESSION_EXPORTER_VERSION = '56.a';
 export type SessionExportMetadata = {
   schemaVersion: 1; id: string; exporterVersion: string;
   startAt: string | null; endAt: string | null;
@@ -409,15 +410,15 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     }
     const el=$('ts-legend');el.hidden=!legend.length;el.innerHTML=legend.join('');return out;
   }
-  const musicSongs={680:{name:'Battlefield Overture',short:'BFO',color:'#a16b35',keys:[['MCMBAMAX','Max Att']]},192:{name:'Vivace',short:'Vivace',color:'#7853ad',keys:[['LSMA','Magic Att'],['MFCP','Cast Speed']]},193:{name:'March Song',short:'March',color:'#487f5b',keys:[]},681:{name:'Enduring Melody',short:'Enduring',color:'#387e9b',keys:[]}};
+  const musicSongs=Object.fromEntries(${JSON.stringify(SONGS)}.map(s=>[s.id,s]));
+  const readMusicMetrics=${readMusicMetrics.toString()};
   function musicIntervals(playerId,view){
     const origin=Number(view.start||0),end=origin+Number(view.duration||0),source=(d.companion?.players||[]).find(p=>String(p.entityId)===String(playerId));
     const intervals=[];
     for(const c of source?.conditions||[]){
       const song=musicSongs[Number(c.conditionId)];if(!song||!Number.isFinite(c.start)||!Number.isFinite(c.end))continue;
       const lo=Math.max(origin,c.start),hi=Math.min(end,c.end);if(hi<=lo)continue;
-      const metadata=new Map();for(const part of String(c.metadata||'').split(';')){const [key,type,value]=part.split(':');if(['f','i','d','8'].includes(type)&&value?.trim()&&Number.isFinite(Number(value)))metadata.set(key,Number(value))}
-      const metrics=song.keys.filter(([key])=>metadata.has(key)).map(([key,label])=>({label,value:metadata.get(key)}));
+      const metrics=readMusicMetrics(c.metadata,song.metrics);
       intervals.push({start:lo-origin,end:hi-origin,song,metrics});
     }
     intervals.sort((a,b)=>a.start-b.start||a.end-b.end||a.song.name.localeCompare(b.song.name));
@@ -427,7 +428,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   }
   function musicControl(p){const available=musicIntervals(p.id,current).length>0,active=musicPlayerId===p.id&&available;return '<div class="pall-control"><button type="button" class="pall-toggle music-toggle" data-music-player="'+esc(p.id)+'" aria-pressed="'+String(active)+'" '+(available?'':'disabled')+'>'+ (active?'Hide':'Show')+' Music Buffs</button>'+(available?'':'<span>No recorded music intervals in this view</span>')+'</div>'}
   function syncMusic(){for(const b of document.querySelectorAll('.music-toggle')){const active=b.dataset.musicPlayer===musicPlayerId;b.setAttribute('aria-pressed',String(active));b.textContent=(active?'Hide':'Show')+' Music Buffs'}}
-  function musicMetricText(iv){return iv.metrics.length?iv.metrics.map(m=>m.label+' '+Number(m.value.toFixed(2))+'%').join(' · '):'Percentage unavailable'}
+  function musicMetricText(iv){return iv.metrics.length?iv.metrics.map(m=>m.short+' '+Number(m.value.toFixed(2))+(m.unit==='%'?'%':'')).join(' · '):'Strength unavailable'}
   let visibleMusic=[];
   function renderMusic(x){
     visibleMusic=[];const p=ps.find(p=>p.id===musicPlayerId);if(!p||hiddenPlayers.has(p.id))return '';
@@ -436,7 +437,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     svg.setAttribute('viewBox','0 0 1000 '+height);setSvgHeight(height);
     let out='<text x="'+P+'" y="'+(H+14)+'" fill="#d8e5f1" font-size="15">Music Buffs · '+esc(p.name)+'</text>';
     for(let lane=0;lane<lanes;lane++){const yy=base+lane*step;out+='<rect x="'+P+'" y="'+yy+'" width="'+(W-P-30)+'" height="26" rx="3" fill="#243448"/><text x="'+(P-8)+'" y="'+(yy+17)+'" fill="#b5c5d8" font-size="12" text-anchor="end">'+(lane+1)+'</text>'}
-    for(const iv of all){const lo=Math.max(min,iv.start),hi=Math.min(max,iv.end);if(hi<=lo)continue;const xx=x(lo),width=x(hi)-xx,yy=base+iv.lane*step,index=visibleMusic.push(iv)-1,metric=musicMetricText(iv),label=iv.song.short+(iv.metrics.length?' '+Number(iv.metrics[0].value.toFixed(2))+'%':'');out+='<rect class="music-segment" data-music-index="'+index+'" tabindex="0" role="button" aria-label="'+esc(iv.song.name+' · '+metric+' · '+iv.start.toFixed(1)+'–'+iv.end.toFixed(1)+'s')+'" x="'+xx+'" y="'+yy+'" width="'+width+'" height="26" rx="2" fill="'+iv.song.color+'" stroke="#d7e4ef" stroke-opacity=".4"/>';if(width>label.length*7+8)out+='<text x="'+(xx+width/2)+'" y="'+(yy+17)+'" fill="#fff" font-size="12" text-anchor="middle" pointer-events="none">'+esc(label)+'</text>'}
+    for(const iv of all){const lo=Math.max(min,iv.start),hi=Math.min(max,iv.end);if(hi<=lo)continue;const xx=x(lo),width=x(hi)-xx,yy=base+iv.lane*step,index=visibleMusic.push(iv)-1,metric=musicMetricText(iv),label=iv.song.short+(iv.metrics.length&&iv.metrics[0].unit==='%'?' '+Number(iv.metrics[0].value.toFixed(2))+'%':'');out+='<rect class="music-segment" data-music-index="'+index+'" tabindex="0" role="button" aria-label="'+esc(iv.song.name+' · '+metric+' · '+iv.start.toFixed(1)+'–'+iv.end.toFixed(1)+'s')+'" x="'+xx+'" y="'+yy+'" width="'+width+'" height="26" rx="2" fill="'+iv.song.color+'" stroke="#d7e4ef" stroke-opacity=".4"/>';if(width>label.length*7+8)out+='<text x="'+(xx+width/2)+'" y="'+(yy+17)+'" fill="#fff" font-size="12" text-anchor="middle" pointer-events="none">'+esc(label)+'</text>'}
     return out;
   }
 

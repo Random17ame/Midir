@@ -203,8 +203,8 @@ const stronger={...gamma,damage:gamma.damage*2,skills:gamma.skills.map(s=>s.excl
 const combined=analysis.compareBurstPair(alpha,stronger);assert.equal(combined.focus,'rotation');assert.equal(combined.secondaryFocus,'conditions');assert(combined.rotationNoteCount>0);assert(combined.notes.slice(0,combined.rotationNoteCount).some(s=>s.includes('4 more')));assert(combined.notes.slice(combined.rotationNoteCount).some(s=>s.includes('220% more')));assert(combined.conditions.some(c=>c.significant));
 const combinedGear=analysis.compareBurstPair(equalBuffAlpha,{...stronger,context:{...stronger.context,music:beta.context.music}});assert.equal(combinedGear.focus,'rotation');assert.equal(combinedGear.secondaryFocus,'gear');assert(combinedGear.notes.slice(combinedGear.rotationNoteCount).some(s=>s.includes('Likely gear/build difference')));
 const noContext=analysis.compareBurstPair({...alpha,context:undefined},{...stronger,context:undefined});assert.equal(noContext.secondaryFocus,'damage');
-const changedBossConditions={...beta,context:{...beta.context,targetConditions:[{id:803,name:'Pall of Ruination',percent:60}],playerConditions:[{id:388,name:'Example buff',percent:40},{id:123,name:'Cosmetic',percent:100}]}};
-const comparedConditions=analysis.compareBurstPair(gamma,changedBossConditions);assert(comparedConditions.conditions.some(c=>c.name==='Pall of Ruination'&&c.significant&&c.delta===-60));assert(comparedConditions.conditions.some(c=>c.name==='Example buff'&&c.significant));assert(!comparedConditions.conditions.some(c=>c.name==='Cosmetic'));
+const changedBossConditions={...beta,context:{...beta.context,groupedConditions:[{key:'pall',activeMs:18000}],targetConditions:[{id:803,name:'Pall of Ruination',percent:60}],playerConditions:[{id:388,name:'Example buff',percent:40},{id:123,name:'Cosmetic',percent:100}]}};
+const comparedConditions=analysis.compareBurstPair(gamma,changedBossConditions);assert(comparedConditions.conditions.some(c=>c.name==='Pall of Ruination'&&c.significant&&c.delta===-18));assert(!comparedConditions.conditions.some(c=>c.name==='Example buff'));assert(!comparedConditions.conditions.some(c=>c.name==='Cosmetic'));
 const smallContext={...beta.context,music:beta.context.music.map(song=>({...song,metrics:song.metrics.map(m=>({...m,average:m.average+2}))}))};
 const littleBuff=analysis.compareBurstPair({...gamma,context:smallContext},beta);assert.equal(littleBuff.focus,'gear');assert(!littleBuff.conditions.some(c=>c.significant));
 // 4 vs 3, ordinary frequency variation, should not dominate the commentary.
@@ -226,7 +226,7 @@ assert.equal(analysisPayload.analysis.pairs.length,3);assert.equal(analysisPaylo
 new vm.Script([...analyzedHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].at(-1)[1]);
 fs.writeFileSync(path.resolve(__dirname,'../../../midir-burst-analysis-preview.html'),analyzedHtml);
 console.log('Midir 53: pre-window passive exclusion, chart evidence, scope/boundaries, v3 invalidation, use counts, music replacement, ambiguous intervals, shared sequences and cautious pairwise inference passed.');
-assert.equal(analysisPayload.scoringVersion,5);
+assert.equal(analysisPayload.scoringVersion,6);
 const triple=trends.find(x=>x.skills.join(',')===[skillA,skillB,skillC].join(','));
 assert.deepEqual(Array.from(triple.medianGapsMs),[600,400]);assert.equal(triple.counts.length,3);
 assert.equal(analysis.compareBurstPair(alpha,{...beta,context:{...beta.context,music:alpha.context.music}}).focus,'rotation','variable music strengths do not suppress useful rotation feedback');
@@ -267,7 +267,7 @@ const lowSequencePlayers=[{...alpha,rank:4},{...beta,rank:5}];
 const lowTrend=analysis.sharedSequences([...quietTop,...lowSequencePlayers]);
 assert(lowTrend.some(x=>x.skills.join(',')===[skillA,skillB,skillC].join(',')&&x.players.includes(alpha.name)&&x.players.includes(beta.name)),'shared patterns must include lower-ranked players');
 assert.equal(JSON.stringify(lowTrend),JSON.stringify(analysis.sharedSequences([...quietTop,...lowSequencePlayers].map(p=>({...p,rank:6-p.rank})))),'shared patterns independent of rank labels');
-const neutralHtml=exporter.buildBurstComparisonHTML(sharp.arcana_name,[gearedLeader,frequentChallenger]);assert.match(neutralHtml,/among all selected players/);
+const neutralHtml=exporter.buildBurstComparisonHTML(sharp.arcana_name,[gearedLeader,frequentChallenger]);assert.match(neutralHtml,/selected players only/);
 console.log('Rank-neutral pair findings, own-burst skill materiality, and lower-ranked shared sequences passed.');
 
 // Similar rotation with substantial hit strength gap: encourage without equating rank with execution.
@@ -301,9 +301,9 @@ const zeroConditions={...baselineStrength,context:{...baselineStrength.context,m
 const irrelevantOnly={...similarStrong,context:{...zeroConditions.context,playerConditions:[{id:123,name:'Cosmetic',percent:100}]}};
 assert.equal(analysis.compareBurstPair(irrelevantOnly,zeroConditions).focus,'gear','same boss and no material condition difference may suggest gear');
 assert.equal(analysis.compareBurstPair(irrelevantOnly,zeroConditions).conditions.length,0);
-const pallOnly={...similarStrong,context:{...zeroConditions.context,targetConditions:[{id:803,name:'Pall of Ruination',percent:100}]}};
+const pallOnly={...similarStrong,context:{...zeroConditions.context,groupedConditions:[{key:'pall',activeMs:30000}],targetConditions:[{id:803,name:'Pall of Ruination',percent:100}]}};
 const absentComparison=analysis.compareBurstPair(pallOnly,zeroConditions);
-assert.equal(absentComparison.focus,'conditions');assert(absentComparison.conditions.some(c=>c.name==='Pall of Ruination'&&c.a===100&&c.b===0&&c.significant));
+assert.equal(absentComparison.focus,'conditions');assert(absentComparison.conditions.some(c=>c.name==='Pall of Ruination'&&c.a===30&&c.b===0&&c.significant));
 const shortWindow={...baselineStrength,context:{...baselineStrength.context,observedMs:15000}};
 assert(analysis.compareBurstPair(alpha,shortWindow).notes.some(n=>n.includes('landed 4 more')),'raw best-window hit differences are not normalized to encounter length');
 // All-pair cached result must equal isolated comparisons, including rank neutrality.
@@ -325,8 +325,151 @@ assert.equal(JSON.stringify(tsReport.timeShift.classificationIntervals),JSON.str
 assert.equal(baseReport.timeShift.classificationIntervals.length,0);
 const tsHtml=exporter.buildBurstComparisonHTML(sharp.arcana_name,[tsReport]);
 const tsPayload=JSON.parse(tsHtml.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
-assert.equal(tsPayload.timeShiftLabel,'TS Burstboard');assert.equal(tsPayload.timeShiftSchemaVersion,1);assert.equal(tsPayload.scoringVersion,5);
+assert.equal(tsPayload.timeShiftLabel,'TS Burstboard');assert.equal(tsPayload.timeShiftSchemaVersion,1);assert.equal(tsPayload.scoringVersion,6);
 assert.throws(()=>exporter.buildBurstComparisonHTML(sharp.arcana_name,[tsReport,{...baseReport,name:'Another Player'}]),/share the Time Shift category/);
 assert.throws(()=>exporter.prepareBurstComparison({...tsRecord,timeShiftCategory:'without-time-shift'},tsSummary,names,1),/no longer matches/);
 fs.writeFileSync(path.resolve(__dirname,'../../../midir-ts-burstboard-preview.html'),tsHtml);
 console.log('Midir 54: hit-only findings, first-hit reversals/ties, zero condition coverage, irrelevant condition filtering, cached pair parity and TS comparison evidence passed.');
+
+// Midir 55: all four passives excluded before choosing either winning window.
+const passiveIds=[58009,58100,58101,58104],registry=require('../../cmd/dilmeterapi/static_data/skills.json');
+for(const id of passiveIds){
+  assert(burst.isExcludedBurstSkill(id));
+  const source={...tsPlayer,damageEvents:[hit(100,100,sharpId),hit(500,999999,id),hit(31000,200,sharpId),hit(31500,150,id),hit(101000,300,sharpId),hit(101500,100,id)],skillActivations:[use(0,58005),use(31000,58005)],overallStats:{conditions:{}}};
+  const sum={...tsSummary,players:{'123':source}};
+  const results=burst.computeSessionBursts(sum,'v6.ndjson','Example');
+  for(const rec of results){const report=exporter.prepareBurstComparison(rec,sum,names,1);assert(report.events.some(e=>e.skillId===id&&e.excluded));assert.equal(report.skills.find(s=>s.id===id).name,registry[id].name);assert(!analysis.prepareBurstAnalysis(report).skills.has(id));assert.equal(report.events.filter(e=>e.kind==='hit'&&!e.excluded).reduce((v,e)=>v+e.damage,0),rec.damage);}
+  assert.equal(results.find(r=>r.timeShiftCategory==='with-time-shift').damage,200);
+  assert.equal(results.find(r=>r.timeShiftCategory==='without-time-shift').damage,300);
+  assert.equal(burst.computeSessionBursts({...sum,players:{'123':{...source,damageEvents:[hit(100,100,id)],skillActivations:[use(100,sharpId)]}}},'only.ndjson','Example').length,0);
+}
+// Context duration is NOT hit exposure. Alias intervals overlap and must union;
+// Pall can be recorded between all hits, with zero hit exposure. Adds excluded.
+const iv=(lo,hi)=>({start:tsBase+lo,end:tsBase+hi,metaData:''});
+const contextNames={803:'Pall of Ruination',912:"Purrling's Furious Charge",913:"Purrling's Furious Charge",487:'Time Shift'};
+const durationPlayer={...one,damageEvents:[hit(500,100,sharpId),hit(18000,100,sharpId),hit(20000,100,sharpId)],skillActivations:[],overallStats:{conditions:{487:{intervals:[iv(0,2),iv(1,3)]}}}};
+const durationSummary={startTime:tsBase,players:{'123':durationPlayer},targets:{boss:{...boss(7602,0,40000),conditions:{803:{intervals:[iv(2,5),iv(4,8),iv(29,34)]},912:{intervals:[iv(0,7)]},913:{intervals:[iv(5,10)]}}},add:{...boss(7616,0,40000),conditions:{803:{intervals:[iv(0,40)]}}}}};
+const durWindow=burst.bestPlayerBurstWindow(durationPlayer,durationSummary,sharp.arcana_name,'with-time-shift');
+assert(durWindow);
+const ctx=analysis.burstContext(durationPlayer,durationSummary,durWindow.damageHits,durWindow.startMs,contextNames);
+const pall=ctx.targetConditions.find(c=>c.id===803);assert.equal(pall.activeMs,7500);assert.equal(pall.percent,0);
+assert.equal(ctx.targetConditions.filter(c=>[912,913].includes(c.id)).length,1);assert.equal(ctx.targetConditions.find(c=>c.id===912).activeMs,9500);
+assert.equal(ctx.playerConditions.find(c=>c.id===487).activeMs,2500);
+const durationPair=analysis.compareBurstPair({...alpha,context:ctx},{...beta,context:{...ctx,groupedConditions:[],targetConditions:[],playerConditions:[]}});
+assert(durationPair.conditions.some(c=>c.name==='Pall of Ruination'&&c.measure==='Boss active time (s)'&&c.a===7.5&&c.b===0));
+// A neutral, realistic-sized preview fixture with a five-player selection row.
+const previewNames=['Player A','Player B','Player C','Player D','Player E'];
+const sgIds=[59087,59084,59080,59082,59083,59085];
+const previewPlayers=previewNames.map((name,i)=>{
+  const id=String(i+1),events=Array.from({length:35+i*3},(_,j)=>hit(500+j*650,(j%5+1)*(250000-i*25000),sgIds[(j+i)%sgIds.length],j%3===0));
+  events.push(...passiveIds.map((sk,j)=>hit(2700+j*4400+i*300,1700000+j*200000+i*100000,sk)));
+  const player={id,name,damageEvents:events,skillActivations:[use(0,58005)],overallStats:{conditions:{487:{intervals:[iv(0,10+i*2)]},680:{intervals:[{...iv(0,32),metaData:`MCMBAMAX:f:${55+i*4};MCMBBD:f:${i===0?5.5:i===2?0:6};`}]},388:{intervals:[iv(0,30-i)]},193:{intervals:i===2?[{...iv(0,32),metaData:'SPDPC:f:1.735;SPDPET:f:1.315;'}]:i===1?[iv(0,32)]:[]},681:{intervals:i===2?[{...iv(0,32),metaData:'MCMPD:f:24.53;MCMPP:f:15.61;MCMPMD:f:24.53;MCMPMP:f:11.15;MCMPSR:f:914.30;'}]:i===0?[{...iv(0,32),metaData:'MCMPD:f:20;MCMPP:f:12;MCMPMD:f:20;'}]:[]},192:{intervals:i===2?[{...iv(0,32),metaData:'LSMA:f:35;MFCP:f:40;MCMLSSBBD:f:3.5;'}]:i===1?[{...iv(0,32),metaData:'LSMA:f:42;MFCP:f:45;MCMLSSBBD:f:0;'}]:[]},437:{intervals:i===0?[iv(0,15)]:[]},1016:{intervals:i===0?[iv(0,12)]:[]},1045:{intervals:i===0?[iv(10,20)]:[]},511:{intervals:[iv(0,32)]},512:{intervals:i===0?[]:[iv(0,32)]},513:{intervals:[iv(0,32)]},514:{intervals:[iv(0,32)]},515:{intervals:i===4?[iv(0,12)]:[iv(0,32)]}}}};
+  const summ={startTime:tsBase,players:{[id]:player},targets:{boss:{...boss(7602,0,40000),conditions:{803:{intervals:[iv(3,9+i),iv(20,25)]},426:{intervals:[iv(0,20+i)]},[i%2?912:913]:{intervals:[iv(0,32)]},129:{intervals:i===0?[iv(10,20)]:[]},392:{intervals:i===0?[iv(0,8)]:i%2?[iv(0,32)]:[]},504:{intervals:i===0?[iv(5,15)]:[]},716:{intervals:i===0?[iv(0,8)]:[]},721:{intervals:i===0?[iv(4,12)]:[]},594:{intervals:i===0?[iv(0,18)]:i%2?[iv(0,32)]:[]},598:{intervals:i===0?[iv(16,32)]:[]},351:{intervals:[iv(0,10)]},182:{intervals:i===0?[iv(8,20)]:[]},1092:{intervals:i===2?[iv(8,20)]:[]},1093:{intervals:[iv(0,32)]},1094:{intervals:i===0||i%2?[iv(0,32)]:[]},511:{intervals:i===2?[]:[iv(0,32)]},512:{intervals:i===2?[]:[iv(0,32)]},513:{intervals:i===2?[]:[iv(0,32)]},514:{intervals:[iv(0,32)]},515:{intervals:i===2?[]:i===4?[iv(0,12)]:[iv(0,32)]}}}}};
+  const rec=burst.computeSessionBursts(summ,`sample-${i}.ndjson`,'Example boss encounter')[0];
+  return exporter.prepareBurstComparison(rec,summ,Object.fromEntries(sgIds.map(k=>[k,registry[k].name])),i+1,{...contextNames,426:'Death Mark',388:'Max Damage Increase'});
+});
+// 55.a: interval union within and across scopes, only selected effects,
+// recorded song magnitude rather than duration, and no invented strength.
+const contextPair=analysis.compareBurstPair(previewPlayers[0],previewPlayers[2]);
+const condition=(name,measure)=>contextPair.conditions.find(c=>c.name===name&&(!measure||c.measure===measure));
+assert.equal(condition('Purrling').a,30);assert.equal(condition('Purrling').b,30);
+assert.equal(condition('Pet Lightning').a,14.5);assert.equal(condition('Pet Lightning').b,0);
+assert.equal(condition('Pet Amp').a,11.5);assert.equal(condition('Pet Amp').b,0);
+assert.equal(condition('KartRider Balloon').a,30);assert.equal(condition('KartRider Balloon').b,0);
+assert.equal(condition('Physical Debuff').a,19.5);assert.equal(condition('Physical Debuff').b,9.5);
+assert.equal(condition('Magic Debuff').a,9.5);assert.equal(condition('Magic Debuff').b,19.5);
+assert.equal(condition('Damage Amp').a,19.5);assert.equal(condition('Damage Amp').b,0);
+assert.equal(condition('Physical / Alchemic / Magic Increase').a,19.5);
+assert.equal(condition('Brio · Protection').a,30);assert.equal(condition('Brio · Magic Protection').b,0);
+assert.equal(condition('Enemy · Aspect of Fortification').a,30);assert.equal(condition('Enemy · Aspect of Fortification').b,0);assert.equal(condition('Player · Aspect of Might').a,30);
+assert.equal(condition('Player · Aspect of Fortification').a,0);assert.equal(condition('Player · Aspect of Fortification').b,30);
+assert(!contextPair.conditions.some(c=>c.name.includes('Aspect of Focus')));
+assert(previewPlayers[0].context.groupedConditions.some(c=>c.key==='player-aspect-514'&&c.activeMs===30000));
+assert(previewPlayers[0].context.targetConditions.some(c=>c.id===514));
+assert(previewPlayers[4].context.groupedConditions.some(c=>c.key==='enemy-aspect-515'&&c.activeMs===11500));
+assert.equal(condition('Battlefield Overture','Max attack %').a,55);assert.equal(condition('Battlefield Overture','Max attack %').b,63);
+assert.equal(condition('Vivace','Magic attack %').b,35);assert.equal(condition('Vivace','Casting speed %').b,40);
+assert.equal(condition('March Song').aPresent,false);assert.equal(condition('March Song').bPresent,true);assert(Math.abs(condition('March Song').b-73.5)<1e-9);
+assert.equal(condition('March Song').measure,'Walk speed %');
+const unknownMarch=analysis.compareBurstPair(previewPlayers[1],previewPlayers[2]).conditions.find(c=>c.name==='March Song');assert.equal(unknownMarch.aPresent,true);assert.equal(unknownMarch.a,null);
+assert.equal(condition('Enduring Melody','Defense').b,24.53);assert.equal(condition('Enduring Melody','Protection').b,15.61);assert.equal(condition('Enduring Melody','Magic Protection').a,null);
+assert.equal(contextPair.conditions.filter(c=>c.name==='Enduring Melody').length,4);
+assert.equal(previewPlayers[2].context.music.find(c=>c.id===193).metrics.length,1);assert.equal(previewPlayers[2].context.music.find(c=>c.id===681).metrics.length,4);
+assert.equal(condition('Battlefield Overture','Bonus damage %').a,5.5);assert.equal(condition('Battlefield Overture','Bonus damage %').b,0);assert.equal(condition('Vivace','Bonus damage %').b,3.5);
+const readMusic=load('musicStrength');
+for(const [id,key] of [[680,'MCMBBD'],[192,'MCMLSSBBD']]){const fields=readMusic.SONGS.find(s=>s.id===id).metrics;assert.equal(readMusic.readMusicMetrics(key+':f:0;',fields)[0].value,0);assert.equal(readMusic.readMusicMetrics('MCMBGA:b:true;',fields).length,0);assert.equal(readMusic.readMusicMetrics(key+':f:7.7;',fields)[0].value,7.7);}
+const marchFields=readMusic.SONGS.find(s=>s.id===193).metrics;
+assert(Math.abs(readMusic.readMusicMetrics('SPDPC:f:1.6188;SPDPET:f:1.27846;',marchFields)[0].value-61.88)<1e-9);
+assert.equal(readMusic.readMusicMetrics('SPDPC:f:NaN;SPDPET:f:1.3;',marchFields).length,0);
+assert.equal(readMusic.readMusicMetrics('SPDPC:f:1;',marchFields)[0].value,0);
+// Bonus strength follows the same known-coverage rules as other song metrics.
+const bonusPlayer={...first,overallStats:{conditions:{680:{intervals:[{...iv(0,10),metaData:'MCMBAMAX:f:77;MCMBBD:f:7.7;'},{...iv(10,20),metaData:'MCMBAMAX:f:92;MCMBBD:f:0;'},{...iv(20,32),metaData:'MCMBAMAX:f:90;'}]}}}};
+const bonusContext=analysis.burstContext(bonusPlayer,comparisonSummary,burst.bestPlayerBurstWindow(first,comparisonSummary,sharp.arcana_name).damageHits,t+100);
+const bonusMetric=bonusContext.music.find(c=>c.id===680).metrics.find(m=>m.key==='MCMBBD');assert.equal(bonusMetric.coveredMs,19900);assert(Math.abs(bonusMetric.average-7.7*9900/19900)<1e-9);
+// A changing March Song is weighted by known, unambiguous coverage only.
+const marchPlayer={...first,overallStats:{conditions:{193:{intervals:[
+  {...iv(0,10),metaData:'SPDPC:f:1.6;'}, {...iv(10,20),metaData:'SPDPC:f:1.7;'},
+  {...iv(20,25),metaData:'SPDPC:f:1.8;'}, {...iv(20,25),metaData:'SPDPC:f:1.9;'},
+  {...iv(25,32),metaData:'SPDPET:f:1.3;'}
+]}}}};
+const marchContext=analysis.burstContext(marchPlayer,comparisonSummary,burst.bestPlayerBurstWindow(first,comparisonSummary,sharp.arcana_name).damageHits,t+100);
+const marchMetric=marchContext.music.find(c=>c.id===193).metrics[0];
+assert.equal(marchMetric.coveredMs,19900);assert(Math.abs(marchMetric.average-(60*9900+70*10000)/19900)<1e-9);
+
+assert(!contextPair.conditions.some(c=>['Death Mark','Time Shift','Max Damage Increase','Rage Impact'].includes(c.name)||c.measure==='Active time (s)'));
+assert(previewPlayers[0].context.targetConditions.some(c=>c.id===426),'unrendered raw evidence is retained');
+const preview=exporter.buildBurstComparisonHTML('Sacred Guardian',previewPlayers);
+fs.writeFileSync(path.resolve(__dirname,'../../../midir55-preview.html'),preview);
+console.log('Midir 55/55.a: passive exclusions, clipped duration, grouped interval unions, requested effects only, music strength/absence/unknown and five-player fixture passed.');
+
+// Aligned 10s segments: offset search, ordered evidence, raw hit totals and
+// half-open boundaries. Repeated hits within a second don't become casts.
+const segmentTools=load('burstSegments');
+const segmentHit=(t,skillId,damage=100,extra={})=>({kind:'hit',t,skillId,damage,...extra});
+const seqIds=[59087,59084,59080,59082,59083,59085];
+const seqTimes=[0,1700,3100,4700,6300,9500];
+const sa=seqTimes.map((t,i)=>segmentHit(t,seqIds[i]));
+const sb=seqTimes.map((t,i)=>segmentHit(t+12500,seqIds[i],900));
+const aa=segmentTools.prepareSegments(sa),bb=segmentTools.prepareSegments(sb);
+const matches=segmentTools.matchSegments(aa,bb);assert.equal(matches.length,1);
+assert.equal(matches[0].a.startMs,0);assert.equal(matches[0].b.startMs,12500);
+assert.equal(matches[0].matched,6);assert.equal(matches[0].a.damage,600);assert.equal(matches[0].b.damage,5400);
+assert.equal(matches[0].a.endMs-matches[0].a.startMs,10000);assert.equal(matches[0].b.endMs-matches[0].b.startMs,10000);
+const withNoise=sa.concat([segmentHit(0,seqIds[0],400),segmentHit(9999,58009,1e9),segmentHit(200,58100,1e9),segmentHit(400,58101,1e9),segmentHit(600,58104,1e9),segmentHit(500,seqIds[1],1e9,{excluded:true}),{kind:'use',t:200,skillId:seqIds[2]},segmentHit(10000,seqIds[0]),segmentHit(30000,seqIds[0]),segmentHit(-1,seqIds[0])]);
+const noisy=segmentTools.prepareSegments(withNoise).windows[0];assert.equal(noisy.damage,1000);assert.equal(noisy.hits,7);assert.equal(noisy.observations,6);assert.equal(noisy.bins[0].skills[0].hits,2);
+assert.equal(segmentTools.matchSegments(segmentTools.prepareSegments(withNoise),bb)[0].matched,6);
+const backwards=segmentTools.prepareSegments(seqTimes.map((t,i)=>segmentHit(t,seqIds[seqIds.length-i-1])));
+assert(!segmentTools.matchSegments(aa,backwards).some(m=>m.matched===6),'reversed skill order is not a perfect match');
+assert.equal(segmentTools.matchSegments(segmentTools.prepareSegments(sa.slice(0,2)),bb).length,0);
+const simultaneous=segmentTools.prepareSegments([segmentHit(100,59087),segmentHit(100,59084),segmentHit(100,59087)]);assert.equal(simultaneous.windows[0].observations,2);assert.equal(simultaneous.windows[0].hits,3);
+const longer=sa.concat(sa.map(e=>({...e,t:e.t+10000})),sa.map(e=>({...e,t:e.t+20000})));
+const threeMatches=segmentTools.matchSegments(segmentTools.prepareSegments(longer),segmentTools.prepareSegments(longer));assert.equal(threeMatches.length,3);
+for(const side of ['a','b']){const windows=threeMatches.map(m=>m[side]).sort((a,b)=>a.startMs-b.startMs);assert(windows.every((m,i)=>!i||windows[i-1].endMs<=m.startMs));}
+const fixturePair=analysis.buildBurstAnalysis(previewPlayers).pairs[0];assert(fixturePair.segments.length>0);
+console.log('Aligned 10s matches: shifted windows, order, repeated hits, exclusions, sparse evidence, exact boundaries and nonoverlap passed.');
+
+// Midir 56: Mixed uses actual winning Arcana and descriptive cross-skill matches.
+const mixedIndex=burst.newBurstIndex();mixedIndex.sessions[rec1.sessionId]={signature:'test',records:all};
+const mixedRank=burst.rankBurstRecords(mixedIndex,'Mixed');assert.equal(mixedRank.length,2);
+for(const [i,r] of mixedRank.entries())assert.equal(exporter.prepareBurstComparison(r,summary,{},i+1).arcanaName,r.arcanaName);
+const mixPlayer=(base,name,arcanaName,skills)=>{
+  const events=skills.flatMap(s=>s.times.map(t=>segmentHit(t,s.id,s.each)));
+  return {...base,name,arcanaName,damage:events.reduce((a,e)=>a+e.damage,0),hits:events.length,events,
+    skills:skills.map(s=>({id:s.id,name:s.name,damage:s.each*s.times.length,hits:s.times.length,observedUses:0,largest:s.each}))};
+};
+const mixedA=mixPlayer(previewPlayers[0],'Player A',sharp.arcana_name,[{id:21002,name:'Magnum Shot',times:[0,4000,8000,12000],each:2000000},{id:sharpId,name:'Ignis Plume',times:[20000],each:3000000}]);
+const mixedB=mixPlayer(previewPlayers[2],'Player B','Dark Diviner',[{id:30102,name:'Thunder',times:[1000,5000,9000,13000],each:1000000},{id:59040,name:'Shadow Flare',times:[25000],each:3100000}]);
+const mixedC=mixPlayer(previewPlayers[3],'Player C',guardian.arcana_name,[{id:guardianId,name:'Pledge of Penance',times:[10000],each:800000}]);
+for(const id of [58009,58100,58101,58104])mixedA.events.push(segmentHit(1000,id,1e9));
+mixedA.events.push({kind:'use',t:2000,skillId:21002},segmentHit(30000,21002,1e9),segmentHit(100,21002,1e9,{excluded:true}));
+const mixedAnalysis=analysis.buildBurstAnalysis([mixedA,mixedB,mixedC],true);const mixedPair=mixedAnalysis.pairs[0];
+assert.equal(mixedPair.mixedMatches.length,2);assert.equal(mixedPair.mixedMatches[0].a.name,'Magnum Shot');assert.equal(mixedPair.mixedMatches[0].b.name,'Thunder');assert.equal(mixedPair.mixedMatches[0].a.hits,4);assert.equal(mixedPair.mixedMatches[0].a.damage,8000000);assert(mixedPair.mixedMatches[0].timing&&!mixedPair.mixedMatches[0].damage);
+assert.equal(mixedPair.mixedMatches[1].a.name,'Ignis Plume');assert.equal(mixedPair.mixedMatches[1].b.name,'Shadow Flare');assert(mixedPair.mixedMatches[1].damage&&!mixedPair.mixedMatches[1].timing);
+assert.equal(mixedAnalysis.pairs[1].mixedMatches.length,0);assert.equal(mixedPair.skills.length,0);assert.equal(mixedPair.notes.length,0);assert.equal(mixedPair.segments,undefined);assert.equal(mixedAnalysis.trends.length,0);
+assert.throws(()=>exporter.buildBurstComparisonHTML('Mixed',[mixedA,{...mixedB,timeShiftCategory:'without-time-shift'}]),/share the Time Shift category/);
+const previewMixedA={...mixedA,events:mixedA.events.filter(e=>e.kind==='hit'&&e.t<30000&&!e.excluded&&!burst.isExcludedBurstSkill(e.skillId))};
+const mixedHtml=exporter.buildBurstComparisonHTML('Mixed',[previewMixedA,mixedB,mixedC].map((p,i)=>({...p,rank:i+1})));
+const payload=JSON.parse(mixedHtml.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
+assert.equal(payload.comparisonMode,'mixed');assert.equal(payload.players[1].arcanaName,'Dark Diviner');assert.equal(payload.scoringVersion,6);
+fs.writeFileSync(path.resolve(__dirname,'../../../midir56-mixed-preview.html'),mixedHtml);
+console.log('Midir 56 Mixed: actual Arcana, exact winner, material cross-skill hits, timing and damage similarity, sparse/no match, exclusions, mode and TS separation passed.');

@@ -103,3 +103,31 @@ empty/missing optional fields, privacy/split scope, and stable identity/revision
 behavior. Midir-side regression and parity tests passed; actual Companion code,
 actual gameplay Time Shift coverage and cooldown/charge semantics remain to be
 validated separately.
+
+### Midir 55 — comparison-only scoring and viewer update
+
+Ordinary full-session exports and Time Shift v1 evidence remain unchanged apart from exporter version 55. All damage (including Redoubled Offensive, Blast, Flare and Veil) remains in ordinary reports. Comparison-only `burst-data` uses `scoringVersion: 6`, with those four skills excluded from scored windows and marked `excluded: true` when retained for display. Context entries add recorded `activeMs`; target `percent` still means scored hit exposure, not duration. `analysis.sequenceEvidence` contains descriptive damaging-hit triples and observed gap pairs, not cast evidence. Companion rotation logic, import identity and manifest contracts remain unchanged; no Companion code was modified.
+
+### Midir 55.a — comparison presentation
+
+No ordinary recording or Companion evidence schema change; exporter version is 55.a. Comparison-only `groupedConditions` contains recorded interval unions for selected effect categories, not activation evidence or effect strength. Known BFO/Vivace metrics retain their numeric values; March Song numeric mapping remains unverified. Scoring stays v6. No Companion change required.
+
+### Midir 55.b — song strengths
+
+No recording, ordinary evidence, bundle schema or scoring change. Exporter version 55.b. March Song `SPDPC` is a movement multiplier in raw condition metadata and a percentage increase in comparison-only music metrics. Enduring Melody protective fields retain raw numeric values with provisional labels. Pet movement and regeneration remain in raw metadata but are not interpreted by Midir. No Companion changes required.
+
+### Midir 55.c — context presentation and music bonus damage
+
+No change to ordinary combat evidence or recording/bundle schema; exporter version 55.c. Comparison-only music metrics add `MCMBBD` (BFO) and `MCMLSSBBD` (Vivace), direct bonus damage percentages. Missing values are unknown, not zero. Embedded representative icons and context grouping are viewer-only. Scoring remains v6; no Companion changes required.
+
+### Midir 55.d — Fateweaver context
+
+Comparison presentation only: independently group full/absent Fateweaver scopes and omit Focus from comparative findings. Raw/grouped evidence is unchanged, scoring remains v6, exporter version 55.d. No Companion changes required.
+
+### Midir 55.e — comparison ordering
+
+Viewer ordering and unsigned damage-gap colors; additive comparison-only `analysis.pairs[].segments` contains derived aligned ten-second hit summaries, not activation or cooldown evidence. Ordinary evidence unchanged, scoring v6, exporter version 55.e. Companion need not consume this derived summary; no ordinary importer changes required.
+
+### Midir 56 — Mixed comparisons
+
+Mixed is a view over existing v6 per-Arcana winners, not a new Arcana. Comparison-only payloads can have `arcanaName: "Mixed"` and `comparisonMode: "mixed"`; use each player’s actual `arcanaName`, not the report heading. Additive `analysis.pairs[].mixedMatches` contains descriptive hit similarity findings, not equivalent skills, casts or cooldown analysis. Ordinary session evidence, bundle schemas and scoring v6 remain unchanged. No Companion implementation was modified or tested.
