@@ -95,6 +95,9 @@
               },
               "encounter": {
                 "const": 1
+              },
+              "timeShift": {
+                "const": 1
               }
             }
           },
@@ -146,8 +149,34 @@
                   "type": "string"
                 },
                 "uniqueItems": true
+              },
+              "playerIds": {
+                "type": "array",
+                "minItems": 2,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Canonical sorted recording-local IDs for Split Report selecting multiple players. Absent for all-party or single-player scopes."
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "playerIds"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "playerId": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            ]
           },
           "healingIncomplete": {
             "type": "boolean"

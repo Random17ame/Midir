@@ -35,8 +35,9 @@ const start=1795471200;
 const playerId='90071992547409931', targetId='90071992547409939';
 const sharp=Object.values(talents.arcanas).find(a=>a.arcana_name==='Alchemic Sharpshooter');
 const guardian=Object.values(talents.arcanas).find(a=>a.arcana_name==='Sacred Guardian');
-const skills=[sharp.related_skill_ids[0],guardian.related_skill_ids[0]];
-const names={[skills[0]]:'Fixture Sharpshooter skill',[skills[1]]:'Fixture Guardian skill'};
+const saint=Object.values(talents.arcanas).find(a=>a.arcana_name==='Harmonic Saint');
+const skills=[sharp.related_skill_ids[0],guardian.related_skill_ids[0],saint.related_skill_ids[0]];
+const names={[skills[0]]:'Fixture Sharpshooter skill',[skills[1]]:'Fixture Guardian skill',[skills[2]]:'Fixture Saint skill'};
 function summary(recordingId, n=12, arcanaIndex=0, historical=false) {
   const skillId=skills[arcanaIndex], duration=90;
   const hitList=Array.from({length:n},(_,i)=>({atMs:start*1000+1000+i*10,skillId,targetId,damage:100+i%17,critical:i%3===0,delayed:i%7===0}));
@@ -83,7 +84,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'49.a');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'54.a');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -95,7 +96,7 @@ async function bundle(items,filename,createdAt=fixed){
     assert.equal(e.payloadSha256,sha(payload));assert.equal(e.fileSha256,sha(file));assert.equal(payload,items[i].payload);
     const p=JSON.parse(payload);assert.equal(e.id,p.exportMetadata.id);assert.equal(e.id,items[i].metadata.id);assert.equal(e.startAt,p.exportMetadata.startAt);assert.equal(e.endAt,p.exportMetadata.endAt);
     assert.deepEqual(e.scope,p.exportMetadata.scope);assert.equal(e.healingIncomplete,p.exportMetadata.healingIncomplete);
-    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);
+    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);
   }
   if(fixtureDir&&filename)fs.writeFileSync(path.join(fixtureDir,filename),bytes);
   return {manifest,files,size:bytes.length,bytes};
@@ -146,18 +147,110 @@ async function main(){
   assert.equal(targetPayload.exportMetadata.id,id(1));assert.equal(targetPayload.exportMetadata.scope.targetId,targetId);
   const revised=structuredClone(A);revised.players[playerId].damageEvents[0].critical=!revised.players[playerId].damageEvents[0].critical;
   const revision=await bundle([entry(revised)]);assert.equal(revision.manifest.sessions[0].id,id(1));assert.notEqual(revision.manifest.sessions[0].payloadSha256,single.manifest.sessions[0].payloadSha256);
+  // Real exporter condition payload with two Saints, overlapping recipients,
+  // longer-than-default durations, unrelated conditions and a missing interval.
+  const pall=summary(id(4),12,2);
+  const secondId='90071992547409932',otherId='90071992547409933';
+  pall.players[secondId]={...structuredClone(pall.players[playerId]),id:secondId,name:'Example Saint B'};
+  pall.players[otherId]={...structuredClone(A.players[playerId]),id:otherId,name:'Example Damage Player'};
+  pall.players[playerId].name='Example Saint A';
+  const interval=(a,b)=>({start:start+a,end:start+b,attackerId:0,metaData:''});
+  pall.targets[targetId].conditions={803:{id:803,intervals:[interval(0,14),interval(30,43),interval(50,50)]},804:{id:804,intervals:[interval(16,29)]}};
+  pall.targets['add']={name:'Example Add',raceId:0,startTime:start+5,endTime:start+90,conditions:{803:{id:803,intervals:[interval(10,18),interval(60,75),interval(85,100)]}}};
+  const pallHtml=buildPortableReportHTML(pall,'Pall fixture','all',names),pallPayload=JSON.parse(extract(pallHtml));
+  assert.equal(pallPayload.views[0].players.filter(p=>p.arcana==='Harmonic Saint').length,2);
+  assert.equal(pallPayload.companion.targets.find(t=>t.entityId===targetId).conditions[0].conditionId,803);
+  assert.equal(pallPayload.companion.targets.find(t=>t.entityId===targetId).conditions[0].end,14);
+  assert.equal(extract(pallHtml),entry(pall,'session-123.ndjson','Pall fixture').payload);
+  if(fixtureDir){fs.writeFileSync(path.join(fixtureDir,'pall.html'),pallHtml);fs.writeFileSync(path.join(fixtureDir,'pall-no-evidence.html'),buildPortableReportHTML({...pall,targets:Object.fromEntries(Object.entries(pall.targets).map(([id,t])=>[id,{...t,conditions:{}}]))},'No condition evidence','all',names));}
+  // Split and privacy are independent: evidence stays original, view labels
+  // are masked by ID and batch selections match names across recordings.
+  const {resolveReportSelection}=load('reportPlayers');
+  const selection=resolveReportSelection(pall,true,['Example Saint A','Example Damage Player'],true,false,['Example Damage Player']);
+  assert.deepEqual(Array.from(selection.scope),[playerId,otherId]);
+  assert.deepEqual(Array.from(selection.privateIds),[otherId]);
+  const privateReport=prepareBundleReport(pall,'Example Damage Player run','Example Damage Player.ndjson',selection.scope,names,selection.privateIds);
+  const pd=JSON.parse(privateReport.payload),unmasked=JSON.parse(buildPortableReportPayload(pall,'Example Damage Player run',selection.scope,names));
+  assert.equal(pd.companion.players.length,2);
+  assert.deepEqual(pd.companion,unmasked.companion);
+  assert.deepEqual(pd.damageHitEvents,unmasked.damageHitEvents);
+  assert.deepEqual(pd.skillUseEvents,unmasked.skillUseEvents);
+  assert.deepEqual(pd.skillObservations,unmasked.skillObservations);
+  assert.deepEqual(pd.reportDisplay.privatePlayerIds,[otherId]);
+  assert.deepEqual(pd.exportMetadata.scope.playerIds,[playerId,otherId]);
+  assert.equal(pd.exportMetadata.scope.playerId,null);
+  assert.equal(pd.companion.session.scope,'selected');
+  assert.deepEqual(pd.companion.session.playerIds,[playerId,otherId]);
+  assert(pd.companion.players.some(p=>p.name==='Example Damage Player'));
+  assert(pd.views.every(v=>v.players.every(p=>p.id!==secondId)));
+  assert(!privateReport.name.includes('Example Damage Player'));
+  const remapped=structuredClone(pall);remapped.recordingId=id(5);
+  remapped.players['90071992547409999']={...remapped.players[otherId],id:'90071992547409999'};delete remapped.players[otherId];
+  const remap=resolveReportSelection(remapped,true,['Example Saint A','Example Damage Player'],true,false,['Example Damage Player']);
+  assert.deepEqual(Array.from(remap.privateIds),['90071992547409999']);
+  const privateBundle=await bundle([privateReport,prepareBundleReport(remapped,'Private test','other.ndjson',remap.scope,names,remap.privateIds)],'private-split.zip');
+  assert.equal(privateBundle.manifest.sessionCount,2);
+  const privateHTML=buildPortableReportHTML(pall,'Example Damage Player run',selection.scope,names,'',selection.privateIds);
+  assert.equal(privateBundle.files.get(privateBundle.manifest.sessions[0].path).toString(),privateHTML);
+  assert.deepEqual(Array.from(resolveReportSelection(pall,false,[],true,true,[]).privateIds),[playerId,secondId,otherId]);
+  assert.throws(()=>resolveReportSelection(pall,true,['Absent Player'],true,true,[]),/No selected players/);
+  if(fixtureDir){fs.writeFileSync(path.join(fixtureDir,'private-split.html'),privateHTML);fs.writeFileSync(path.join(fixtureDir,'private-all.html'),buildPortableReportHTML(pall,'Example Damage Player run','all',names,'',[playerId,secondId,otherId]));}
+  // Music overlays reuse unchanged Companion conditions, including three simultaneous songs and replacement values.
+  const music=structuredClone(pall), musicPlayer=music.players[otherId];
+  const song=(a,b,metaData)=>({...interval(a,b),metaData});
+  musicPlayer.overallStats.conditions={680:{intervals:[song(0,20,'MCMBAMAX:f:55;'),song(20,60,'MCMBAMAX:f:62;'),song(65,90,'MCMBAMAX:f:58;')]},192:{intervals:[song(10,40,'LSMA:f:35;MFCP:f:40;')]},193:{intervals:[song(5,45,'Unverified:f:19;')]},681:{intervals:[song(60,80,'')]}};
+  const musicHtml=buildPortableReportHTML(music,'Music fixture',selection.scope,names,'',selection.privateIds),mp=JSON.parse(extract(musicHtml));
+  const mc=mp.companion.players.find(p=>p.entityId===otherId).conditions;
+  assert.equal(mc.length,6);assert.deepEqual(mc.filter(c=>c.conditionId===680).map(c=>[c.start,c.end,c.metadata]),[[0,20,'MCMBAMAX:f:55;'],[20,60,'MCMBAMAX:f:62;'],[65,90,'MCMBAMAX:f:58;']]);
+  assert.equal(mp.companion.players.find(p=>p.entityId===playerId).conditions.length,0);
+  assert.equal(mp.companion.version,1);
+  const musicBundle=await bundle([prepareBundleReport(music,'Music fixture','music.ndjson',selection.scope,names,selection.privateIds)],'music.zip');
+  assert.equal(musicBundle.files.get(musicBundle.manifest.sessions[0].path).toString(),musicHtml);
+  if(fixtureDir)fs.writeFileSync(path.join(fixtureDir,'music.html'),musicHtml);
+  console.log('Split/private export evidence parity, multi-player scope, batch name remapping, stable identity and ZIP integrity passed.');
+  // TS evidence is additive and scoped to the selected player(s), with no
+  // loss of the original explicit skill-use and condition intervals.
+  const tsFixture=structuredClone(pall);tsFixture.recordingId=id(8);
+  tsFixture.players[otherId].skillActivations.push({atMs:start*1000+1234,skillId:58005});
+  tsFixture.players[otherId].overallStats.conditions[487]={id:487,intervals:[interval(1,22)]};
+  tsFixture.players[secondId].overallStats.conditions[487]={id:487,intervals:[interval(40,70)]};
+  const tsReport=prepareBundleReport(tsFixture,'Time Shift fixture','ts-fixture.ndjson',selection.scope,names,selection.privateIds);
+  const tsPayload=JSON.parse(tsReport.payload);
+  assert.equal(tsPayload.timeShiftSchemaVersion,1);
+  assert.deepEqual(tsPayload.timeShift.map(p=>p.playerId),[playerId,otherId]);
+  const tsEvidence=tsPayload.timeShift.find(p=>p.playerId===otherId);
+  assert.deepEqual(tsEvidence.usesAtMs,[start*1000+1234]);
+  assert.deepEqual(tsEvidence.conditionIntervals,[[start*1000+1000,start*1000+22000]]);
+  assert.deepEqual(tsEvidence.classificationIntervals,[[start*1000+1234,start*1000+41234]]);
+  assert(tsPayload.skillUseEvents.some(u=>u.playerId===otherId&&u.skillId===58005));
+  assert(tsPayload.companion.players.find(p=>p.entityId===otherId).conditions.some(c=>c.conditionId===487&&c.start===1&&c.end===22));
+  const tsBundle=await bundle([tsReport],'time-shift.zip');
+  const tsHtml=buildPortableReportHTML(tsFixture,'Time Shift fixture',selection.scope,names,'',selection.privateIds);
+  assert.equal(tsBundle.files.get(tsBundle.manifest.sessions[0].path).toString(),tsHtml);
+  if(fixtureDir){
+    fs.writeFileSync(path.join(fixtureDir,'time-shift.html'),tsHtml);
+    // Unmasked condition-only and use-only players; condition outside a short
+    // selected encounter must not show its control in that encounter.
+    const extra=structuredClone(tsFixture);extra.players[playerId].skillActivations.push({atMs:start*1000+12000,skillId:58005});
+    fs.writeFileSync(path.join(fixtureDir,'time-shift-all.html'),buildPortableReportHTML(extra,'Time Shift fixture','all',names,'',[otherId]));
+    const short=structuredClone(extra);short.targets[targetId].startTime=start+5;short.targets[targetId].endTime=start+15;short.targets[targetId].hpHistory=[{time:5,maxHp:100,currentHp:100},{time:15,maxHp:100,currentHp:0}];
+    fs.writeFileSync(path.join(fixtureDir,'time-shift-short.html'),buildPortableReportHTML(short,'Time Shift fixture','all',names,'',[otherId]));
+  }
+  console.log('Time Shift export evidence, player scope, private display, individual/bulk identity and manifest stream verified.');
   const oldHtml=buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names);
   if(process.env.MIDIR_BASELINE_FRONT){
     const baseline=load('portableReport',process.env.MIDIR_BASELINE_FRONT);
-    assert.equal(oldHtml,baseline.buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names));
-    for(const s of [A,B,C]){
+    const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}return p;};
+    const oldPrior=JSON.parse(extract(baseline.buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names)));
+    assert.deepEqual(alignTS(JSON.parse(extract(oldHtml)),oldPrior),oldPrior);
+    for(const s of [A,B,C,pall,tsFixture]){
       const before=baseline.buildPortableReportHTML(s,title,'all',names);
       const after=buildPortableReportHTML(s,title,'all',names);
-      const payload=JSON.parse(extract(after));delete payload.exportMetadata;
-      assert.deepEqual(payload,JSON.parse(extract(before)),'preserve every baseline payload field');
-      assert.equal(after.replace(extract(after),extract(before)),before,'preserve baseline viewer byte-for-byte');
+      const payload=JSON.parse(extract(after)),prior=JSON.parse(extract(before));
+      if(prior.exportMetadata)prior.exportMetadata.exporterVersion=payload.exportMetadata.exporterVersion;else delete payload.exportMetadata;
+      assert.deepEqual(alignTS(payload,prior),prior,'preserve every baseline payload field except additive Time Shift evidence and exporter version');
     }
-    console.log('48.a baseline viewer and all original payload fields match');
+    console.log('Baseline combat payload and identity fields match (viewer intentionally updated)');
   }
   const oldData=JSON.parse(extract(oldHtml));assert(!oldData.exportMetadata);assert.equal(oldData.companion.version,1);
   const oldZip=Buffer.from(await (await makeReportZip([{name:'historical.html',html:oldHtml}],false)).arrayBuffer());

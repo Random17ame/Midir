@@ -1,5 +1,7 @@
+import { selectReportPlayers, canonicalReportScope, type ReportPlayerScope } from './reportPlayers';
 import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL, petEventLabel } from './petLabels';
 import { buildCompanionExport } from './companionExport';
+import { timeShiftStatus } from './timeShiftEvidence';
 import { resolvePlayerArcana, resolvePlayerArcanaForIds, resolvePlayerArcanaWindow, getSkillArcana } from './arcanaEncounter';
 import { getGroupMemberTargetIds } from './targetGrouping';
 import { findReportEncounters } from './reportEncounters';
@@ -17,24 +19,25 @@ type ReportEnemy = {name:string;color:string;kind:'enemy';hits:ScatterHit[]};
 // Session is the container; encounters are individually selectable, with
 // timestamps expressed relative to the currently displayed fight window.
 // Existing companion JSON remains embedded unmodified for v1 importers.
-export const SESSION_EXPORTER_VERSION = '49.a';
+export const SESSION_EXPORTER_VERSION = '54.a';
 export type SessionExportMetadata = {
   schemaVersion: 1; id: string; exporterVersion: string;
   startAt: string | null; endAt: string | null;
-  scope: { playerId: string | null; targetId: string | null; targetEntityIds: string[] };
+  scope: { playerId: string | null; playerIds?: string[]; targetId: string | null; targetEntityIds: string[] };
   healingIncomplete: boolean;
 };
-export function getSessionExportMetadata(summary: FightSummary, scope: string, targetId = '', targetEntityIds: string[] = []): SessionExportMetadata | undefined {
+export function getSessionExportMetadata(summary: FightSummary, scope: ReportPlayerScope, targetId = '', targetEntityIds: string[] = []): SessionExportMetadata | undefined {
   if (!summary.recordingId || !/^(?:recording-[0-9a-f]{32}|legacy-sha256-[0-9a-f]{64})$/.test(summary.recordingId)) return undefined;
+  scope = canonicalReportScope(summary, scope);
   const iso = (seconds?: number) => seconds && seconds > 0 && Number.isFinite(new Date(seconds * 1000).getTime()) ? new Date(seconds * 1000).toISOString() : null;
   return { schemaVersion: 1, id: summary.recordingId, exporterVersion: SESSION_EXPORTER_VERSION,
     startAt: iso(summary.startTime), endAt: iso(summary.endTime),
-    scope: { playerId: scope === 'all' ? null : String(scope), targetId: targetId || null, targetEntityIds: targetEntityIds.map(String) },
+    scope: { playerId: typeof scope === 'string' && scope !== 'all' ? scope : null, ...(typeof scope !== 'string' ? {playerIds:[...scope]} : {}), targetId: targetId || null, targetEntityIds: targetEntityIds.map(String) },
     healingIncomplete: !!summary.healingIncomplete };
 }
 
-// The exact JSON string is the portable payload for both HTML and data-only ZIPs.
-export function buildPortableReportPayload(summary: FightSummary, title: string, scope: string, names: Record<number,string>, targetId = ''): string {
+// The exact JSON string is the portable payload embedded in standalone HTML.
+export function buildPortableReportPayload(summary: FightSummary, title: string, scope: ReportPlayerScope, names: Record<number,string>, targetId = '', privateIds: readonly string[] = []): string {
   if (summary.liveCompact) throw new Error('Load the saved session before exporting exact-hit evidence.');
   const chosenMembers=targetId?getGroupMemberTargetIds(targetId,summary):[];
   if(targetId && !chosenMembers.length) throw new Error('Selected target has no data in this session.');
@@ -42,9 +45,9 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
   // Classify all observed boss SOURCE IDs, including those outside the chosen
   // recipient view. A numeric display name is never sufficient evidence.
   const enemyIdentities=identifyBossScatterSources(summary);
-  const selected=Object.values(summary.players||{}).filter(p=>
-    (scope==='all'||p.id===scope) && !enemyIdentities.has(p.id) &&
-    !(scope==='all' && /^(?:Unknown Caster|Misc\. Anonymous Healing)$/i.test(p.name.trim())));
+  scope=canonicalReportScope(summary,scope);
+  const selected=selectReportPlayers(summary,scope);
+  const privatePlayerIds=[...new Set(privateIds.map(String))].filter(id=>selected.some(p=>String(p.id)===id)).sort();
   if(!selected.length) throw new Error('No selected player data is available.');
   const duration=Math.max(1,Number(summary.encounterDuration)||1);
   const recognizedBossIds=new Set(encounters.flatMap(e=>e.entityIds));
@@ -233,9 +236,10 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
     candidateSkillId:recognizedSkillId(o),
     subtype:Number(o.subtype||0),actionType:Number(o.actionType||0),actorVerified:!!o.actorVerified,fields:o.fields||[],fieldTypes:o.fieldTypes||[]
   }))).filter(o=>Number.isFinite(o.atMs)&&o.atMs>0).sort((a,b)=>a.atMs-b.atMs);
-  const payload=JSON.stringify({exportMetadata:getSessionExportMetadata(summary,scope,targetId,chosenMembers),skillObservationSchemaVersion:1,skillObservations,encounterSchemaVersion:1,encounters:encounters.map(e=>({id:e.id,label:e.label,entityIds:e.entityIds,start:e.start,end:e.end,completion:e.clear,phases:e.phases.map(p=>({raceId:p.raceId,name:p.name}))})),reviveEvents:selected.flatMap(p=>(p.revives||[]).map(t=>({playerId:p.id,playerName:p.name,at:Number(t),relativeTime:Number(t)-Number(summary.startTime||0)}))),damageHitSchemaVersion:1,damageHitEvents,skillUseSchemaVersion:1,skillUseEvidence:'observed-0x6988-packets-not-verified-cast-count',skillUseEvents,
+  const timeShift = selected.map(p=>({playerId:String(p.id),...timeShiftStatus(p)}));
+  const payload=JSON.stringify({timeShiftSchemaVersion:1,timeShift,...(privatePlayerIds.length?{reportDisplay:{privatePlayerIds}}:{}),exportMetadata:getSessionExportMetadata(summary,scope,targetId,chosenMembers),skillObservationSchemaVersion:1,skillObservations,encounterSchemaVersion:1,encounters:encounters.map(e=>({id:e.id,label:e.label,entityIds:e.entityIds,start:e.start,end:e.end,completion:e.clear,phases:e.phases.map(p=>({raceId:p.raceId,name:p.name}))})),reviveEvents:selected.flatMap(p=>(p.revives||[]).map(t=>({playerId:p.id,playerName:p.name,at:Number(t),relativeTime:Number(t)-Number(summary.startTime||0)}))),damageHitSchemaVersion:1,damageHitEvents,skillUseSchemaVersion:1,skillUseEvidence:'observed-0x6988-packets-not-verified-cast-count',skillUseEvents,
     selectedTargetId:targetId||null,selectedTargetIds:chosenMembers,
-    targetScope:targetId?'selected-target':'all-targets',title:scope==='all'?title:`${selected[0].name} — Combat Report`,
+    targetScope:targetId?'selected-target':'all-targets',title:scope==='all'?title:typeof scope==='string'?`${selected[0].name} — Combat Report`:'Selected Players — Combat Report',
     duration:initial.duration,players:initial.players,enemies:initial.enemies,encounter:initial.encounter,targets:allNames,boss:initial.boss,
     views,companion:buildCompanionExport(summary,title,scope,names,targetId)}).replace(/</g,'\\u003c');
   return payload;
@@ -245,6 +249,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Combat Report</title><style>
   :root{color-scheme:dark;font:15px system-ui,sans-serif;background:#111823;color:#edf2f8}body{max-width:1200px;margin:auto;padding:20px}h1{font-size:1.65rem;margin-bottom:5px}h2{font-size:1.12rem}.muted{color:#9caac0}.top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.tile,.panel{background:#1b2635;border:1px solid #37475a;border-radius:11px;padding:15px}.tile b{display:block;font-size:1.65rem;margin-top:5px;font-variant-numeric:tabular-nums}.tile span{color:#a9b7ca}.panel{margin-top:15px}.encounter{margin:16px 0 20px;border-left:4px solid #d9a963}.encounter strong{font-size:1.25rem}.player-panel{margin-top:19px;padding:0;overflow:hidden}.player-panel summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 17px;background:var(--arcana-header);color:#fff;font-size:1.26rem;font-weight:750;border-left:5px solid var(--arcana);position:relative;min-height:34px}.player-panel summary .player-name{flex:1;min-width:0;overflow-wrap:anywhere}.player-panel summary .player-dps{position:absolute;left:50%;transform:translateX(-50%);text-align:center;font-size:1.15rem;font-weight:800;white-space:nowrap;pointer-events:none}.player-panel summary .player-dps small{display:block;font-size:.67rem;font-weight:600;opacity:.85}.player-panel summary .drag-handle{margin-left:auto;cursor:grab;touch-action:none;border-radius:6px;padding:4px 7px;user-select:none;font-size:1.2rem;color:#fff;opacity:.85}.player-panel summary .drag-handle:active{cursor:grabbing}.player-panel.dragging{opacity:.55}.player-panel.drop-before{box-shadow:0 -4px 0 #f2c773}.player-panel.drop-after{box-shadow:0 4px 0 #f2c773}.player-panel summary::-webkit-details-marker{display:none}.player-panel summary::before{content:'▸';font-size:.84rem;opacity:.85;transition:transform .15s}.player-panel[open] summary::before{transform:rotate(90deg)}.player-panel summary:hover{filter:brightness(1.13)}.player-skills{padding:8px 15px 15px;overflow-x:auto;overscroll-behavior-x:contain}.skills{width:100%;border-collapse:collapse;font-size:.91rem}.skills th,.skills td{text-align:right;padding:12px 9px;border-bottom:1px solid #334154}.skills th:first-child,.skills td:first-child{text-align:left}.skills tr:hover{background:#263549}.bar-cell{position:relative;min-width:150px}.bar-cell .fill{position:absolute;top:5px;bottom:5px;left:0;opacity:.45;border-radius:4px;pointer-events:none}.bar-cell .value{position:relative;font-weight:700}.controls{display:flex;gap:9px;flex-wrap:wrap}.controls label{background:#26364a;border-radius:7px;padding:7px 10px;cursor:pointer}#chart-wrap{position:relative}svg{display:block;width:100%;height:390px;background:#152132;border-radius:8px;touch-action:none;cursor:crosshair}.dot:hover{stroke:white;stroke-width:2;opacity:1}.axis{stroke:#60728a;stroke-width:1}#tip{position:absolute;z-index:5;pointer-events:none;background:#202d3e;color:#f1f5fb;border:1px solid #71859d;box-shadow:0 8px 26px #000b;border-radius:9px;padding:11px 13px;max-width:min(290px,calc(100vw - 24px));font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}#tip[hidden]{display:none}.hp-line{fill:none;stroke:#e59a67;stroke-width:2.3;stroke-linejoin:round;opacity:.95}.mark-line{stroke:#e4bb70;stroke-width:1.7;stroke-dasharray:5 4}.mark-band{fill:#e4bb70;fill-opacity:.11}.hp-search{margin:12px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hp-search input{width:74px;background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:7px}.hp-search button{background:#34465f;color:#fff;border:1px solid #63758d;border-radius:6px;padding:7px 10px;cursor:pointer}.hp-search button:disabled{opacity:.4}.hp-search #match-label{color:#9caac0;font-size:.84rem}.chart-mode-control{display:none;gap:8px;flex-wrap:wrap;margin:10px 0 6px}.chart-mode-control button{background:#24364b;color:#d8e4f2;border:1px solid #63758d;border-radius:7px;padding:9px 13px;cursor:pointer}.chart-mode-control button[aria-pressed="true"]{background:#385e88;border-color:#a8c7ed;color:#fff;font-weight:700}.hp-search[hidden],.skill-use-legend[hidden],.enemy-control[hidden]{display:none!important}.skill-use-legend{display:flex;gap:14px;flex-wrap:wrap;padding:8px 0;color:#b5c5d8;font-size:.85rem}.legend-symbol{font-weight:900}.skill-timeline-note{color:#b5c5d8;line-height:1.45}.use-dot{cursor:crosshair}.use-dot:hover,.hit-marker:hover{stroke:#fff;stroke-width:2.5}.no-damage-band{fill:#675334;fill-opacity:.24}.timeline-lane{stroke:#35465a;stroke-width:1}.timeline-label{fill:#c3d0e0;font-size:12px}.timeline-summary{fill:#e3edf9;font-size:10px;pointer-events:none}.status{font-size:.8rem;font-weight:800;display:inline-block;padding:4px 9px;border-radius:6px}.status.clear{color:#7de4b0;background:#173b30}.status.attempt{color:#ff9d9d;background:#481f29}.status.session{color:#c3d0e0;background:#26364a}.status-overview{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.filter-disclosure{margin:9px 0}.filter-disclosure summary{cursor:pointer;color:#c3d0e0;font-size:.86rem}.filter-disclosure .controls{margin-top:10px}.encounter.is-clear{border-left-color:#35ba78}.encounter.is-attempt{border-left-color:#dc5962}.encounter.is-session{border-left-color:#7089a9}small{font-size:.78rem}@media(max-width:620px){.top{grid-template-columns:repeat(2,minmax(0,1fr))}.tile b{font-size:1.25rem}.skills{font-size:.75rem}.skills th,.skills td{padding:8px 4px}.player-panel summary .player-dps{position:static;transform:none;font-size:.95rem}.player-panel summary .player-name{flex:1}}
 
+  .pall-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px;font-size:.85rem;color:#b5c5d8}.pall-toggle{font:inherit;color:#eadfc2;background:#29384a;border:1px solid #8e805d;border-radius:6px;padding:6px 10px;cursor:pointer}.pall-toggle[aria-pressed="true"]{background:#594a2c;border-color:#edcf85;color:#fff}.pall-toggle:disabled{opacity:.55;cursor:default}.pall-band{fill:#eac56c;fill-opacity:.20;stroke:#eac56c;stroke-opacity:.55;stroke-width:.7;pointer-events:none}#pall-legend{margin:6px 0;color:#ecd497;font-size:.85rem}.ts-band{fill-opacity:.20;stroke-opacity:.6;stroke-width:.8;pointer-events:none}.ts-use{stroke-width:1.7;stroke-dasharray:4 3;pointer-events:none}#ts-legend{margin:6px 0;font-size:.85rem;color:#d8e5f1}#ts-legend span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}#ts-legend i{width:12px;height:12px;border-radius:2px;display:inline-block}.ts-control label{cursor:pointer;display:inline-flex;align-items:center;gap:6px}#tip.touch-pinned{position:fixed;z-index:10001;max-height:calc(100vh - 20px);overflow:auto;pointer-events:auto;box-sizing:border-box}.dot.touch-selected,.selected-hit-marker.touch-selected,.use-dot.touch-selected,.hit-marker.touch-selected{stroke:#fff;stroke-width:2.5}
   .player-panel summary .player-hide{margin-left:3px;padding:3px 8px;border:1px solid #ffffff75;border-radius:5px;background:#101a2a70;color:#fff;font-size:1.15rem;cursor:pointer;flex:none}
   .player-panel summary .player-hide:hover{background:#c7444b}
   .player-panel summary .boss-dps{color:#c5d8f1;font-weight:600;font-size:.85em}
@@ -303,12 +308,26 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   @media(max-width:620px){body{padding:12px}.panel{padding:12px}.player-skills .skills{min-width:530px}}
   @media(max-width:420px){.halo-arena{width:calc(100% - 180px);max-width:150px}.halo-mini{width:78px}.halo-mini-name{max-width:42px}}
   @media(max-width:360px){.halo-arena{margin-bottom:30px}.halo-node.low .halo-mini{margin-top:10px}}
-  </style></head><body><h1 id="title"></h1>${healingIncomplete ? '<p class="muted">Healing Done unavailable: recording has incomplete healing data.</p>' : ''}<div class="panel encounter" id="encounter-panel"><span class="muted">Encounter</span><div><strong id="encounter"></strong> <span id="encounter-status" class="status session"></span></div><div class="status-overview" id="status-overview"></div><small class="muted" id="other-targets"></small></div><div class="top" id="totals"></div><div class="panel"><h2 id="chart-heading">Damage Scatter &amp; Boss HP</h2><div class="hp-search"><label for="view-select">Encounter</label><select id="view-select" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px;max-width:100%"></select><label for="target-scope" id="target-scope-label" hidden>Targets</label><select id="target-scope" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px" hidden></select></div><p class="muted" id="view-note" hidden></p><div id="skill-legend" class="skill-use-legend" hidden><span><span class="legend-symbol">●</span> Observed Skill Use</span><span>◆ Following matched hit</span><span>Bottom band: No Damage Dealt</span></div><p id="skill-note" class="skill-timeline-note" hidden></p><details class="filter-disclosure"><summary>Chart filters</summary><div class="controls" id="toggles"></div></details><div class="hp-search" id="hp-search-controls"><label for="hp-percent">Find boss HP %</label><input id="hp-percent" type="number" min="0" max="100" step="1" value="50"><button id="hp-find">Find</button><button id="hp-prev" disabled title="Previous match">◀</button><button id="hp-next" disabled title="Next match">▶</button><button id="hp-clear">Clear</button><span id="match-label" aria-live="polite"></span></div><div id="phase-list" hidden></div><div id="skill-highlight" hidden><span id="skill-highlight-label"></span><span id="skill-highlight-hit"></span><button id="skill-hit-clear" type="button" hidden>Clear hit ×</button><button id="skill-highlight-clear" type="button" hidden>Clear skill ×</button></div><div id="chart-wrap"><svg id="chart" viewBox="0 0 1000 390" aria-label="Damage events and boss health through the encounter"></svg><div id="tip" hidden role="tooltip"></div></div></div><div id="players"></div><details class="panel halo-panel" id="halo-panel" hidden open><summary>Gate 3 · Shards of Solace</summary><div id="halo-content"></div></details><div id="detail-tip" role="tooltip" hidden></div>
+  </style></head><body><h1 id="title"></h1>${healingIncomplete ? '<p class="muted">Healing Done unavailable: recording has incomplete healing data.</p>' : ''}<div class="panel encounter" id="encounter-panel"><span class="muted">Encounter</span><div><strong id="encounter"></strong> <span id="encounter-status" class="status session"></span></div><div class="status-overview" id="status-overview"></div><small class="muted" id="other-targets"></small></div><div class="top" id="totals"></div><div class="panel"><h2 id="chart-heading">Damage Scatter &amp; Boss HP</h2><div class="hp-search"><label for="view-select">Encounter</label><select id="view-select" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px;max-width:100%"></select><label for="target-scope" id="target-scope-label" hidden>Targets</label><select id="target-scope" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px" hidden></select></div><p class="muted" id="view-note" hidden></p><div id="skill-legend" class="skill-use-legend" hidden><span><span class="legend-symbol">●</span> Observed Skill Use</span><span>◆ Following matched hit</span><span>Bottom band: No Damage Dealt</span></div><p id="skill-note" class="skill-timeline-note" hidden></p><details class="filter-disclosure"><summary>Chart filters</summary><div class="controls" id="toggles"></div></details><div class="hp-search" id="hp-search-controls"><label for="hp-percent">Find boss HP %</label><input id="hp-percent" type="number" min="0" max="100" step="1" value="50"><button id="hp-find">Find</button><button id="hp-prev" disabled title="Previous match">◀</button><button id="hp-next" disabled title="Next match">▶</button><button id="hp-clear">Clear</button><span id="match-label" aria-live="polite"></span></div><div id="phase-list" hidden></div><div id="skill-highlight" hidden><span id="skill-highlight-label"></span><span id="skill-highlight-hit"></span><button id="skill-hit-clear" type="button" hidden>Clear hit ×</button><button id="skill-highlight-clear" type="button" hidden>Clear skill ×</button></div><p id="pall-legend" hidden></p><p id="ts-legend" hidden></p><div id="chart-wrap"><svg id="chart" viewBox="0 0 1000 390" aria-label="Damage events and boss health through the encounter"></svg><div id="tip" hidden role="tooltip"></div></div></div><div id="players"></div><details class="panel halo-panel" id="halo-panel" hidden open><summary>Gate 3 · Shards of Solace</summary><div id="halo-content"></div></details><div id="detail-tip" role="tooltip" hidden></div>
   <script type="application/json" id="data">${payload}</script><script>
   (()=>{const d=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),n=v=>Math.round(v||0).toLocaleString(),esc=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
   const headerColor=hex=>{let c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);let scale=1;while(lum(c.map(v=>v*scale))>.18)scale*=.9;return '#'+c.map(v=>Math.round(v*scale).toString(16).padStart(2,'0')).join('')};
-  $('title').textContent=d.title;
+  const privateIds=new Set((d.reportDisplay?.privatePlayerIds||[]).map(String));
+  $('title').textContent=privateIds.size?'Combat Report':d.title;
   const views=d.views||[{id:'session',label:'Report',encounter:d.encounter,duration:d.duration,players:d.players,boss:d.boss,hpSeries:[],note:''}];
+  // Display masking only: the original application/json element and Companion
+  // evidence retain recorded names. Resolve each encounter's Arcana separately.
+  const maskedName=(p)=>p?.arcanaIdentities?.length?p.arcanaIdentities.map(a=>a.name).join(' / '):'Player';
+  if(privateIds.size){
+    const originals=new Map((d.companion?.players||[]).filter(p=>privateIds.has(String(p.entityId))).map(p=>[p.name,'Player']));
+    d.targets=(d.targets||[]).map(name=>originals.get(name)||name);
+    for(const v of views){
+      const labels=new Map((v.players||[]).filter(p=>privateIds.has(String(p.id))).map(p=>[String(p.id),maskedName(p)]));
+      for(const p of v.players||[])if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id));
+      for(const phase of v.haloPhases||[])for(const halo of phase.halos||[])for(const p of halo.contributions||[])
+        if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id))||'Player';
+    }
+  }
   const completed=new Map((d.encounters||[]).map(e=>[String(e.id),e.completion==='observed-zero-hp']));
   const clearCount=[...completed.values()].filter(Boolean).length;
   const attemptedCount=completed.size-clearCount;
@@ -347,6 +366,114 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   let manuallyOrdered=false;
   const hiddenPlayers=new Set();
   let selectedSkill=null,selectedHit=null,selectedSkillHits=[];
+  let pallEnabled=false,musicPlayerId=null;
+  const timeShiftPlayers=new Set();
+  // Absolute evidence is already present in the v1 payload. The display uses
+  // actual status bounds, never the derived 40s leaderboard classification.
+  const tsEvidenceByPlayer=new Map((d.timeShift||[]).map(entry=>[String(entry.playerId),entry]));
+  function timeShiftDisplay(playerId,view){
+    const evidence=tsEvidenceByPlayer.get(String(playerId));
+    const sessionStart=Number(d.companion?.session?.startUnixSeconds);
+    const origin=(sessionStart+Number(view.start||0))*1000,end=origin+Number(view.duration||0)*1000;
+    if(!evidence||!Number.isFinite(sessionStart)||sessionStart<=0||!Number.isFinite(origin)||end<=origin)return {bands:[],uses:[]};
+    const uses=(evidence.usesAtMs||[]).filter(Number.isFinite);
+    const bands=[];
+    for(const iv of evidence.conditionIntervals||[]){
+      if(!Array.isArray(iv)||iv.length!==2||!iv.every(Number.isFinite)||iv[1]<=iv[0])continue;
+      // Status timestamps have one-second precision. A nearby recorded use
+      // supplies the more precise start; do not invent an end for a use alone.
+      const nearby=uses.filter(at=>Math.abs(at-iv[0])<=1000&&at<iv[1]).sort((a,b)=>Math.abs(a-iv[0])-Math.abs(b-iv[0])||a-b)[0];
+      const lo=Math.max(origin,nearby??iv[0]),hi=Math.min(end,iv[1]);
+      if(hi>lo)bands.push([(lo-origin)/1000,(hi-origin)/1000]);
+    }
+    bands.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const merged=[];for(const iv of bands){const last=merged[merged.length-1];if(last&&iv[0]<=last[1])last[1]=Math.max(last[1],iv[1]);else merged.push(iv)}
+    // A zero-duration status observation is a point, not a fabricated band.
+    const points=[...new Set([...uses,...(evidence.conditionIntervals||[]).filter(iv=>Array.isArray(iv)&&Number.isFinite(iv[0])&&iv[0]===iv[1]).map(iv=>iv[0])])];
+    return {bands:merged,uses:points.filter(at=>at>=origin&&at<end).sort((a,b)=>a-b).map(at=>(at-origin)/1000)};
+  }
+  function timeShiftControl(p){
+    const evidence=timeShiftDisplay(p.id,current);if(!evidence.bands.length&&!evidence.uses.length)return '';
+    return '<div class="pall-control ts-control"><label><input type="checkbox" class="ts-toggle" data-ts-player="'+esc(p.id)+'" '+(timeShiftPlayers.has(p.id)?'checked':'')+'> Show Time Shift</label></div>';
+  }
+  function renderTimeShift(x){
+    let out='',legend=[];
+    for(const [i,p] of ps.entries()){
+      if(!timeShiftPlayers.has(p.id)||hiddenPlayers.has(p.id)||!on.has(i))continue;
+      const ev=timeShiftDisplay(p.id,current),color=esc(p.color);
+      if(!ev.bands.length&&!ev.uses.length)continue;
+      const total=ev.bands.reduce((sum,iv)=>sum+iv[1]-iv[0],0);
+      legend.push('<span><i style="background:'+color+'"></i>'+esc(p.name)+' · Time Shift · '+(total?total.toFixed(1)+'s':'recorded marker')+'</span>');
+      for(const iv of ev.bands){const lo=Math.max(min,iv[0]),hi=Math.min(max,iv[1]);if(hi>lo)out+='<rect class="ts-band" data-ts-player="'+esc(p.id)+'" data-start="'+iv[0]+'" data-end="'+iv[1]+'" x="'+x(lo)+'" y="15" width="'+(x(hi)-x(lo))+'" height="'+(chartEnd-15)+'" fill="'+color+'" stroke="'+color+'"/>'}
+      for(const at of ev.uses)if(at>=min&&at<=max)out+='<line class="ts-use" data-ts-player="'+esc(p.id)+'" data-at="'+at+'" x1="'+x(at)+'" x2="'+x(at)+'" y1="15" y2="'+chartEnd+'" stroke="'+color+'"/>';
+    }
+    const el=$('ts-legend');el.hidden=!legend.length;el.innerHTML=legend.join('');return out;
+  }
+  const musicSongs={680:{name:'Battlefield Overture',short:'BFO',color:'#a16b35',keys:[['MCMBAMAX','Max Att']]},192:{name:'Vivace',short:'Vivace',color:'#7853ad',keys:[['LSMA','Magic Att'],['MFCP','Cast Speed']]},193:{name:'March Song',short:'March',color:'#487f5b',keys:[]},681:{name:'Enduring Melody',short:'Enduring',color:'#387e9b',keys:[]}};
+  function musicIntervals(playerId,view){
+    const origin=Number(view.start||0),end=origin+Number(view.duration||0),source=(d.companion?.players||[]).find(p=>String(p.entityId)===String(playerId));
+    const intervals=[];
+    for(const c of source?.conditions||[]){
+      const song=musicSongs[Number(c.conditionId)];if(!song||!Number.isFinite(c.start)||!Number.isFinite(c.end))continue;
+      const lo=Math.max(origin,c.start),hi=Math.min(end,c.end);if(hi<=lo)continue;
+      const metadata=new Map();for(const part of String(c.metadata||'').split(';')){const [key,type,value]=part.split(':');if(['f','i','d','8'].includes(type)&&value?.trim()&&Number.isFinite(Number(value)))metadata.set(key,Number(value))}
+      const metrics=song.keys.filter(([key])=>metadata.has(key)).map(([key,label])=>({label,value:metadata.get(key)}));
+      intervals.push({start:lo-origin,end:hi-origin,song,metrics});
+    }
+    intervals.sort((a,b)=>a.start-b.start||a.end-b.end||a.song.name.localeCompare(b.song.name));
+    const laneEnds=[];
+    for(const iv of intervals){let lane=laneEnds.findIndex(end=>end<=iv.start);if(lane<0)lane=laneEnds.length;iv.lane=lane;laneEnds[lane]=iv.end}
+    return intervals;
+  }
+  function musicControl(p){const available=musicIntervals(p.id,current).length>0,active=musicPlayerId===p.id&&available;return '<div class="pall-control"><button type="button" class="pall-toggle music-toggle" data-music-player="'+esc(p.id)+'" aria-pressed="'+String(active)+'" '+(available?'':'disabled')+'>'+ (active?'Hide':'Show')+' Music Buffs</button>'+(available?'':'<span>No recorded music intervals in this view</span>')+'</div>'}
+  function syncMusic(){for(const b of document.querySelectorAll('.music-toggle')){const active=b.dataset.musicPlayer===musicPlayerId;b.setAttribute('aria-pressed',String(active));b.textContent=(active?'Hide':'Show')+' Music Buffs'}}
+  function musicMetricText(iv){return iv.metrics.length?iv.metrics.map(m=>m.label+' '+Number(m.value.toFixed(2))+'%').join(' · '):'Percentage unavailable'}
+  let visibleMusic=[];
+  function renderMusic(x){
+    visibleMusic=[];const p=ps.find(p=>p.id===musicPlayerId);if(!p||hiddenPlayers.has(p.id))return '';
+    const all=musicIntervals(p.id,current);if(!all.length)return '';
+    const lanes=Math.max(...all.map(iv=>iv.lane))+1,base=H+26,step=31,height=base+lanes*step+12;
+    svg.setAttribute('viewBox','0 0 1000 '+height);setSvgHeight(height);
+    let out='<text x="'+P+'" y="'+(H+14)+'" fill="#d8e5f1" font-size="15">Music Buffs · '+esc(p.name)+'</text>';
+    for(let lane=0;lane<lanes;lane++){const yy=base+lane*step;out+='<rect x="'+P+'" y="'+yy+'" width="'+(W-P-30)+'" height="26" rx="3" fill="#243448"/><text x="'+(P-8)+'" y="'+(yy+17)+'" fill="#b5c5d8" font-size="12" text-anchor="end">'+(lane+1)+'</text>'}
+    for(const iv of all){const lo=Math.max(min,iv.start),hi=Math.min(max,iv.end);if(hi<=lo)continue;const xx=x(lo),width=x(hi)-xx,yy=base+iv.lane*step,index=visibleMusic.push(iv)-1,metric=musicMetricText(iv),label=iv.song.short+(iv.metrics.length?' '+Number(iv.metrics[0].value.toFixed(2))+'%':'');out+='<rect class="music-segment" data-music-index="'+index+'" tabindex="0" role="button" aria-label="'+esc(iv.song.name+' · '+metric+' · '+iv.start.toFixed(1)+'–'+iv.end.toFixed(1)+'s')+'" x="'+xx+'" y="'+yy+'" width="'+width+'" height="26" rx="2" fill="'+iv.song.color+'" stroke="#d7e4ef" stroke-opacity=".4"/>';if(width>label.length*7+8)out+='<text x="'+(xx+width/2)+'" y="'+(yy+17)+'" fill="#fff" font-size="12" text-anchor="middle" pointer-events="none">'+esc(label)+'</text>'}
+    return out;
+  }
+
+  // Reuse existing Companion v1 target intervals; these are target observations,
+  // not casts, and cannot reliably be assigned to an individual Saint.
+  function pallIntervals(view){
+    const start=Number(view.start||0),end=start+Number(view.duration||0);
+    const bossOnly=String(view.id).endsWith(':boss')?new Set((view.boss?.entityIds||[]).map(String)):null;
+    const excluded=new Set((view.excludedTargetIds||[]).map(String));
+    const selectedTargets=d.targetScope==='selected-target'?new Set((d.selectedTargetIds||[]).map(String)):null;
+    const intervals=[];
+    for(const target of d.companion?.targets||[]){
+      const id=String(target.entityId);
+      if((bossOnly&&!bossOnly.has(id))||(selectedTargets&&!selectedTargets.has(id))||excluded.has(id))continue;
+      for(const c of target.conditions||[]){
+        if(Number(c.conditionId)!==803||typeof c.start!=='number'||typeof c.end!=='number'||!Number.isFinite(c.start)||!Number.isFinite(c.end))continue;
+        const lo=Math.max(start,c.start),hi=Math.min(end,c.end);
+        if(hi>lo)intervals.push([lo-start,hi-start]);
+      }
+    }
+    intervals.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const merged=[];
+    for(const iv of intervals){const last=merged[merged.length-1];if(last&&iv[0]<=last[1])last[1]=Math.max(last[1],iv[1]);else merged.push(iv.slice())}
+    return merged;
+  }
+  function isSaint(p){return p.arcana==='Harmonic Saint'||(p.arcanaIdentities||[]).some(a=>a.name==='Harmonic Saint')||(p.arcanaEvidence||[]).includes('Harmonic Saint')}
+  function pallControl(p){
+    if(!isSaint(p))return '';
+    const available=pallIntervals(current).length>0;
+    return '<div class="pall-control"><button type="button" class="pall-toggle" aria-pressed="'+String(pallEnabled&&available)+'" '+(available?'':'disabled')+' title="Show recorded target-condition intervals, not individual caster attribution">'+(pallEnabled&&available?'Hide':'Show')+' Pall of Ruination</button><span>'+(available?'Observed target status · shared across Saints':'No recorded Pall intervals in this view')+'</span></div>';
+  }
+  function syncPall(){
+    const intervals=pallIntervals(current),active=pallEnabled&&intervals.length>0;
+    for(const b of document.querySelectorAll('.pall-toggle:not(.music-toggle)')){b.setAttribute('aria-pressed',String(active));b.textContent=(active?'Hide':'Show')+' Pall of Ruination'}
+    const legend=$('pall-legend');legend.hidden=!active;
+    legend.textContent=active?'Pall of Ruination · recorded on at least one in-scope target · '+intervals.length+' window'+(intervals.length===1?'':'s')+' · '+intervals.reduce((sum,iv)=>sum+iv[1]-iv[0],0).toFixed(1)+'s total (not caster-specific)':'';
+  }
   const roundColors=['#d7ab46','#aebbc9','#b9784d','#5e9bd9','#cb5c60'];
   function haloRoundColor(round){return roundColors[round-1]||'#8d9aaf';}
   function rememberPanelOrder(){
@@ -462,7 +589,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
           :[['Hits','Individual values unavailable']];
         return '<tr data-skill-row data-player-id="'+esc(p.id)+'" data-skill-id="'+s.id+'"><td><button type="button" class="skill-select" data-player-id="'+esc(p.id)+'" data-skill-id="'+s.id+'" aria-pressed="false" title="Highlight this skill on the scatter chart">'+esc(s.name)+'</button></td><td class="bar-cell"><span class="fill" style="width:'+(100*s.total/max)+'%;background:'+skillBarPaint(p,s)+'"></span><span class="value">'+detailButton(n(s.dps),'Total damage',[['Damage',n(s.total)]])+'</span></td><td>'+detailButton(n(s.biggest),'Highest hits',highRows,undefined,p.id,s.id)+'</td><td>'+detailButton(s.hpm.toFixed(1),'Hits/min',[['Total hits',n(s.hitCount)]])+'</td><td>'+s.crit.toFixed(1)+'%</td></tr>';
       }).join('');
-      return '<details data-player-id="'+esc(p.id)+'" class="panel player-panel" style="--arcana:'+p.color+';--arcana-header:'+arcanaHeader(p)+'"><summary><span class="player-name">'+esc(p.name)+(p.arcanaIdentities||[]).map(a=>' <span class="arcana-name" title="'+esc(a.name)+'" style="display:inline-block;font-size:.65rem;border-bottom:3px solid '+esc(a.color)+';margin-left:7px;vertical-align:middle">'+esc(a.name)+'</span>').join('')+'</span><span class="player-dps">'+n(p.dps)+(p.bossDps!==undefined?'<span class="boss-dps"> ('+n(p.bossDps)+')</span>':'')+'<small>DPS</small></span><span class="drag-handle" role="button" tabindex="0" aria-label="Drag to reorder '+esc(p.name)+'" title="Drag to reorder">⠿</span><button type="button" class="player-hide" data-id="'+esc(p.id)+'" title="Minimize player report" aria-label="Minimize '+esc(p.name)+'">×</button></summary><div class="player-skills"><table class="skills"><thead><tr><th>Skill</th><th>DPS</th><th>Highest Hit</th><th>Hits/min</th><th>Crit %</th></tr></thead><tbody>'+skills+'</tbody></table></div></details>';
+      return '<details data-player-id="'+esc(p.id)+'" class="panel player-panel" style="--arcana:'+p.color+';--arcana-header:'+arcanaHeader(p)+'"><summary><span class="player-name">'+esc(p.name)+(p.arcanaIdentities||[]).map(a=>' <span class="arcana-name" title="'+esc(a.name)+'" style="display:inline-block;font-size:.65rem;border-bottom:3px solid '+esc(a.color)+';margin-left:7px;vertical-align:middle">'+esc(a.name)+'</span>').join('')+'</span><span class="player-dps">'+n(p.dps)+(p.bossDps!==undefined?'<span class="boss-dps"> ('+n(p.bossDps)+')</span>':'')+'<small>DPS</small></span><span class="drag-handle" role="button" tabindex="0" aria-label="Drag to reorder '+esc(p.name)+'" title="Drag to reorder">⠿</span><button type="button" class="player-hide" data-id="'+esc(p.id)+'" title="Minimize player report" aria-label="Minimize '+esc(p.name)+'">×</button></summary><div class="player-skills">'+pallControl(p)+musicControl(p)+timeShiftControl(p)+'<table class="skills"><thead><tr><th>Skill</th><th>DPS</th><th>Highest Hit</th><th>Hits/min</th><th>Crit %</th></tr></thead><tbody>'+skills+'</tbody></table></div></details>';
     }).join('');
     const hidden=sorted.filter(p=>hiddenPlayers.has(p.id));
     $('players').innerHTML=panels+(hidden.length?'<div class="restore-row">'+hidden.map(p=>'<button type="button" data-restore="'+esc(p.id)+'">+ '+esc(p.name)+'</button>').join('')+'</div>':'');
@@ -491,12 +618,16 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     const hide=e.target.closest('.player-hide'),restore=e.target.closest('[data-restore]');
     if(!hide&&!restore)return;
     e.preventDefault();e.stopPropagation();
-    if(hide)hiddenPlayers.add(hide.dataset.id);
+    if(hide){hiddenPlayers.add(hide.dataset.id);const tsChanged=timeShiftPlayers.delete(hide.dataset.id);if(musicPlayerId===hide.dataset.id){musicPlayerId=null;render()}else if(tsChanged)render()}
     if(restore)hiddenPlayers.delete(restore.dataset.restore);
     renderPanels();
   });
   let colors=[],on=new Set();const svg=$('chart'),tip=$('tip'),wrap=$('chart-wrap'),W=1000,H=390,P=55,chartEnd=H-47;
   let points=[],hp=[],hpSeries=[],duration=dur,min=0,max=duration,drag=null,markers=[],matchIndex=0;
+  let touchTipPinned=false,touchMarker=null;
+  panels.addEventListener('click',e=>{const b=e.target.closest('.pall-toggle:not(.music-toggle)');if(!b||b.disabled)return;pallEnabled=!pallEnabled;syncPall();render();if(pallEnabled)wrap.scrollIntoView({behavior:'smooth',block:'center'})});
+  panels.addEventListener('click',e=>{const b=e.target.closest('.music-toggle');if(!b||b.disabled)return;const id=b.dataset.musicPlayer;musicPlayerId=musicPlayerId===id?null:id;syncMusic();render();if(musicPlayerId)wrap.scrollIntoView({behavior:'smooth',block:'center'})});
+  panels.addEventListener('change',e=>{const b=e.target.closest('.ts-toggle');if(!b)return;const id=b.dataset.tsPlayer;if(b.checked)timeShiftPlayers.add(id);else timeShiftPlayers.delete(id);render();if(b.checked)wrap.scrollIntoView({behavior:'smooth',block:'center'})});
   function setSvgHeight(height){
     const width=wrap.clientWidth||svg.clientWidth||1000;
     svg.style.height=(window.innerWidth<680?Math.max(165,Math.round(width*height/1000)):height)+'px';
@@ -635,7 +766,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     render();
   }
   $('toggles').addEventListener('change',e=>{let i=Number(e.target.dataset.i);e.target.checked?on.add(i):on.delete(i);render()});
-  function switchView(index){current=views[index]||views[0];ps=current.players;enemies=current.enemies||[];dur=Math.max(1,current.duration);selectedSkill=null;selectedHit=null;selectedSkillHits=[];closeDetail();renderPanels();syncScope();resetPlot()}
+  function switchView(index){pallEnabled=false;musicPlayerId=null;timeShiftPlayers.clear();current=views[index]||views[0];ps=current.players;enemies=current.enemies||[];dur=Math.max(1,current.duration);selectedSkill=null;selectedHit=null;selectedSkillHits=[];closeDetail();renderPanels();syncScope();syncPall();resetPlot()}
   $('view-select').addEventListener('change',()=>{const selected=encounterViews.get($('view-select').value);if(selected)switchView(selected.indices[0])});
   $('target-scope').addEventListener('change',e=>switchView(Number(e.target.value)));
   // Upward-only 0.20% tolerance: 49.79 -> 49, 49.80 -> 50.
@@ -657,7 +788,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   function goMatch(index){if(!markers.length)return;matchIndex=(index+markers.length)%markers.length;const m=markers[matchIndex];const span=Math.max(35,Math.min(duration, max-min));min=Math.max(0,Math.min(duration-span,m.a-span/2));max=Math.min(duration,min+span);$('match-label').textContent=(matchIndex+1)+' / '+markers.length+' · '+m.a.toFixed(1)+'s'+(m.b!==null?' – '+m.b.toFixed(1)+'s':'');$('hp-prev').disabled=$('hp-next').disabled=markers.length<2;render()}
   function searchHP(){const val=Number($('hp-percent').value);if(!Number.isInteger(val)||val<0||val>100){$('match-label').textContent='Enter a whole % from 0–100';return;}markers=findMatches(val);if(!markers.length){$('match-label').textContent='No matching HP sample';$('hp-prev').disabled=$('hp-next').disabled=true;render();return;}goMatch(0)}
   $('hp-find').addEventListener('click',searchHP);$('hp-percent').addEventListener('keydown',e=>{if(e.key==='Enter')searchHP()});$('hp-prev').addEventListener('click',()=>goMatch(matchIndex-1));$('hp-next').addEventListener('click',()=>goMatch(matchIndex+1));$('hp-clear').addEventListener('click',()=>{markers=[];$('match-label').textContent='';$('hp-prev').disabled=$('hp-next').disabled=true;render()});
-  function render(){svg.setAttribute('viewBox','0 0 1000 390');setSvgHeight(390);const visible=points.filter(h=>on.has(h.i)&&h.t>=min&&h.t<=max),bucketHigh=visible.reduce((m,h)=>Math.max(m,h.y),1),highest=selectedSkillHits.reduce((m,h)=>{const t=Number(h.relativeMs)/1000-Number(current.start||0);return t>=min&&t<=max?Math.max(m,Number(h.damage)||0):m},Math.max(bucketHigh,Number(selectedHit?.damage)||0)),x=t=>P+(t-min)/(max-min)*(W-P-30),y=v=>chartEnd-v/highest*(chartEnd-20),hy=p=>chartEnd-p/100*(chartEnd-20);let out='<line class="axis" x1="'+P+'" x2="'+(W-25)+'" y1="'+chartEnd+'" y2="'+chartEnd+'"/><line class="axis" x1="'+P+'" x2="'+P+'" y1="15" y2="'+chartEnd+'"/>';for(let i=0;i<=5;i++){const t=min+(max-min)*i/5;out+='<text x="'+x(t)+'" y="'+(H-14)+'" fill="#adbcd0" font-size="12" text-anchor="middle">'+Math.round(t)+'s</text>'}if(hp.length){const prior=hp.filter(p=>p[0]<=min).at(-1),inView=hp.filter(p=>p[0]>=min&&p[0]<=max),after=hp.find(p=>p[0]>=max);const line=[...(prior?[[min,prior[1]]]:[]),...inView,...(after?[[max,(inView.at(-1)||prior||after)[1]]]:[])];if(line.length>1){out+='<polyline class="hp-line" points="'+line.map(p=>x(p[0])+','+hy(p[1])).join(' ')+'"/>'}for(let i=0;i<=4;i++){let val=i*25;out+='<text x="'+(W-20)+'" y="'+(hy(val)+4)+'" fill="#e59a67" font-size="12" text-anchor="end">'+val+'%</text>'}}if(markers.length){const chosen=markers[matchIndex];if(chosen.b!==null){const lo=Math.max(min,chosen.a),hi=Math.min(max,chosen.b);if(hi>lo)out+='<rect class="mark-band" x="'+x(lo)+'" y="15" width="'+(x(hi)-x(lo))+'" height="'+(chartEnd-15)+'"/>'}for(const at of [chosen.a,...(chosen.b!==null?[chosen.b]:[])])if(at>=min&&at<=max)out+='<line class="mark-line" x1="'+x(at)+'" x2="'+x(at)+'" y1="15" y2="'+chartEnd+'"/>';}for(const series of hpSeries){const inView=series.hp.filter(p=>p[0]>=min&&p[0]<=max);if(inView.length>1){out+='<polyline class="hp-line" points="'+inView.map(p=>x(p[0])+','+hy(p[1])).join(' ')+'"/>';out+='<text x="'+x(inView[0][0])+'" y="'+Math.max(17,hy(inView[0][1])-8)+'" fill="#e59a67" font-size="10">'+esc(series.label)+'</text>';}}visible.forEach(h=>{
+  function render(){hide();svg.setAttribute('viewBox','0 0 1000 390');setSvgHeight(390);const visible=points.filter(h=>on.has(h.i)&&h.t>=min&&h.t<=max),bucketHigh=visible.reduce((m,h)=>Math.max(m,h.y),1),highest=selectedSkillHits.reduce((m,h)=>{const t=Number(h.relativeMs)/1000-Number(current.start||0);return t>=min&&t<=max?Math.max(m,Number(h.damage)||0):m},Math.max(bucketHigh,Number(selectedHit?.damage)||0)),x=t=>P+(t-min)/(max-min)*(W-P-30),y=v=>chartEnd-v/highest*(chartEnd-20),hy=p=>chartEnd-p/100*(chartEnd-20);let out='<line class="axis" x1="'+P+'" x2="'+(W-25)+'" y1="'+chartEnd+'" y2="'+chartEnd+'"/><line class="axis" x1="'+P+'" x2="'+P+'" y1="15" y2="'+chartEnd+'"/>';for(let i=0;i<=5;i++){const t=min+(max-min)*i/5;out+='<text x="'+x(t)+'" y="'+(H-14)+'" fill="#adbcd0" font-size="12" text-anchor="middle">'+Math.round(t)+'s</text>'}if(pallEnabled){for(const iv of pallIntervals(current)){const lo=Math.max(min,iv[0]),hi=Math.min(max,iv[1]);if(hi>lo)out+='<rect class="pall-band" x="'+x(lo)+'" y="15" width="'+(x(hi)-x(lo))+'" height="'+(chartEnd-15)+'"/>'}}out+=renderTimeShift(x);if(hp.length){const prior=hp.filter(p=>p[0]<=min).at(-1),inView=hp.filter(p=>p[0]>=min&&p[0]<=max),after=hp.find(p=>p[0]>=max);const line=[...(prior?[[min,prior[1]]]:[]),...inView,...(after?[[max,(inView.at(-1)||prior||after)[1]]]:[])];if(line.length>1){out+='<polyline class="hp-line" points="'+line.map(p=>x(p[0])+','+hy(p[1])).join(' ')+'"/>'}for(let i=0;i<=4;i++){let val=i*25;out+='<text x="'+(W-20)+'" y="'+(hy(val)+4)+'" fill="#e59a67" font-size="12" text-anchor="end">'+val+'%</text>'}}if(markers.length){const chosen=markers[matchIndex];if(chosen.b!==null){const lo=Math.max(min,chosen.a),hi=Math.min(max,chosen.b);if(hi>lo)out+='<rect class="mark-band" x="'+x(lo)+'" y="15" width="'+(x(hi)-x(lo))+'" height="'+(chartEnd-15)+'"/>'}for(const at of [chosen.a,...(chosen.b!==null?[chosen.b]:[])])if(at>=min&&at<=max)out+='<line class="mark-line" x1="'+x(at)+'" x2="'+x(at)+'" y1="15" y2="'+chartEnd+'"/>';}for(const series of hpSeries){const inView=series.hp.filter(p=>p[0]>=min&&p[0]<=max);if(inView.length>1){out+='<polyline class="hp-line" points="'+inView.map(p=>x(p[0])+','+hy(p[1])).join(' ')+'"/>';out+='<text x="'+x(inView[0][0])+'" y="'+Math.max(17,hy(inView[0][1])-8)+'" fill="#e59a67" font-size="10">'+esc(series.label)+'</text>';}}visible.forEach(h=>{
       const matching=!!selectedSkill&&actors[h.i]?.id===selectedSkill.playerId&&h.skills.some(sk=>sk.skillId===selectedSkill.skillId);
       out+='<circle class="dot'+(matching?' skill-scatter-bucket':'')+'" data-i="'+h.index+'" cx="'+x(h.t)+'" cy="'+y(h.y)+'" r="'+(matching?'6':'4.5')+'" fill="'+colors[h.i]+'" opacity="'+(selectedSkill&&!matching?'.23':'1')+'"/>';
     });
@@ -678,7 +809,19 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
           out+='<circle class="selected-hit-marker" cx="'+xx+'" cy="'+yy+'" r="6"/>';
         }
     }
-    svg.innerHTML=out}function hide(){tip.hidden=true}function hover(e){if(drag){hide();return}const target=e.target;
+    svg.innerHTML=out+renderMusic(x)}function hide(){tip.hidden=true;tip.classList.remove('touch-pinned');touchTipPinned=false;if(touchMarker)touchMarker.classList.remove('touch-selected');touchMarker=null}function pinTouchTip(mark,e){
+    hide();hover({target:mark,clientX:e.clientX,clientY:e.clientY});if(tip.hidden)return;
+    touchTipPinned=true;touchMarker=mark;mark.classList.add('touch-selected');tip.classList.add('touch-pinned');
+    const r=tip.getBoundingClientRect(),w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
+    const left=Math.max(5,Math.min(e.clientX+12,w-r.width-5));
+    const top=Math.max(5,Math.min(e.clientY-r.height-12,h-r.height-5));
+    tip.style.left=left+'px';tip.style.top=top+'px';
+  }function hover(e){if(drag){hide();return}const target=e.target;
+    if(target.classList?.contains('music-segment')){
+      const iv=visibleMusic[Number(target.dataset.musicIndex)],p=ps.find(p=>p.id===musicPlayerId);if(!iv||!p){hide();return}
+      tip.innerHTML='<b>'+esc(p.name)+' · '+esc(iv.song.name)+'</b><div>'+esc(musicMetricText(iv))+'</div><div>'+iv.start.toFixed(1)+'–'+iv.end.toFixed(1)+'s · '+(iv.end-iv.start).toFixed(1)+'s</div>';
+      tip.hidden=false;const r=wrap.getBoundingClientRect(),tr=tip.getBoundingClientRect();tip.style.left=Math.max(5,Math.min(e.clientX-r.left+12,r.width-tr.width-5))+'px';tip.style.top=Math.max(5,Math.min(e.clientY-r.top+12,r.height-tr.height-5))+'px';return;
+    }
     if(target instanceof SVGCircleElement&&target.classList.contains('selected-hit-marker')&&selectedHit){
       const p=ps.find(p=>p.id===selectedHit.playerId),skill=p?.skills.find(s=>s.id===selectedHit.skillId);
       const t=Number(selectedHit.relativeMs)/1000-Number(current.start||0);
@@ -690,13 +833,13 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     if(chartMode==='skill'){
     if(target instanceof SVGPathElement&&target.classList.contains('hit-marker')){
       const item=timelineHitDots[Number(target.dataset.hit)];if(!item){hide();return;}
-      const u=item.use,h=item.hit;tip.innerHTML='<b>'+esc(u.playerName)+'</b><div>'+esc(u.skillName)+' · '+((h.relativeMs-Number(current.start||0)*1000)/1000).toFixed(3)+'s</div><div><b>'+n(h.damage)+' damage</b> · '+((h.atMs-u.atMs)/1000).toFixed(3)+'s after observed use'+(h.critical?' · Critical':'')+(h.delayed?' · Delayed':'')+'</div>';
+      const u=item.use,h=item.hit;tip.innerHTML='<b>'+esc(privateIds.has(String(u.playerId))?(ps.find(p=>String(p.id)===String(u.playerId))?.name||'Player'):u.playerName)+'</b><div>'+esc(u.skillName)+' · '+((h.relativeMs-Number(current.start||0)*1000)/1000).toFixed(3)+'s</div><div><b>'+n(h.damage)+' damage</b> · '+((h.atMs-u.atMs)/1000).toFixed(3)+'s after observed use'+(h.critical?' · Critical':'')+(h.delayed?' · Delayed':'')+'</div>';
       tip.hidden=false;const r=wrap.getBoundingClientRect(),tr=tip.getBoundingClientRect();let xx=e.clientX-r.left+14,yy=e.clientY-r.top+14;if(xx+tr.width>r.width)xx-=tr.width+28;if(yy+tr.height>r.height)yy-=tr.height+28;tip.style.left=Math.max(5,Math.min(xx,r.width-tr.width-5))+'px';tip.style.top=Math.max(5,Math.min(yy,r.height-tr.height-5))+'px';return;
     }
     if(!(target instanceof SVGCircleElement)||!target.classList.contains('use-dot')){hide();return;}
     const u=timelineDots[Number(target.dataset.use)];if(!u){hide();return;}
     const p=ps.find(p=>p.id===u.playerId);const playerColor=p?.color||'#65b5e7';
-    tip.innerHTML='<b style="color:'+playerColor+'">'+esc(u.playerName)+'</b><div>'+esc(u.skillName)+' · '+u.t.toFixed(3)+'s</div><div>'+(u.hits?'<b>'+n(u.damage)+' damage</b> · '+n(u.hits)+' matched hit'+(u.hits===1?'':'s')+' · first hit '+(u.firstHitMs/1000).toFixed(3)+'s after use':'<b>No Damage Dealt</b> (no matching recorded hits)')+'</div>'+(current.id.endsWith(':boss')&&u.hits?'<div>Boss-recipient damage: '+n(u.bossDamage)+'</div>':'')+(u.targetId?'<div>Use target ID: '+esc(u.targetId)+'</div>':'');
+    tip.innerHTML='<b style="color:'+playerColor+'">'+esc(privateIds.has(String(u.playerId))?(ps.find(p=>String(p.id)===String(u.playerId))?.name||'Player'):u.playerName)+'</b><div>'+esc(u.skillName)+' · '+u.t.toFixed(3)+'s</div><div>'+(u.hits?'<b>'+n(u.damage)+' damage</b> · '+n(u.hits)+' matched hit'+(u.hits===1?'':'s')+' · first hit '+(u.firstHitMs/1000).toFixed(3)+'s after use':'<b>No Damage Dealt</b> (no matching recorded hits)')+'</div>'+(current.id.endsWith(':boss')&&u.hits?'<div>Boss-recipient damage: '+n(u.bossDamage)+'</div>':'')+(u.targetId?'<div>Use target ID: '+esc(u.targetId)+'</div>':'');
     tip.hidden=false;const r=wrap.getBoundingClientRect(),tr=tip.getBoundingClientRect();let xx=e.clientX-r.left+14,yy=e.clientY-r.top+14;if(xx+tr.width>r.width)xx-=tr.width+28;if(yy+tr.height>r.height)yy-=tr.height+28;tip.style.left=Math.max(5,Math.min(xx,r.width-tr.width-5))+'px';tip.style.top=Math.max(5,Math.min(yy,r.height-tr.height-5))+'px';return;
   }if(!(target instanceof SVGCircleElement)||!target.classList.contains('dot')){hide();return}const hit=points[Number(target.dataset.i)];if(!hit)return;const hpAt=hp.reduce((last,s)=>s[0]<=hit.t?s[1]:last,null);tip.innerHTML='<b style="color:'+colors[hit.i]+'">'+esc(actors[hit.i].name)+'</b><div>'+hit.t.toFixed(1)+'s · <b>'+n(hit.y)+(actors[hit.i].kind==='enemy'?' outgoing enemy damage':' player damage')+'</b>'+(hpAt!==null?' · Boss '+hpAt.toFixed(2)+'%':'')+'</div>'+(hit.bossDamage&&current.id==='session'?'<div>Known boss damage: <b>'+n(hit.bossDamage)+'</b></div>':'')+hit.skills.map(s=>'<div>'+esc(s.name)+': '+n(s.damage)+' · '+n(s.hits)+' hits · '+n(s.crits)+' crits'+(s.bossDamage&&current.id==='session'?' · <b>'+n(s.bossDamage)+' to known bosses</b>':'')+'</div>').join('');tip.hidden=false;const r=wrap.getBoundingClientRect(),tr=tip.getBoundingClientRect();let left=e.clientX-r.left+14,top=e.clientY-r.top+14;if(left+tr.width>r.width)left-=tr.width+28;if(top+tr.height>r.height)top-=tr.height+28;tip.style.left=Math.max(5,Math.min(left,r.width-tr.width-5))+'px';tip.style.top=Math.max(5,Math.min(top,r.height-tr.height-5))+'px'}// Mouse users keep hover/wheel/pan. Touch uses tap to inspect, drag to pan and two fingers to zoom.
   const touches=new Map();let touchPan=null,touchPinch=null,hadPinch=false;
@@ -735,8 +878,8 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     }
     return closest;
   }
-  svg.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!drag)hover(e)});
-  svg.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hide()});
+  svg.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!drag&&!touchTipPinned)hover(e)});
+  svg.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&!touchTipPinned)hide()});
   svg.addEventListener('wheel',e=>{
     e.preventDefault();hide();
     const frac=plotFraction(e.clientX),center=min+(max-min)*frac;
@@ -747,7 +890,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   svg.addEventListener('pointerdown',e=>{
     if(e.button!==0&&e.pointerType!=='touch')return;
     if(e.pointerType==='touch'){
-      e.preventDefault();touches.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false});
+      e.preventDefault();hide();touches.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false});
       if(touches.size===2)beginPinch();
       else if(touches.size===1){touchPan={id:e.pointerId,x:e.clientX,fromMin:min,fromMax:max};hadPinch=false}
     }else{drag=[e.clientX,min,max];hide()}
@@ -782,8 +925,8 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
       touches.delete(e.pointerId);touchPinch=null;touchPan=null;
       if(touches.size===0)hadPinch=false;
       if(inspect){
-        const mark=closestMarker(e.clientX,e.clientY);
-        if(mark)hover({target:mark,clientX:e.clientX,clientY:e.clientY});
+        const direct=document.elementFromPoint(e.clientX,e.clientY);const mark=direct?.classList.contains('music-segment')?direct:closestMarker(e.clientX,e.clientY);
+        if(mark)pinTouchTip(mark,e);
         else hide();
       }
     }else drag=null;
@@ -791,18 +934,23 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   }
   svg.addEventListener('pointerup',e=>finishPointer(e));
   svg.addEventListener('pointercancel',e=>finishPointer(e,true));
+  svg.addEventListener('click',e=>{if(e.target.classList?.contains('music-segment')&&!touchTipPinned)pinTouchTip(e.target,e)});
+  svg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('music-segment')){e.preventDefault();const r=e.target.getBoundingClientRect();pinTouchTip(e.target,{clientX:r.x+r.width/2,clientY:r.y+r.height/2})}});
+  document.addEventListener('pointerdown',e=>{if(touchTipPinned&&!wrap.contains(e.target))hide()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+  window.addEventListener('resize',hide);
   svg.addEventListener('dblclick',()=>{hide();setWindow(chartStart(),duration-chartStart())});
   resetPlot();
   })();</script></body></html>`;
   return html;
 }
 
-export function buildPortableReportHTML(summary: FightSummary, title: string, scope: string, names: Record<number,string>, targetId = ''): string {
-  return renderPortableReportHTML(buildPortableReportPayload(summary, title, scope, names, targetId), !!summary.healingIncomplete);
+export function buildPortableReportHTML(summary: FightSummary, title: string, scope: ReportPlayerScope, names: Record<number,string>, targetId = '', privateIds: readonly string[] = []): string {
+  return renderPortableReportHTML(buildPortableReportPayload(summary, title, scope, names, targetId, privateIds), !!summary.healingIncomplete);
 }
 
-export function exportPortableReport(summary: FightSummary, title: string, scope: string, names: Record<number,string>, targetId = '', fallbackStart = 0): void {
-  const html = buildPortableReportHTML(summary, title, scope, names, targetId);
+export function exportPortableReport(summary: FightSummary, title: string, scope: ReportPlayerScope, names: Record<number,string>, targetId = '', fallbackStart = 0, privateIds: readonly string[] = []): void {
+  const html = buildPortableReportHTML(summary, title, scope, names, targetId, privateIds);
   const filename = reportDownloadName([getReportNaming(summary,targetId,fallbackStart)],'html');
   const blob = new Blob([html], {type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);

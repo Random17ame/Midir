@@ -398,7 +398,12 @@ func (a *Aggregator) ProcessPacket(p *packet.GamePacket) {
 			}
 			for _, cond := range entity.CharacterConditionMap {
 				// If not already active in our tracker, add it
-				if _, exists := a.playerConditionActive[entity.Id][cond.CCId]; !exists {
+				if isMusicCondition(cond.CCId) {
+					if a.playerConditionHistory[entity.Id] == nil {
+						a.playerConditionHistory[entity.Id] = make(map[uint32][]ConditionInterval)
+					}
+					recordMusicApplication(a.playerConditionActive[entity.Id], a.playerConditionHistory[entity.Id], cond.CCId, ActiveCondition{Start: p.At.Unix(), DisableAt: cond.DisableAt, MetaData: normalizeMetaData(cond.MetaData), AttackerID: cond.AttackerId})
+				} else if _, exists := a.playerConditionActive[entity.Id][cond.CCId]; !exists {
 					a.playerConditionActive[entity.Id][cond.CCId] = ActiveCondition{
 						Start:      p.At.Unix(),
 						DisableAt:  cond.DisableAt, // NEW
@@ -435,7 +440,12 @@ func (a *Aggregator) ProcessPacket(p *packet.GamePacket) {
 					a.playerConditionActive[entity.Id] = make(map[uint32]ActiveCondition)
 				}
 				for _, cond := range entity.CharacterConditionMap {
-					if _, exists := a.playerConditionActive[entity.Id][cond.CCId]; !exists {
+					if isMusicCondition(cond.CCId) {
+						if a.playerConditionHistory[entity.Id] == nil {
+							a.playerConditionHistory[entity.Id] = make(map[uint32][]ConditionInterval)
+						}
+						recordMusicApplication(a.playerConditionActive[entity.Id], a.playerConditionHistory[entity.Id], cond.CCId, ActiveCondition{Start: p.At.Unix(), DisableAt: cond.DisableAt, MetaData: normalizeMetaData(cond.MetaData), AttackerID: cond.AttackerId})
+					} else if _, exists := a.playerConditionActive[entity.Id][cond.CCId]; !exists {
 						a.playerConditionActive[entity.Id][cond.CCId] = ActiveCondition{
 							Start:      p.At.Unix(),
 							DisableAt:  cond.DisableAt, // NEW
@@ -809,6 +819,10 @@ func (a *Aggregator) processCharacterCondition(p *packet.CharacterConditionPacke
 		a.observeVeilOfLife(p, at)
 	}
 
+	if p.IsEnable && isMusicCondition(p.CCId) {
+		recordMusicApplication(a.playerConditionActive[p.Id], a.playerConditionHistory[p.Id], p.CCId, ActiveCondition{Start: at.Unix(), DisableAt: p.DisableAt, MetaData: normalizeMetaData(p.MetaData), AttackerID: p.AttackerId})
+		return
+	}
 	if p.IsEnable {
 		// Start condition if not already active
 		if _, active := a.playerConditionActive[p.Id][p.CCId]; !active {

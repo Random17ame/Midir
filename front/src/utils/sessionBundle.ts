@@ -1,3 +1,4 @@
+import { type ReportPlayerScope } from './reportPlayers';
 import type { FightSummary } from '@/protocols';
 import { buildPortableReportPayload, getSessionExportMetadata, renderPortableReportHTML, SESSION_EXPORTER_VERSION, type SessionExportMetadata } from './portableReport';
 import { makeReportZip } from './batchZip';
@@ -5,7 +6,7 @@ import { makeReportZip } from './batchZip';
 export type BundleReport = { name: string; payload: string; metadata: SessionExportMetadata };
 export type BundleEntry = {
   id: string; path: string; type: 'combat-session'; payloadFormat: 'html-report';
-  dataSchemaVersion: 1; dataSchemas: { companion: 1; skillObservation: 1; damageHit: 1; skillUse: 1; encounter: 1 };
+  dataSchemaVersion: 1; dataSchemas: { companion: 1; skillObservation: 1; damageHit: 1; skillUse: 1; encounter: 1; timeShift: 1 };
   startAt: string | null; endAt: string | null; scope: SessionExportMetadata['scope'];
   healingIncomplete: boolean; payloadSha256?: string; fileSha256?: string;
 };
@@ -14,18 +15,18 @@ export type BundleManifest = {
   sessionCount: number; sessions: BundleEntry[];
 };
 
-export function prepareBundleReport(summary: FightSummary, title: string, storageId: string, scope: string, names: Record<number,string>): BundleReport {
+export function prepareBundleReport(summary: FightSummary, title: string, storageId: string, scope: ReportPlayerScope, names: Record<number,string>, privateIds: readonly string[] = [], privateTitle = privateIds.length > 0): BundleReport {
   const metadata = getSessionExportMetadata(summary, scope);
   if (!metadata) throw new Error('Saved recording has no reliable export identity');
   // Keep standard report filenames compatible with earlier archives.
-  const safe = Array.from(title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')).slice(0,75).join('') || 'session';
-  const storage = storageId.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,100);
+  const safe = Array.from((privateTitle ? 'Combat Report' : title).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')).slice(0,75).join('') || 'session';
+  const storage = (privateTitle ? metadata.id : storageId).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,100);
   // Keep unusually long Unicode paths within common filesystem byte limits.
   const titleParts = Array.from(safe);
   const encoder = new TextEncoder();
   while (encoder.encode(titleParts.join('') + '-' + storage + '.html').length > 230) titleParts.pop();
   const name = `${titleParts.join('') || 'session'}-${storage}.html`;
-  return {name, metadata, payload: buildPortableReportPayload(summary,title,scope,names)};
+  return {name, metadata, payload: buildPortableReportPayload(summary,title,scope,names,'',privateIds)};
 }
 
 // Web Crypto is available on the local loopback UI (and HTTPS). SHA-256 is
@@ -55,7 +56,7 @@ export async function makeSessionBundle(reports: BundleReport[], createdAt = new
     const fileSha256 = await sha256(content);
     files.push({name,html:content});
     entries.push({id:metadata.id,path:name,type:'combat-session',payloadFormat:'html-report',
-      dataSchemaVersion:1,dataSchemas:{companion:1,skillObservation:1,damageHit:1,skillUse:1,encounter:1},
+      dataSchemaVersion:1,dataSchemas:{companion:1,skillObservation:1,damageHit:1,skillUse:1,encounter:1,timeShift:1},
       startAt:metadata.startAt,endAt:metadata.endAt,scope:metadata.scope,healingIncomplete:metadata.healingIncomplete,
       payloadSha256,fileSha256});
   }

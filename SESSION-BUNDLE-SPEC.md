@@ -1,6 +1,6 @@
 # Midir session bundle — interoperability specification v1
 
-**Producer:** Midir 49.a (supersedes the 49 export choices). **Intended consumer:** Midir Companion 0.3.13 ZIP importing (developed separately). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [baseline audit](BULK-EXPORT-AUDIT.md), [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+**Producer:** Midir 54.a (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion 0.3.13 ZIP importing (developed separately). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [baseline audit](BULK-EXPORT-AUDIT.md), [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
 
 ## 1. Archive and payload formats
 
@@ -26,7 +26,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 {
   "format": "midir-session-bundle",
   "schemaVersion": 1,
-  "exporterVersion": "49.a",
+  "exporterVersion": "54",
   "createdAt": "2026-12-01T00:00:00.000Z",
   "sessionCount": 1,
   "sessions": [
@@ -36,7 +36,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
       "type": "combat-session",
       "payloadFormat": "html-report",
       "dataSchemaVersion": 1,
-      "dataSchemas": {"companion": 1, "skillObservation": 1, "damageHit": 1, "skillUse": 1, "encounter": 1},
+      "dataSchemas": {"companion": 1, "skillObservation": 1, "damageHit": 1, "skillUse": 1, "encounter": 1, "timeShift": 1},
       "startAt": "2026-11-24T00:00:00.000Z",
       "endAt": "2026-11-24T00:01:30.000Z",
       "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},
@@ -50,7 +50,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 |---|---|
 | `format` | Exact string `midir-session-bundle`. |
 | `schemaVersion` | Integer `1`, manifest format version independent of application version. |
-| `exporterVersion` | Midir release string; `49.a` in this release. Do not interpret as a combat schema version. |
+| `exporterVersion` | Midir release string; `54` in this release. Do not interpret as a combat schema version. |
 | `createdAt` | ISO 8601 UTC archive creation instant, with milliseconds. Not recording time. |
 | `sessionCount` | Integer number of successfully included session entries (not necessarily distinct recording IDs). Equals `sessions.length`. |
 | `sessions` | Ordered array of entries; paths are exact case-sensitive ZIP names. |
@@ -62,9 +62,9 @@ Example (illustrative IDs and times; optional hashes omitted here):
 | `type` | Exact `combat-session`. Burst comparison reports are not session bundle entries. |
 | `payloadFormat` | `html-report` for current producer. `report-json` was emitted only by the retired Midir 49 data-only choice; retained in schema v1 for compatibility. |
 | `dataSchemaVersion` | Integer `1`: existing `companion.version`, **not** a new unified report schema. |
-| `dataSchemas` | Explicit version map for each existing stream (`companion`, `skillObservation`, `damageHit`, `skillUse`, `encounter`). All currently 1. |
+| `dataSchemas` | Explicit version map for each existing stream (`companion`, `skillObservation`, `damageHit`, `skillUse`, `encounter`). All currently 1. Optional `timeShift: 1` describes the additive Time Shift stream in Midir 54+. |
 | `startAt`, `endAt` | ISO 8601 UTC from saved summary `startTime` / `endTime` (recorded damage bounds, Unix seconds). Null if unavailable. No invented endpoint, no export/save clock substitution. |
-| `scope` | Object: `playerId` string or null for whole-party export; `targetId` string or null for all targets; `targetEntityIds` array of strings for a chosen group, otherwise empty. Current batch target scope is always all-targets. |
+| `scope` | Object: `playerId` string for single-player export; null for whole-party or explicit multi-player export; optional `playerIds` (sorted unique string IDs, at least two) for explicit multi-player export; `targetId` string or null for all targets; `targetEntityIds` array of strings for a chosen group, otherwise empty. Current batch target scope is always all-targets. |
 | `healingIncomplete` | Boolean; true if incomplete healing was flagged in the saved recording. False means no incomplete flag, not independent proof of complete healing for old recordings. |
 | `payloadSha256` | Optional lowercase 64-character SHA-256 of exact portable JSON UTF-8 bytes. |
 | `fileSha256` | Optional lowercase 64-character SHA-256 of exact uncompressed ZIP entry bytes. |
@@ -79,7 +79,7 @@ A saved report produced by Midir 49 or later includes the following top-level fi
 "exportMetadata": {
   "schemaVersion": 1,
   "id": "recording-00000000000000000000000000000001",
-  "exporterVersion": "49.a",
+  "exporterVersion": "54",
   "startAt": "2026-11-24T00:00:00.000Z",
   "endAt": "2026-11-24T00:01:30.000Z",
   "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},
@@ -87,7 +87,11 @@ A saved report produced by Midir 49 or later includes the following top-level fi
 }
 ```
 
-This is additive metadata only; existing `companion` remains unchanged. `exportMetadata.schemaVersion` describes that metadata object, not the manifest or combat streams. For a saved recording with no reliable identity (e.g., an empty historical event stream), standalone legacy-compatible export may omit `exportMetadata` if otherwise exportable; batch export skips it explicitly rather than inventing an ID. The legacy standalone Companion-only JSON helper is not the new bundle payload and is not changed; the saved-session UI's individual HTML and universal ZIP use the shared portable-report payload builder.
+Midir 51 adds optional `scope.playerIds` to manifest and `exportMetadata.scope` for explicit multi-player subsets; when present, `playerId` is null. Whole-party and single-player scope representations remain unchanged. For multi-player subsets, `companion.session.scope` is `selected` and `companion.session.playerIds` contains the same sorted IDs. An explicit one-player selection canonicalizes to the existing single-player form. Compare all scope fields when deduplicating; null `playerId` alone does not imply whole-party coverage. The report and Companion streams contain selected players' evidence, with existing target/encounter context.
+
+Optional top-level `reportDisplay.privatePlayerIds` contains sorted selected recording-local player IDs whose visible labels are replaced by their encounter-scoped Arcana (or `Player` when unknown). The portable viewer masks display labels, including chart inspection and halo contributions; original names remain in embedded JSON. This is presentation masking, not anonymization, encryption, or access control. Companion must retain the original HTML; its own report lists/analytics can still read the original names. A masked/unmasked representation may have different payload and file hashes but shares identity and data scope. Preserve intentional viewer preferences; do not silently replace a masked view with an unmasked one.
+
+The combat evidence schema versions remain unchanged. `exportMetadata.schemaVersion` describes that metadata object, not the manifest or combat streams. For a saved recording with no reliable identity (e.g., an empty historical event stream), standalone legacy-compatible export may omit `exportMetadata` if otherwise exportable; batch export skips it explicitly rather than inventing an ID. The legacy standalone Companion-only JSON helper is not the new bundle payload and is not changed; the saved-session UI's individual HTML and universal ZIP use the shared portable-report payload builder.
 
 | Existing payload field | Version / interpretation |
 |---|---|
@@ -113,7 +117,7 @@ Legacy limitations are fundamental: two independently recorded historical files 
 
 Recommended consumer model:
 
-1. Group imports by **recording `id`**. Compare the scope separately: same ID can appear as whole party, a player-only report, or selected-target report. Null scope values mean all, never an unnamed player or target. Include `playerId`, `targetId`, and (when relevant) the sorted unique target entity IDs in the variant key.
+1. Group imports by **recording `id`**. Compare the scope separately: same ID can appear as whole party, a player-only report, or selected-target report. A null `playerId` means whole party only when `playerIds` is absent. Include `playerId`, optional sorted unique `playerIds`, `targetId`, and the sorted unique target entity IDs in the variant key.
 2. Within that recording/scope, matching `payloadSha256` is an exact duplicate. Across individual HTML and ZIP HTML, the same payload hashes identically. The retired 49 JSON form also hashed the same payload bytes. Path, archive creation time, outer filename and viewer file hash are not identity. If the optional hash is absent, compute it from extracted payload bytes.
 3. Same ID and scope with a different payload hash is a different **payload revision**, not a new run. It can arise from revised evidence, updated interpretation, a renamed title, appearance colors, ordering, or a new exporter version. Do not silently merge incompatible revisions or count either as another achievement. Keep revision information, apply a deliberate replacement/merge policy, and re-index once per recording. A whole-party/all-target report and narrower scopes are not independent sessions; do not add their totals together or let a partial variant overwrite complete evidence merely because it arrived later.
 4. Existing pre-49 HTML exports lack this ID; keep Companion's existing legacy import recognition. An exact-byte fingerprint can detect unchanged copies but cannot guarantee a match against a newly identified/revised export of the same recording. Do not manufacture permanent legacy IDs from names and dates.
@@ -136,3 +140,27 @@ These hashes are integrity/revision aids, not signatures, authentication, canoni
 Midir and Companion can ship independently. Companion 0.3.13 is not bundled or modified here. Future compatible metadata fields may be additive; incompatible manifest changes increment manifest `schemaVersion`. Any combat evidence schema evolution remains independently versioned. Update `SESSION_EXPORTER_VERSION` in `front/src/utils/portableReport.ts` on future releases that publish exports. Do not change identity algorithms under schema v1; add explicit new identity formats if needed.
 
 Source: `sessionBundle.ts`, `batchZip.ts`, `portableReport.ts`, `SessionPanel.vue`, `recordingIdentity.go`, `sessionHeader.go`, `sessionManager.go`, `httpHandlerSession.go`. Regression suite: `front/tests/session-bundle.test.cjs`; Go tests: `recordingIdentity_test.go`, `sessionHeader_test.go`, `recording_identity_integration_test.go`. See [verification report](SESSION-BUNDLE-VERIFICATION.md) for measured results and remaining integrated checks.
+
+### Midir 52 music timeline
+
+No manifest or combat schema version changes. The original viewer uses `companion.players[].conditions` to display music. On re-reading historical NDJSON, recorded changes to an active song’s metadata now close the previous interval and start the replacement at the observed timestamp. This can change the structured payload hash while preserving the recording ID and scope; treat it as a revision, not a new recording. No raw event bytes are rewritten.
+
+### Midir 53 leaderboard-only comparison
+
+Standard session bundles and Companion evidence retain all original damage,
+including Redoubled Offensive. The comparison-only `burst-data` HTML uses
+scoringVersion 4 and marks passive rows/events `excluded: true`; do not include
+those values in leaderboard totals. Additional pairwise analysis and music
+context are comparison-only fields. See the [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+
+### Midir 54 Time Shift evidence
+
+The ordinary standalone `data` payload adds `timeShiftSchemaVersion: 1` and a
+`timeShift` array of player IDs, observed skill 58005 timestamps, recorded
+condition 487 intervals and derived leaderboard classification intervals.
+All timestamps are absolute Unix ms. This is additive; other evidence schema
+versions, manifest version and stable identity/scope rules remain unchanged.
+`dataSchemas.timeShift: 1` is optional for backward compatibility. See the
+technical reference and Companion handoff for the full timing contract. The
+comparison-only format now uses scoringVersion 5 and one of the two Time Shift
+categories; older scoringVersion 4 comparisons remain historical artifacts.

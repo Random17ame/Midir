@@ -27,7 +27,7 @@ function load(name) {
   assert(!output.diagnostics?.some(d => d.category === ts.DiagnosticCategory.Error));
   const mod = { exports: {} };
   vm.runInNewContext(output.outputText, {
-    module: mod, exports: mod.exports,
+    module: mod, exports: mod.exports, setTimeout,
     require(dep) {
       if (dep === './arcanaEncounter') return arcanaTools;
       if (dep === './phantasmEncounter') return { findPhantasmRuns: () => [] };
@@ -44,7 +44,7 @@ const {
   assignedHits
 } = load('burstLeaderboard');
 assert.equal(BURST_WINDOW_MS, 30000);
-assert.equal(BURST_INDEX_VERSION, 3);
+assert.equal(BURST_INDEX_VERSION, 5);
 const base = 1790000000000;
 const sec = base / 1000;
 const hit = (ms, damage, skillId = 1, targetId = 'boss') =>
@@ -161,3 +161,136 @@ assert.match(ui,/if \(scanning\.value\) return;/);
 assert.match(fs.readFileSync(path.resolve(__dirname,'../src/App.vue'),'utf8'),
   /defineAsyncComponent\(\(\) => import\("@\/components\/PersonalBestsView\.vue"\)\)/);
 console.log('Midir 46.b: encounter-wide Arcana evidence, exact boss-only hits, linked forms, 30s windows, username ranking, index migration and manual update passed.');
+
+// Historical boards re-rank all per-session winners, never filter the all-time winners.
+const dateTools = load('burstDateRange');
+const { resolveBurstDateRange, inBurstDateRange, buildBurstRangeIndex, buildBurstRangeCsv } = dateTools;
+const day = (y,m,d,h=12) => new Date(y,m-1,d,h).getTime()/1000;
+const old = { id:'old.ndjson', name:'Old patch', startTime:day(2026,11,20), fileSize:100, modifiedMs:100 };
+const newer = { id:'new.ndjson', name:'New patch', startTime:day(2026,11,26), fileSize:100, modifiedMs:100 };
+const missing = { id:'not-indexed.ndjson', name:'Unindexed', startTime:day(2026,11,21), fileSize:100, modifiedMs:100 };
+const changed = { id:'changed.ndjson', name:'Changed', startTime:day(2026,11,22), fileSize:200, modifiedMs:200 };
+const arc = 'Alchemic Sharpshooter';
+const mk = (s, playerName, damage, arcanaName=arc) => ({playerName,playerKey:playerName.toLowerCase(),arcanaName,timeShiftCategory:'without-time-shift',damage,hits:1,startMs:s.startTime*1000,endMs:s.startTime*1000+30000,sessionId:s.id,sessionName:s.name,sessionStartMs:s.startTime*1000});
+const all = newBurstIndex();
+all.sessions[old.id] = {signature:burstSessionSignature(old),records:[mk(old,'Player One',500),mk(old,'Player Two',600),mk(old,'Player One',800,'Sacred Guardian'),{...mk(old,'Player One',750),timeShiftCategory:'with-time-shift'}]};
+all.sessions[newer.id] = {signature:burstSessionSignature(newer),records:[mk(newer,'Player One',5000),mk(newer,'Player Two',4000),{...mk(newer,'Player One',9000),timeShiftCategory:'with-time-shift'}]};
+all.sessions[changed.id] = {signature:burstSessionSignature({...changed,fileSize:100}),records:[mk(changed,'Player Three',999999)]};
+all.sessions['deleted.ndjson'] = {signature:'old',records:[mk({...old,id:'deleted.ndjson'},'Deleted',99999)]};
+const original = JSON.stringify(all);
+const range = resolveBurstDateRange('2026-11-20','2026-11-22');
+assert(inBurstDateRange(day(2026,11,20,0),range));
+assert(inBurstDateRange(day(2026,11,22,23),range));
+assert(!inBurstDateRange(day(2026,11,23,0),range));
+assert(!inBurstDateRange(0,range));
+assert(inBurstDateRange(old.startTime,resolveBurstDateRange('','2026-11-20')));
+assert(inBurstDateRange(newer.startTime,resolveBurstDateRange('2026-11-26','')));
+assert.throws(()=>resolveBurstDateRange('2026-11-23','2026-11-22'),/start date/);
+assert.throws(()=>resolveBurstDateRange('2026-02-30',''),/valid date/);
+assert.throws(()=>resolveBurstDateRange('',''),/at least/);
+const dst = resolveBurstDateRange('2026-03-08','2026-03-08');
+assert.equal(dst.endExclusiveMs,day(2026,3,9,0)*1000);
+const fall = resolveBurstDateRange('2026-11-01','2026-11-01');
+assert.equal(fall.endExclusiveMs,day(2026,11,2,0)*1000);
+async function testRanges() {
+  const calls=[];
+  const sessions=[old,newer,missing,changed,{...old,id:'live-session.ndjson'}, {...old,id:'unknown.ndjson',startTime:0}];
+  const loadSummary=async id=>{calls.push(id);return recording1};
+  const result=await buildBurstRangeIndex(sessions,range,all,null,loadSummary);
+  assert.equal(result.total,3);assert.equal(result.reused,1);assert.equal(result.failures,0);
+  assert.deepEqual(calls,[missing.id,changed.id]);
+  const ranked=rankBurstRecords(result.index,arc);
+  assert.equal(ranked.find(r=>r.playerName==='Player One').damage,500);
+  assert.equal(ranked.find(r=>r.playerName==='Player Two').damage,600);
+  assert(!ranked.some(r=>r.playerName==='Player Three'||r.playerName==='Deleted'));
+  assert.equal(rankBurstRecords(result.index,'Sacred Guardian')[0].damage,800);
+  assert.equal(rankBurstRecords(result.index,arc,'with-time-shift')[0].damage,750);
+  assert.equal(rankBurstRecords(all,arc,'with-time-shift')[0].damage,9000);
+  assert.equal(JSON.stringify(all),original,'primary index stays untouched');
+  assert.equal(rankBurstRecords(all,arc).find(r=>r.playerName==='Player One').damage,5000);
+  const staleV3={...all,version:4};const migrated=await buildBurstRangeIndex([old],range,staleV3,staleV3,loadSummary);
+  assert.equal(migrated.reused,0,'temporary searches cannot reuse pre-Time Shift cache');
+  const repeat=await buildBurstRangeIndex(sessions,range,all,result.index,()=>{throw Error('must reuse cache')});
+  assert.equal(repeat.reused,3);assert.equal(repeat.failures,0);
+  const after=await buildBurstRangeIndex(sessions,resolveBurstDateRange('2026-11-26',''),all,result.index,loadSummary);
+  assert.equal(rankBurstRecords(after.index,arc)[0].damage,5000);
+  const failed=await buildBurstRangeIndex(sessions,range,all,null,async()=>{throw Error('unreadable')});
+  assert.equal(failed.failures,2);assert.equal(failed.index.sessions[changed.id],undefined);
+  const empty=await buildBurstRangeIndex(sessions,resolveBurstDateRange('2027-01-01',''),all,null,loadSummary);
+  assert.equal(empty.total,0);assert.equal(rankBurstRecords(empty.index,arc).length,0);
+  const cancelled=await buildBurstRangeIndex(sessions,range,all,null,loadSummary,()=>{},()=>true);
+  assert(cancelled.cancelled);
+  const csv=buildBurstRangeCsv([{...ranked[0],playerName:'=1+1',sessionName:'Test, "quote"'}],arc,range);
+  assert(csv.includes('"\'=1+1"'));assert(csv.includes('"Test, ""quote"""'));assert(csv.includes('2026-11-20'));
+  assert.equal(JSON.stringify(all),original);
+  assert.match(ui, /@click="searchDateRange"/);assert.match(ui, /@click="returnToAllTime"/);
+  assert.match(ui, /rankBurstRecords\(displayedLedger.value/);
+  const rangeSearch=ui.slice(ui.indexOf('async function searchDateRange()'),ui.indexOf('async function scanNewSessions()'));
+  assert.doesNotMatch(rangeSearch,/persistIndex\(|localStorage\.setItem/);
+  assert.match(ui,/if \(exportRange\) \{[\s\S]*?rangeRejectedIds\.add/);
+  console.log('Midir 50 historical range: per-session reranking, independent Arcana, boundaries/DST, open ranges, cache reuse, changed/missing/deleted sessions, failures, cancellation, CSV and primary isolation passed.');
+}
+testRanges().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Midir 54: Time Shift reserves a full 40 seconds after an explicit use.
+// Candidate classification is based on the entire 30-second window, not the
+// number of buffed hits, not its start alone, and not the shortened boss fight.
+const tsTools=load('timeShiftEvidence');
+assert.equal(require('../../cmd/dilmeterapi/static_data/conditions.json')[487].name,'Time Shift');
+assert.equal(require('../../cmd/dilmeterapi/static_data/skills.json')[58005].name,'Time Shift');
+assert.equal(tsTools.TIME_SHIFT_WINDOW_MS,40000);
+const plain=x=>JSON.parse(JSON.stringify(x));
+const withTS=(hitTimes,uses=[60000],conditions={})=>({name:'Example Player',id:'test',damageEvents:hitTimes.map(([ms,damage])=>hit(ms,damage,sharpId)),skillActivations:uses.map(ms=>use(ms,58005)),overallStats:{conditions}});
+const tsSummary=(p, end=200000)=>makeSummary({test:p},{boss:target(7602,0,end)});
+const categories=(p,end)=>get(tsSummary(p,end),'ts.ndjson','Example recording');
+const board=(records,category)=>records.find(r=>r.timeShiftCategory===category);
+const BASE='without-time-shift',TS='with-time-shift';
+const boundaryPlayer=withTS([[10000,10],[30000,200],[95000,1000],[100000,2000],[110000,100],[150000,50]]);
+const dual=categories(boundaryPlayer);
+assert.equal(dual.length,2,'one player can retain two independent winners in the same session');
+assert.equal(board(dual,TS).startMs,base+95000,'last 5 seconds of Time Shift still classify the full 30s burst as TS');
+assert.equal(board(dual,TS).damage,3100);
+assert.equal(board(dual,BASE).startMs,base+100000,'exact 40s end is outside the half-open exclusion span');
+assert.equal(board(dual,BASE).damage,2100);
+assert.equal(categories(withTS([[30000,500]])).map(r=>r.timeShiftCategory).join(),BASE,'candidate ends exactly when TS begins');
+assert.equal(categories(withTS([[30001,500]])).map(r=>r.timeShiftCategory).join(),TS,'even a one-ms overlap at the end of a window qualifies');
+assert.equal(categories(withTS([[99999,500]])).map(r=>r.timeShiftCategory).join(),TS);
+assert.equal(categories(withTS([[100000,500]])).map(r=>r.timeShiftCategory).join(),BASE);
+assert.equal(categories(withTS([[30001,500]]),31000)[0].timeShiftCategory,TS,'short encounter still classifies the full nominal window');
+assert.equal(categories(withTS([[100,500]],[0]))[0].timeShiftCategory,TS,'a use before the first recorded hit qualifies');
+const historicalTS=withTS([[95000,500],[100000,100]],[],{487:{intervals:[{start:sec+60,end:sec+100,metaData:''}]}});
+assert.equal(board(categories(historicalTS),TS).startMs,base+95000);
+assert.equal(board(categories(historicalTS),BASE).startMs,base+100000);
+const staleCondition=withTS([[100000,500]],[60000],{487:{intervals:[{start:sec+60,end:sec+150}]}});
+assert.deepEqual(plain(tsTools.timeShiftEvidence(staleCondition)),[[base+60000,base+100000]],'unclosed matching condition cannot extend the explicit use');
+assert.equal(categories(staleCondition)[0].timeShiftCategory,BASE);
+assert.deepEqual(plain(tsTools.timeShiftEvidence(withTS([], [60000,60000,80000,150000]))),[[base+60000,base+120000],[base+150000,base+190000]]);
+assert.equal(categories(withTS([[95000,500]],[]))[0].timeShiftCategory,BASE,'no recorded TS evidence stays on the base board');
+const twoBoardIndex=newBurstIndex();twoBoardIndex.sessions['ts.ndjson']={signature:'test',records:dual};
+assert.equal(rankBurstRecords(twoBoardIndex,arc,TS)[0].damage,3100);
+assert.equal(rankBurstRecords(twoBoardIndex,arc,BASE)[0].damage,2100);
+assert.equal(rankBurstRecords(loadBurstIndex(JSON.stringify(twoBoardIndex)),arc,TS)[0].damage,3100);
+assert.equal(Object.keys(loadBurstIndex(JSON.stringify({...twoBoardIndex,version:4})).sessions).length,0);
+assert.match(ui,/>Leaderboard<\/v-btn>/);assert.match(ui,/>TS Burstboard<\/v-btn>/);
+// A second player's unassisted record must never inherit another player's TS.
+const other=withTS([[95000,300]],[]);other.id='other';other.name='Another Example Player';
+const mixedTS=get({...tsSummary(boundaryPlayer),players:{test:boundaryPlayer,other}},'multi-ts.ndjson','Mixed');
+assert.equal(mixedTS.filter(r=>r.playerId==='other').length,1);
+assert.equal(mixedTS.find(r=>r.playerId==='other').timeShiftCategory,BASE);
+// Compare optimized scoring with an independent brute-force sweep of every
+// eligible hit-anchored candidate, including duplicate timestamps and passive hits.
+let seed=421;
+const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;};
+for(let n=0;n<120;n++){
+  const p=withTS(Array.from({length:35},()=>[Math.floor(random()*160)*1000,1+Math.floor(random()*1000)]),[Math.floor(random()*140000),Math.floor(random()*140000)]);
+  for(let j=0;j<p.damageEvents.length;j++)if(random()<0.2)p.damageEvents[j].skillId=58009;
+  const hits=p.damageEvents.filter(h=>h.skillId!==58009).sort((a,b)=>a.atMs-b.atMs);
+  const expected={};const spans=tsTools.timeShiftEvidence(p);
+  for(const h of hits){const category=spans.some(([lo,hi])=>h.atMs<hi&&h.atMs+30000>lo)?TS:BASE;
+    const damage=hits.filter(x=>x.atMs>=h.atMs&&x.atMs<h.atMs+30000).reduce((sum,x)=>sum+x.damage,0);
+    if(!expected[category]||damage>expected[category].damage)expected[category]={damage,startMs:h.atMs};
+  }
+  const actual=categories(p);assert.equal(actual.length,Object.keys(expected).length);
+  for(const r of actual){assert.equal(r.damage,expected[r.timeShiftCategory].damage);assert.equal(r.startMs,expected[r.timeShiftCategory].startMs);}
+}
+console.log('Midir 54: Time Shift overlap and exact boundaries, dual winners, player isolation, condition fallback, cache v5, 120 independent scoring comparisons passed.');

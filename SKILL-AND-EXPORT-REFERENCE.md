@@ -1,4 +1,4 @@
-# Skill Recording & Portable Export — Developer Reference (Midir-49.a)
+# Skill Recording & Portable Export — Developer Reference (Midir-54.a)
 
 **Purpose:** Current data contract and best-supported packet interpretations for the Companion. This document describes **what the source does now**, rather than every experiment that led here. Superseded hypotheses are omitted, and unverified dungeon/packet interpretations are marked explicitly. Build success alone does not validate inferred gameplay mechanics.
 
@@ -13,7 +13,11 @@ The report currently displays **Damage Scatter & Boss HP**. It has one encounter
 
 **Portable report interactions:** On touch screens, a two-finger pinch changes the chart time window, a one-finger drag pans it, and a tap inspects the closest visible scatter marker. Skill DPS, highest-hit, and hits/min values use dark report-styled detail popovers on hover, keyboard focus or tap; the same popover presents per-halo contribution details. Highest-hit popovers list up to five exact hits, the average of available in-scope individual hits, then the lowest. Selecting a skill highlights every available exact damage-hit event from that player/skill in the currently selected target scope; selecting a top/lowest hit adds a second marker at its exact millisecond timestamp and focuses the scatter window. Each hit carries an optional original per-player `eventIndex` in the report JSON for stable selection, including equal damage values. When individual-hit evidence is absent, skill selection can still outline associated aggregated scatter buckets, but does not invent exact hit values, rankings or timestamps. Gate 3 displays compact halo markers with adjacent top contributors, no center label, and inferred rotation colors. These interactions do not alter recorded damage, boss HP, attribution, saved NDJSON or the separate Companion v1 payload.
 
+**Pall of Ruination overlay (49.b):** The expanded skill panel of each player with encounter-scoped Harmonic Saint evidence includes Show/Hide Pall of Ruination. The chart shades the union of the existing `companion.targets[].conditions` intervals for condition ID **803**, identified by `static_data/conditions.json`. The embedded interval times are seconds relative to session start; intersect them with the active view, exclude the same excluded targets as the view, limit boss-only views to the boss entity IDs and selected-target exports to the exported target IDs, then convert to view-relative seconds. Overlapping/touching intervals merge; invalid, zero-length or missing intervals are not substituted. The overlay means Pall was recorded on at least one in-scope target, not necessarily every target or an individual Saint's cast. Saved interval ends may be clipped by recording/target-window boundaries; no fixed ten-second duration, inferred relic duration, or ownership is added. The chart starts with the overlay off; changing view resets it. All Saint controls in the same view toggle the shared overlay. No condition data means the control is disabled, not proof of zero casts. Touch scatter inspection pins a viewport-clamped tooltip until the next tap, gesture, view redraw, outside interaction or Escape; burst chart touch-release events no longer immediately dismiss their hit detail. Original Companion evidence and bundle schema are unchanged (exporter version increments). Existing exported HTML must be regenerated to receive updated viewer code.
+
 **Download naming (46.h):** Standard single HTML reports and batch ZIPs use `MM DD YY Encounter Family` in the same local time zone as the saved-session list. The earliest successfully exported recording supplies the date; a batch of Bri Leith gates uses `Bri Leith` once. Distinct recognized families, or a mix of recognized and unidentified reports, use `Mixed Encounters`; wholly unidentified exports use `Combat Report` / `Combat Reports`. Missing timestamps fall back to saved-session metadata, then omit the date. Classification reuses existing encounter/run recognizers, respects single-report target selection, and never uses editable session titles as evidence. The ZIP member names, embedded titles, Companion payload and Personal Bests exports are unchanged. Top halo tags use a dedicated CSS class rather than the report totals grid, preserving stacked name/share rows and their existing detail popovers.
+
+**Split Report and Private (51):** Use `reportPlayers.ts` for eligible players and canonical scope. Multi-player exports add sorted unique `playerIds` to scope, with null `playerId`; Companion v1 session metadata uses `scope: selected` plus `playerIds`. Private display metadata contains selected `privatePlayerIds` and masks rendered names by encounter Arcana while preserving original names in JSON; no evidence or recording identity change. Both options work independently for single and batch exports; batch selection resolves character names to recording-local IDs. See the bundle specification for importer compatibility.
 
 **Session bundle interoperability (49/49.a):** Bulk export produces one universal ZIP of complete standalone HTML and root `manifest.json`; native raw DEFLATE (method 8) is used when available and smaller, otherwise STORE (method 0). The original 49 data-only option is retired; the v1 manifest schema retains its payload enum for backward compatibility. Manifest v1 is independent of Companion and the existing v1 evidence streams. The exact uncompressed HTML is retained for independent and embedded viewing. Saved recordings have additive stable `recordingId` metadata: random once at new save, or a deterministic normalized original-event SHA-256 for historical recordings. Identity is independent of filenames, export times and scope; scope and payload hash distinguish variants/revisions. Export metadata is additive and does not modify existing Companion fields. SHA-256 hashes are optional when Web Crypto is unavailable; ZIP CRC remains present. No export writes to historical recordings. Explicit migration preserves event bytes and identity. See [bundle specification](SESSION-BUNDLE-SPEC.md) for exact paths, hashing, identity normalization, consumer validation, and legacy limitations; see [verification](SESSION-BUNDLE-VERIFICATION.md) for actual tests and pending integrated checks.
 
@@ -95,12 +99,196 @@ sessions without precise hits retain only their available aggregate highlights.
 
 The Personal Bests leaderboard now shows the **original recording start date**,
 not the indexing date or selected burst's start. Newly indexed entries may
-retain `sessionStartMs`; existing v3 caches derive it from the stored session
+retain `sessionStartMs`; legacy caches previously derived it from the stored session
 signature without rereading the file. Unknown recording dates are shown as
 unavailable instead of guessed. The comparison HTML embeds optional
 `sessionStartMs` (absolute Unix milliseconds) per player and displays that
 date/time. This is contextual patch-era information, not proof of a game
 version or patch identifier.
+
+### Historical date-range leaderboards (Midir 50)
+
+An explicit **Search / Update Range** builds a disposable index in memory. Either
+local calendar bound may be blank; both dates are inclusive, implemented as
+[start-of-first-day, start-of-day-after-last-day) to support daylight-saving
+changes. Scope is the saved-session listing's original start timestamp (including
+its existing historical filename fallback), not file modification time, save time,
+or burst time. A recording crossing midnight belongs to its starting day; no
+within-recording burst clipping or patch-version detection is attempted. Sessions
+with missing/invalid dates or live/non-NDJSON IDs are excluded. The search uses
+ordinary saved-session storage, not an alternate history folder.
+
+All qualifying per-session/per-character/per-Arcana winners are considered before
+ranking, so an out-of-range all-time best cannot hide an earlier lower score.
+Reuse only matching current file signatures from either cache; re-read uncached or
+changed sessions serially. Missing/deleted recordings cannot leak into the new
+index. The range scan never changes the primary cache, session files, or live paths; it uses the same current scoring version as the primary leaderboard.
+The date inputs are drafts until an explicit search. Errors leave previous
+results available, and partial scans are labelled incomplete and cannot export
+until successfully refreshed. Back to All-time discards the temporary index;
+changing Arcana uses the same in-memory range results. Explicit player selections
+are retained across date searches where those players have eligible records.
+
+Range comparison HTML uses the existing exact-hit verification and embeds an
+optional `dateRange: {from, through, timeZone}` in `burst-data` (blank strings
+mean open bounds; local calendar dates use YYYY-MM-DD). The subtitle and filename
+identify the applied period. Before comparison export, check the current list of
+in-range file signatures; changed sources require a range search rather than
+updating the primary index. A burst mismatch invalidates range export until an
+explicit fresh read. Ordinary all-time comparison data remains unchanged.
+**Export Ranking CSV** saves the current selected-Arcana snapshot with ranks,
+damage, DPS, observed hits, session name, ISO timestamps and applied range/time
+zone. It does not re-read sources; update the range first for a current snapshot.
+CSV string cells are quoted and formula-like inputs neutralized. This is a
+leaderboard export, not a new Companion combat-data schema. The portable report
+exporter version advances to 50; manifest v1 and Companion evidence stay unchanged.
+
+Verification (50): all eleven frontend regression suites passed; historical
+range tests also passed in America/New_York, Europe/Berlin and UTC. Targeted
+strict TypeScript checking of the leaderboard, range and comparison utilities
+and extracted Vue script passed using existing protocol types and minimal
+external API declarations. Full Vue template compilation, supported-toolchain
+production build and installed-app testing remain unverified (available Node
+22.16.0 does not meet the existing security baseline). No Go source changed;
+Go regression tests were not rerun.
+
+### Leaderboard scoring and descriptive hit comparison (Midir 53–54)
+
+**Redoubled Offensive (58009)** is excluded from the eligible boss hit stream
+before selecting each 30,000 ms window and counting damage/hits. Its presence
+does not invalidate a window. Only excluded damage cannot create a record.
+Retain its actual in-window hits in muted violet in comparison HTML, flagged
+`excluded: true` in `burst-data`; omit those values from scored totals and
+analytical comparisons. Ordinary reports, saved evidence and live damage are
+unchanged. Do not normalize scores or hit frequency for short encounters,
+invulnerability or gaps: compare the actual winning windows.
+
+**Time Shift (Midir 54).** The bundled registries identify skill 58005 and
+player condition 487. The existing precise observed activation stream supplies
+use timestamps; the condition stream supplies recorded intervals. For every
+recorded use at t, reserve the full half-open interval [t, t+40000 ms), even
+when the recorded condition ends earlier. A candidate [start, start+30000 ms)
+with ANY overlap belongs exclusively to `with-time-shift` (**TS Burstboard**).
+Otherwise it belongs to `without-time-shift` (**Leaderboard**). A window
+starting 35 seconds after use qualifies for TS Burstboard; a window starting
+exactly 40 seconds after use does not, absent other overlapping TS evidence.
+A window ending exactly at the start of the TS interval also does not overlap.
+Use the full nominal 30-second candidate for classification, even if the
+recognized encounter ends sooner. Score only the eligible boss hits in that
+candidate, with all existing boss/Arcana grouping and passive rules.
+
+For older recordings with condition-only evidence, use the recorded active
+interval, capped at 40 seconds from its start; a zero-duration condition is
+a one-ms classification point. A condition starting within one second of an
+explicit use is treated as the same evidence (condition timestamps retain
+second precision) and cannot extend the exact 40-second use span. Merge
+overlapping/touching classification spans. No recorded use/condition defaults
+to Leaderboard. These are evidence-based classification rules, not a guarantee
+of complete capture; out-of-combat uses or absent packets may be missing.
+Neither remaining charges nor actual cooldown resets have a verified mapping.
+
+Index/scoring version **5** invalidates pre-54 caches. **Update Leaderboards**
+reindexes saved sessions; do not numerically migrate old scores. Retain the best
+eligible hit-anchored window per recording/player/Arcana/category and rank each
+board separately. Historical date searches use the same independent categories
+without changing the primary cache. Export one category at a time, with the
+board identified in HTML and CSV. Both categories may contain different windows
+from the same recording; no particular window is scored in both.
+
+**Time Shift export contract.** In ordinary `data` payloads, additive
+`timeShiftSchemaVersion: 1` and `timeShift` array entries contain `playerId`
+(string, recording-local), `usesAtMs` (sorted unique absolute Unix ms),
+`conditionIntervals` (recorded [start,end] absolute ms pairs), and
+`classificationIntervals` (merged derived half-open absolute ms pairs).
+Include each selected player, including empty arrays. Preserve original
+`skillUseEvents`, `skillObservations`, conditions and combat payloads. Manifest
+`dataSchemas.timeShift` is optional version 1. Scope and privacy behavior are
+unchanged. Comparison-only `burst-data` adds `timeShiftSchemaVersion: 1`,
+`timeShiftCategory`, `timeShiftLabel`, `scoringVersion: 5` and each player's
+`timeShiftCategory` and `timeShift` object. That object is limited to evidence
+relevant to the winning window, retaining untrimmed timestamps including
+pre-window uses. Do not interpret it as full recording evidence. Companion
+should distinguish recorded evidence from classification envelopes, and must
+not infer actual charges or resets from the latter.
+
+**Ordinary HTML Time Shift overlay (54.a).** The existing `timeShift` stream
+is used without schema changes. In an expanded player panel, Show Time Shift
+is rendered only when a recorded status interval intersects the selected view
+or a use/zero-length status observation occurs within it. Use the report's
+`companion.session.startUnixSeconds` and view-relative start/duration to clip
+absolute evidence to the encounter. A precise activation within one second of
+an interval start can refine that start; the interval end remains the recorded
+condition end. Merge overlapping display bands, use the player's scoped Arcana
+color, and display recorded use points as dashed markers. A use without status
+duration is a marker only: never substitute the derived 40-second classification
+interval. Recorded condition ends may reflect existing reconstruction bounds
+when a removal event was missing. Labels respect Private masking. Multiple
+players can be toggled independently; switching encounter/scope clears the
+selection, and hidden/filtered players do not display bands. The overlay is
+pointer-transparent and does not intercept scatter inspection. Historical saved
+sessions can be re-exported if skill 58005 or condition 487 evidence was recorded;
+existing exported HTML requires regeneration. No change to scoring/index v5,
+manifest or Companion Time Shift schema v1.
+
+**Descriptive comparison rules (54 supersedes use-based 53–53.a analysis).**
+- Analyze damaging hits only. Explicit activation markers are still available
+  in the chart/evidence, but do not participate in comparative findings or skill
+  frequency. Do not estimate casts or provide cooldown/rotation prescriptions.
+- Compare raw hit counts and damage, median noncritical hit strength and sample
+  sizes, in either direction irrespective of rank. Count differences of at
+  least two hits and 25% of the larger count, or exclusive skill choices
+  accounting for >=10% of either player's own burst. Report material first-hit
+  order reversals even once (shared skills with >=10% damage share on either
+  side). Simultaneous hits are tied, not artificially ordered. For adjacent
+  and three-distinct-skill sequences, collapse consecutive same-skill hits
+  only for transition analysis, break ambiguous ties, use gaps <=3 seconds,
+  and report frequency differences with the same count threshold. Median gap
+  differences require >=2 samples each, >=750 ms and >=25%. Up to eight shared
+  triples across all selected players are ranked by participation and count,
+  not leaderboard rank. No implication that one order is optimal.
+- Prioritize damaging skill-pattern differences. Secondary strength findings
+  still appear for >=30% individual supported skill differences or >=20% in
+  the same direction across at least two and a majority of supported shared
+  skills. Without pattern differences, report >=20% strength differences.
+  Comparable skills account for >=5% of either own scored burst. Prefer median
+  noncritical damage with >=2 samples each, otherwise average damage per hit;
+  >=3 hits each support the latter for secondary feedback. No gear recommendations
+  or projected damage gains. Similar damaging mixes/frequency with substantial
+  strength gaps can receive constructive feedback, not an execution grade.
+- Compare explicitly allowlisted combat-relevant player and boss conditions
+  (`burstConditions.ts`), not cosmetic/progression/unknown conditions. The
+  allowlist is intentionally extensible, not an exhaustive damage formula.
+  Absent condition history counts as zero active coverage, per product policy.
+  Unknown numeric strength remains unknown, not 0%. BFO uses MCMBAMAX; Vivace
+  uses LSMA/MFCP; March Song and Enduring Melody remain presence-only. Use
+  duration-weighted known music values and recorded coverage; do not treat
+  conflicting overlapping values as known. Compare boss exposure at eligible
+  hit timestamps, not inferred damage multipliers. Music strength differences
+  >=5 percentage points with >=5s known coverage both sides, and coverage or
+  exposure differences >=10 points, qualify as material. When hit strength
+  differs but recorded condition context is comparable and boss race matches,
+  report a likely gear/build difference; gear itself is not verified. Different
+  or unknown bosses remain a contextual distinction. No causal damage model.
+- Preprocess each player's skill stats, noncritical medians and ordered hit
+  patterns once; reuse them for all pairs and shared sequence summaries.
+  Condition context construction and sorted exposure sweeps are separated
+  from pairwise comparisons. Analysis occurs on export, not during capture.
+
+Verification (54): all eleven frontend regression suites, targeted strict
+TypeScript checks with minimal external declarations, standalone and sandboxed
+mobile Chromium comparison tests passed. Additional tests cover exact TS
+boundaries, full 40-second explicit-use envelopes, historical condition fallback,
+separate category records/cache/range exports, 120 synthetic recordings checked
+against an independent brute-force scorer, hit-only comparison, order reversal
+and ties, absent coverage, irrelevant conditions and prepared/direct pair parity.
+Ordinary 53.a payload parity holds except additive TS fields and exporter version.
+Synthetic HTML generation benchmark (8 players, 28 pairs, median of seven warmed
+Node runs): 150 hits/player 8.73→5.82 ms; 600 hits 13.11→6.61 ms; 2,000 hits
+38.25→18.86 ms; 10,000 hits 227.18→79.45 ms. Comparison algorithms differ, and
+these are export-only synthetic measurements, not live FPS or gameplay results.
+Full production build/installed Midir/Companion and actual game capture remain
+unverified; Node 22.16.0 fails the existing security baseline. No Go source changed;
+Go tests not rerun. No safeguards bypassed.
 
 ### Personal Bests — on-demand comparison HTML (Midir 46.a)
 
@@ -298,3 +486,16 @@ Standalone HTML encounter recognition continues to show the observed bosses with
 - Encounter boundaries reconstructed from target entities remain inferential; when multiple Arcana families are seen in the same selected scope, report a mixed classification instead of silently selecting the first or last.
 
 - Mixed-Arcana display: full-session player bars and exported report headers use smooth, evenly spaced gradients for two or more observed Arcanas. Timestamped hit/use records establish first-observed ordering where available; older summary-only sessions retain recorded skill ordering. Gradients are not estimates of Arcana damage, time, or activation share. Scoped encounters retain their independently resolved identity and solid color.
+
+## 11. Player music buff intervals (Midir 52)
+
+The existing NDJSON condition enable event (ID 4), condition disable (ID 5) and entity appearance snapshots supply song state. The publisher already retains changed normalized metadata; volatile `SBT` is excluded by existing normalization. The new music-only `recordMusicApplication` closes a previous interval at a changed metadata observation and begins the replacement at that timestamp. Unchanged metadata refreshes retain a contiguous interval; same-second replacements use the latest observed value, because condition event timestamps have second precision. No other song is removed by inference. Explicit observed disable events and existing combat-window clipping define the interval ends. Missing disable packets may leave a condition represented up to the window end; no fixed song duration is assumed. The recorded DisableAt field is not used to predict expiry in this reconstruction. Raw events, identity, damage, skill-use evidence and other condition semantics remain intact.
+
+| ID | Song | Known percentage metadata |
+|---|---|---|
+| 680 | Battlefield Overture | `MCMBAMAX` maximum attack |
+| 192 | Vivace | `LSMA` magic attack; `MFCP` casting speed |
+| 193 | March Song | No verified percentage mapping |
+| 681 | Enduring Melody | No verified percentage mapping |
+
+The existing `companion.players[].conditions` fields (`conditionId`, session-relative `start`/`end`, `metadata`, `attackerId`, `evidence`) are unchanged. Values in known numeric metadata fields are displayed as recorded percentages, without conversion to inferred damage multipliers. Unmapped or missing values display Percentage unavailable; do not treat as zero. The viewer clips intervals to the current encounter and zoom viewport, allocates tracks from actual simultaneous overlap, and displays one selected player's timeline at a time. Three simultaneous songs are supported; additional observed overlaps are not truncated. The control is inside the expanded player breakdown; the chart uses the same horizontal coordinates as the damage scatter. Private reports use masked display labels in the timeline and its tooltips. Older NDJSON logs can be re-exported to recover recorded replacements; previously exported HTML and missing event evidence cannot be repaired retroactively.

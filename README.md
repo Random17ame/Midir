@@ -9,23 +9,51 @@ backend and a Vue/TypeScript frontend. It is based on the
 - Live and recorded damage, DPS, healing, skill breakdowns, and combat charts.
 - Target-, boss-, and dungeon-run selections with evidence-based encounter grouping.
 - Boss HP views, Ghost Runner comparisons, death flags, and Personal Best history.
-- Separate **Personal Bests** tab with ten Arcana 30-second burst leaderboards.
+- Separate **Personal Bests** tab with **Leaderboard** and **TS Burstboard** for all ten Arcana.
   Select **Update Leaderboards** to index new saved sessions with a progress bar;
   simply opening the page does not scan recordings or affect live capture.
-  Each username occupies one place per Arcana, using their strongest recorded burst.
+  Each username occupies one place per Arcana and board, using their strongest eligible recorded 30-second boss-damage burst. Any overlap with the 40 seconds following a recorded Time Shift use qualifies only for TS Burstboard; recorded condition-only evidence is also supported.
   Select up to eight players (top five selected by default) and use **Export Comparison**
   to save a self-contained HTML report of their winning 30-second windows,
   including per-skill scatter hits and distinct observed skill-use markers.
+  Compare two players by damaging skill choice, hit count, first-hit order,
+  hit sequences, noncritical hit damage and relevant combat conditions.
+  Comparisons are descriptive and rank-neutral; activation/cooldown advice belongs
+  to Companion. Short or interrupted windows are not normalized. Similar damaging
+  skill mixes with substantial strength gaps receive constructive feedback.
+  Scores exclude Redoubled Offensive. **Update Leaderboards** rebuilds pre-v5 indexes.
+  **Historical date range** searches saved recordings by inclusive local start dates
+  (either bound optional) and re-ranks each character's best eligible burst in that
+  period. Search / Update Range evaluates new or changed recordings and reuses
+  current per-session cache entries without changing the all-time leaderboard.
+  Export selected players as interactive comparison HTML or the entire selected
+  Arcana's temporary ranking as CSV. Back to All-time restores the primary index.
+  Range results are a temporary snapshot; no automatic scans occur.
 - Encounter-scoped Arcana identification, customized colors, and multi-Arcana gradients.
 - Pet-attributed damage under one category, with individual pet names on scatter
   events when recorded Race ID evidence supports them.
 - Saved NDJSON sessions and self-contained HTML reports with embedded Companion data.
+- Touch-friendly scatter inspection and optional Pall of Ruination chart shading
+  from recorded target status intervals, accessible in expanded Harmonic Saint panels.
+- **Time Shift (54.a):** Expand a player and check Show Time Shift when the
+  selected encounter contains recorded evidence. The scatter chart shows active
+  status in their Arcana color and recorded use markers; uses without a known
+  status duration are markers only. Re-export historical recordings to inspect
+  their existing skill and condition events.
+- **Music Buffs (52):** Expand a player and select Show Music Buffs to inspect
+  their recorded song intervals under the damage scatter chart. Lanes accommodate
+  actual overlap (including three or more observed simultaneous intervals).
+  BFO and Vivace show known recorded percentage metrics; March Song and Enduring
+  Melody show intervals, with percentage unavailable until their metadata is verified.
+  Re-export saved sessions to obtain the updated viewer and replay recorded replacements.
 
 Recognition of some dungeon runs and boss mechanics is **provisional**. Midir
 retains recorded entity/skill evidence and does not infer missing hits, casts,
 clears, or status-effect applications.
 
 ### Companion-compatible session bundles (Midir 49.a)
+
+**Split Report / Private (51):** Both individual and batch exports support independent multi-player selection and display-name masking (all or selected players). Batch selections are matched by character name per saved recording. Private reports replace chosen visible player names with Arcana labels while keeping original names in the embedded Companion data; this is display-only and not data anonymization.
 
 Batch Export Sessions produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](SESSION-BUNDLE-SPEC.md), [Companion handoff](COMPANION-HANDOFF.md), and [verification results](SESSION-BUNDLE-VERIFICATION.md).
 

@@ -1,6 +1,9 @@
 import type { FightSummary, PlayerStats } from '@/protocols';
 import { getSkillArcana, listArcanaIdentities } from './arcanaEncounter';
-import { bestPlayerBurstWindow, normalizeBurstPlayerName, BURST_WINDOW_MS, type BurstRecord } from './burstLeaderboard';
+import { bestPlayerBurstWindow, normalizeBurstPlayerName, BURST_WINDOW_MS, BURST_INDEX_VERSION, isExcludedBurstSkill, type BurstRecord } from './burstLeaderboard';
+import { burstRangeFilename, type BurstDateRange } from './burstDateRange';
+import { burstContext, buildBurstAnalysis, type BurstContext } from './burstAnalysis';
+import { timeShiftLabel, timeShiftStatus, type TimeShiftCategory, type TimeShiftStatus } from './timeShiftEvidence';
 import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL } from './petLabels';
 
 /** Export is deliberately on demand: the leaderboard cache retains totals only. */
@@ -18,6 +21,7 @@ export interface ComparisonEvent {
   damage?: number;
   critical?: boolean;
   petName?: string;
+  excluded?: true; // retained for display only; never contributes to ranked totals
 }
 export interface ComparisonSkill {
   id: number;
@@ -26,6 +30,7 @@ export interface ComparisonSkill {
   hits: number;
   observedUses: number;
   largest: number;
+  excluded?: true;
 }
 export interface ComparisonPlayer {
   rank: number;
@@ -40,11 +45,14 @@ export interface ComparisonPlayer {
   hits: number;
   skills: ComparisonSkill[];
   events: ComparisonEvent[];
+  context?: BurstContext;
+  timeShiftCategory?: TimeShiftCategory;
+  timeShift?: TimeShiftStatus;
 }
 
 /** Match an indexed record to its exact player/segment before exporting hits. */
 export function prepareBurstComparison(
-  record: BurstRecord, summary: FightSummary, names: Record<number, string>, rank: number
+  record: BurstRecord, summary: FightSummary, names: Record<number, string>, rank: number, conditionNames:Record<number,string> = {}
 ): ComparisonPlayer {
   const start = Number(record.startMs), end = start + BURST_WINDOW_MS;
   if (!Number.isFinite(start) || !Number.isFinite(record.damage) || record.damage <= 0) {
@@ -59,7 +67,7 @@ export function prepareBurstComparison(
     // Reuse the *same* rolling-window selection as the leaderboard index.
     // A second reconstruction followed by a fresh [start, start+30s) filter
     // can disagree with the actual winning slice for dense historical traces.
-    const winning = bestPlayerBurstWindow(p, summary, record.arcanaName);
+    const winning = bestPlayerBurstWindow(p, summary, record.arcanaName, record.timeShiftCategory);
     if (!winning || winning.startMs !== start || winning.damage !== record.damage ||
       winning.hits !== record.hits) continue;
     const selected = winning.damageHits;
@@ -70,39 +78,39 @@ export function prepareBurstComparison(
     const activeEncounter = selected[0];
     const usesUntil = Math.min(end, activeEncounter.encounterEndMs + 1);
     const usesFrom = Math.max(start, activeEncounter.encounterStartMs);
-    const events: ComparisonEvent[] = selected.map(h => ({
+    const events: ComparisonEvent[] = [...selected, ...winning.excludedHits].map(h => ({
       kind: 'hit', t: h.atMs - start, skillId: h.skillId, damage: h.damage,
-      critical: h.critical, ...(h.petName ? { petName: h.petName } : {})
+      critical: h.critical, ...(isExcludedBurstSkill(h.skillId) ? { excluded: true as const } : {}), ...(h.petName ? { petName: h.petName } : {})
     }));
     for (const use of p.skillActivations || []) {
       if (!Number.isFinite(use.atMs) || use.atMs < usesFrom || use.atMs >= usesUntil) continue;
       const arcana = getSkillArcana(Number(use.skillId))?.name;
       if (arcana && arcana !== record.arcanaName) continue;
-      events.push({ kind: 'use', t: use.atMs - start, skillId: Number(use.skillId) });
+      events.push({ kind: 'use', t: use.atMs - start, skillId: Number(use.skillId), ...(isExcludedBurstSkill(Number(use.skillId)) ? { excluded: true as const } : {}) });
     }
-    events.sort((a, b) => a.t - b.t || (a.kind === 'use' ? -1 : 1));
+    events.sort((a, b) => a.t - b.t || Number(a.kind === 'hit') - Number(b.kind === 'hit'));
     const skills = new Map<number, ComparisonSkill>();
     for (const event of events) {
       let sk = skills.get(event.skillId);
       if (!sk) {
         sk = { id: event.skillId,
           name: event.skillId === PET_DAMAGE_SKILL_ID ? PET_DAMAGE_SKILL_LABEL :
-            names[event.skillId] || (event.skillId === 0 ? 'Other Damage' : `Skill ${event.skillId}`),
-          damage: 0, hits: 0, observedUses: 0, largest: 0 };
+            (isExcludedBurstSkill(event.skillId) ? 'Redoubled Offensive' : names[event.skillId]) || (event.skillId === 0 ? 'Other Damage' : `Skill ${event.skillId}`),
+          damage: 0, hits: 0, observedUses: 0, largest: 0, ...(event.excluded ? { excluded: true as const } : {}) };
         skills.set(sk.id, sk);
       }
       if (event.kind === 'hit') {
         sk.damage += event.damage || 0; sk.hits++; sk.largest = Math.max(sk.largest, event.damage || 0);
       } else sk.observedUses++;
     }
-    const skillRows = [...skills.values()].sort((a, b) => b.damage - a.damage || a.id - b.id);
+    const skillRows = [...skills.values()].sort((a, b) => Number(!!a.excluded) - Number(!!b.excluded) || b.damage - a.damage || a.id - b.id);
     const color = listArcanaIdentities().find(a => a.name === record.arcanaName)?.color || '#d88b48';
     return { rank, name: record.playerName, arcanaName: record.arcanaName, arcanaColor: color,
       sessionName: record.sessionName, sessionId: record.sessionId,
       sessionStartMs: Number.isFinite(Number(summary.startTime)) && Number(summary.startTime) > 0
         ? Number(summary.startTime) * 1000 : null,
       startMs: start, damage: record.damage, hits: record.hits,
-      skills: skillRows, events };
+      skills: skillRows, events, timeShiftCategory: winning.timeShiftCategory, timeShift: timeShiftStatus(p,start,end), context: burstContext(p, summary, selected, start, conditionNames) };
   }
   throw new BurstRecordMismatchError(record.sessionId, record.playerName);
 }
@@ -112,12 +120,15 @@ function embeddedJson(value: unknown): string {
 }
 
 /** Self-contained, shareable side-by-side 30-second comparisons. */
-export function buildBurstComparisonHTML(arcanaName: string, players: ComparisonPlayer[]): string {
+export function buildBurstComparisonHTML(arcanaName: string, players: ComparisonPlayer[], dateRange?: BurstDateRange): string {
   if (!players.length) throw new Error('Select at least one player for comparison.');
   const unique = new Set(players.map(p => normalizeBurstPlayerName(p.name)));
   if (unique.size !== players.length) throw new Error('A player can only appear once in an Arcana comparison.');
   if (players.some(p => p.arcanaName !== arcanaName)) throw new Error('Comparison players must share the selected Arcana.');
-  const data = embeddedJson({ arcanaName, players, windowSeconds: BURST_WINDOW_MS / 1000 });
+  const category = players[0].timeShiftCategory || 'without-time-shift';
+  if (players.some(p => (p.timeShiftCategory || 'without-time-shift') !== category)) throw new Error('Comparison players must share the Time Shift category.');
+  const analysis = buildBurstAnalysis(players);
+  const data = embeddedJson({ arcanaName, players, analysis, timeShiftSchemaVersion:1, timeShiftCategory: category, timeShiftLabel: timeShiftLabel(category), scoringVersion: BURST_INDEX_VERSION, windowSeconds: BURST_WINDOW_MS / 1000, ...(dateRange ? { dateRange } : {}) });
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Midir · 30s Burst Comparison</title><style>
 :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#e9f0f8;background:#101722}
@@ -137,11 +148,11 @@ export function buildBurstComparisonHTML(arcanaName: string, players: Comparison
 .legend{display:flex;gap:12px;font-size:.72rem;color:#b9c8da;margin:8px 0 0}.legend .dot{font-size:1.1rem;color:#f3bd66}.legend .diamond{color:#67c9dc}
 .skills{margin-top:12px}.skills-title{font-weight:750;margin-bottom:6px;font-size:.9rem}.skill-row{display:grid;grid-template-columns:minmax(90px,1fr) 26px 86px 70px 76px;gap:8px;align-items:center;border-top:1px solid #33485f;padding:6px 0;font-size:.78rem}
 .skill-filter{display:flex;align-items:center;text-align:left;border-color:transparent;background:transparent;padding:3px;min-width:0;gap:6px}.skill-filter[aria-pressed="true"]{background:#355e81;border-color:#97c9f9}.skill-visibility{border:1px solid #526981;background:#28394d;color:#cfe2f3;border-radius:5px;cursor:pointer;padding:3px;min-width:24px}.skill-visibility[data-off="true"]{opacity:.5}.skill-highest{border:0;border-bottom:1px dashed #7896b7;background:none;color:#ecf4ff;text-align:right;cursor:pointer;font:inherit;width:100%}.skill-highest:hover{color:#f8da82}.hit-options{display:flex;gap:5px;flex-wrap:wrap;padding:8px 3px;background:#17283b;border-top:1px solid #3c536d}.hit-options[hidden]{display:none!important}.hit-options button{background:#2b4058;border:1px solid #55708d;border-radius:5px;color:#e9f2ff;padding:5px 7px;cursor:pointer;font-size:.74rem}.hit-options button:hover{border-color:#f6d177}.grid.overlay-mode .card .chartbox,.grid.overlay-mode .card .legend{display:none}.swatch{height:10px;width:10px;border-radius:50%;flex:none}.skill-name{overflow:hidden;text-overflow:ellipsis}.skill-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.skill-num .muted{font-size:.68rem}
-.track{height:4px;background:#2e4359;margin-top:3px;border-radius:3px;overflow:hidden}.track i{display:block;height:100%;background:var(--skill-color)}
+.unscored,.unscored .skill-filter,.unscored .skill-highest,.unscored .skill-num,.unscored .muted{color:#ad9bc8!important}.analysis{margin:14px 0}.analysis-scroll{overflow-x:auto}.analysis table{border-collapse:collapse;width:100%;font-size:.8rem}.analysis td,.analysis th{padding:7px;text-align:right;border-bottom:1px solid #40536b;white-space:nowrap}.condition-difference{background:#344054;color:#f1cf91}.analysis td:first-child,.analysis th:first-child{text-align:left}.analysis select{background:#263950;color:#e9f0f8;border:1px solid #5a7190;padding:6px;border-radius:5px;max-width:100%}.analysis ul{padding-left:20px}.analysis li{margin:5px 0}.analysis h3{font-size:.95rem;margin:12px 0 5px}.analysis p{margin:5px 0}.track{height:4px;background:#2e4359;margin-top:3px;border-radius:3px;overflow:hidden}.track i{display:block;height:100%;background:var(--skill-color)}
 .note{font-size:.75rem;color:#9fb3c9;margin:9px 0 0}button:focus-visible{outline:2px solid #b6dafe;outline-offset:2px}
 @media(max-width:650px){body{padding:11px}.grid{grid-template-columns:1fr}.card-header{padding:11px}.body{padding:9px}}
 @media print{body{background:white;color:black}.card{break-inside:avoid}.controls{display:none}}
-</style></head><body><main><div class="head"><div><h1 id="heading"></h1><p class="subtitle">Personal Bests · best recorded 30-second windows aligned from 0–30s</p></div><div class="controls"><button id="side-mode" type="button" aria-pressed="true">Side by side</button><button id="overlay-mode" type="button" aria-pressed="false">Overlay</button><button id="reset" type="button">Reset zoom</button><small id="zoom-label">0–30s</small></div></div><div class="selection-bar" id="selection-bar" hidden><span class="selection-label" id="selected-skill-label" hidden></span><button id="clear-skill" type="button" hidden>Clear skill ×</button><span class="selection-hit" id="selected-hit-label" hidden></span><button id="clear-hit" type="button" hidden>Clear hit ×</button></div><section class="card overlay-view" id="overlay-view" hidden><div class="card-header"><div class="name">Overlaid 30-second windows</div><small>Each player aligned to the start of their own best burst</small></div><div class="body"><div class="chartbox" id="overlay-wrap"><svg id="overlay-chart" viewBox="0 0 660 270" role="img" aria-label="Overlaid damage hits and skill use observations"></svg><div class="tip" id="overlay-tip" hidden></div></div><div class="overlay-legend" id="overlay-legend"></div><small id="overlay-sample"></small></div></section><div class="grid" id="players"></div><p class="note">Dots: damage hits · Diamonds: observed uses. Hits are not cast counts. Each chart starts at that player’s best 30-second window.</p></main>
+</style></head><body><main><div class="head"><div><h1 id="heading"></h1><p class="subtitle" id="comparison-subtitle">Personal Bests · best recorded 30-second windows aligned from 0–30s</p></div><div class="controls"><button id="side-mode" type="button" aria-pressed="true">Side by side</button><button id="overlay-mode" type="button" aria-pressed="false">Overlay</button><button id="reset" type="button">Reset zoom</button><small id="zoom-label">0–30s</small></div></div><div class="selection-bar" id="selection-bar" hidden><span class="selection-label" id="selected-skill-label" hidden></span><button id="clear-skill" type="button" hidden>Clear skill ×</button><span class="selection-hit" id="selected-hit-label" hidden></span><button id="clear-hit" type="button" hidden>Clear hit ×</button></div><section class="card overlay-view" id="overlay-view" hidden><div class="card-header"><div class="name">Overlaid 30-second windows</div><small>Each player aligned to the start of their own best burst</small></div><div class="body"><div class="chartbox" id="overlay-wrap"><svg id="overlay-chart" viewBox="0 0 660 270" role="img" aria-label="Overlaid damage hits and skill use observations"></svg><div class="tip" id="overlay-tip" hidden></div></div><div class="overlay-legend" id="overlay-legend"></div><small id="overlay-sample"></small></div></section><section class="card analysis" id="analysis"><div class="card-header"><div class="name">Rotation &amp; damage comparison</div></div><div class="body" id="analysis-body"></div></section><div class="grid" id="players"></div><p class="note">Dots: damage hits · Diamonds: observed uses. Hits are not cast counts. Each chart starts at that player’s best 30-second window.</p></main>
 <script id="burst-data" type="application/json">${data}</script><script>
 (()=>{'use strict';
 const d=JSON.parse(document.getElementById('burst-data').textContent),$=id=>document.getElementById(id),n=x=>Math.round(Number(x)||0).toLocaleString(),sec=x=>(x/1000).toFixed(3),ns='http://www.w3.org/2000/svg';
@@ -155,8 +166,8 @@ function recordedDate(ms){return Number.isFinite(ms)&&ms>0?new Date(ms).toLocale
 function elem(type,cls,text){const e=document.createElement(type);if(cls)e.className=cls;if(text!==undefined)e.textContent=String(text);return e;}
 function svgEl(type,attrs){const e=document.createElementNS(ns,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e;}
 function tipRow(label,val){const row=elem('div','tip-row');row.append(elem('span','',label),elem('b','',val));return row;}
-function showTip(section,event,clientX,clientY){const owner=section.overlay?sections[event._section].player:section.player;const skill=owner.skills.find(s=>s.id===event.skillId);const t=section.tip;t.replaceChildren();t.append(elem('strong','',skill?skill.name:'Skill '+event.skillId));if(section.overlay)t.append(tipRow('Player',owner.name));t.append(tipRow('Time',sec(event.t)+'s'));if(event.kind==='hit'){t.append(tipRow('Damage',n(event.damage)));if(event.critical)t.append(tipRow('Result','Critical'));if(event.petName)t.append(tipRow('Pet',event.petName));}else t.append(tipRow('Evidence','Observed skill use'));t.hidden=false;const b=section.wrap.getBoundingClientRect();let x=clientX-b.left+13,y=clientY-b.top+12;const tw=t.offsetWidth,th=t.offsetHeight;x=Math.max(4,Math.min(x,b.width-tw-4));y=Math.max(4,Math.min(y,b.height-th-4));t.style.left=x+'px';t.style.top=y+'px';}
-function hideTips(){for(const s of sections)s.tip.hidden=true;if(overlaySection)overlaySection.tip.hidden=true;}
+function showTip(section,event,clientX,clientY){const owner=section.overlay?sections[event._section].player:section.player;const skill=owner.skills.find(s=>s.id===event.skillId);const t=section.tip;t.replaceChildren();t.append(elem('strong',event.excluded?'unscored':'',skill?skill.name:'Skill '+event.skillId));if(section.overlay)t.append(tipRow('Player',owner.name));t.append(tipRow('Time',sec(event.t)+'s'));if(event.excluded)t.classList.add('unscored');else t.classList.remove('unscored');if(event.kind==='hit'){t.append(tipRow('Damage',n(event.damage)));if(event.critical)t.append(tipRow('Result','Critical'));if(event.petName)t.append(tipRow('Pet',event.petName));}else t.append(tipRow('Evidence','Observed skill use'));t.hidden=false;const b=section.wrap.getBoundingClientRect();let x=clientX-b.left+13,y=clientY-b.top+12;const tw=t.offsetWidth,th=t.offsetHeight;x=Math.max(4,Math.min(x,b.width-tw-4));y=Math.max(4,Math.min(y,b.height-th-4));t.style.left=x+'px';t.style.top=y+'px';}
+function hideTips(){for(const s of sections){s.tip.hidden=true;s.touchTipPinned=false}if(overlaySection){overlaySection.tip.hidden=true;overlaySection.touchTipPinned=false}}
 function clampWindow(start,width){width=Math.max(1400,Math.min(30000,width));start=Math.max(0,Math.min(30000-width,start));range=[start,start+width];$('zoom-label').textContent=(start/1000).toFixed(1)+'–'+((start+width)/1000).toFixed(1)+'s';hideTips();renderAll();}
 function xPos(t){return P+(t-range[0])/(range[1]-range[0])*(W-P-R);}function timeAt(x){return range[0]+(x-P)/(W-P-R)*(range[1]-range[0]);}
 function renderAll(){if(overlayMode&&overlaySection)draw(overlaySection);for(const s of sections)if(!overlayMode)draw(s);updateSelection();}
@@ -165,9 +176,9 @@ function updateSelection(){
   $('selected-skill-label').hidden=$('clear-skill').hidden=!selectedSkill;
   $('selected-hit-label').hidden=$('clear-hit').hidden=!selectedHit;
   if(selectedSkill){const p=sections[selectedSkill.section].player,sk=p.skills.find(a=>a.id===selectedSkill.skillId);
-    $('selected-skill-label').textContent=p.name+' · '+(sk?sk.name:'Skill '+selectedSkill.skillId);}
+    $('selected-skill-label').textContent=p.name+' · '+(sk?sk.name:'Skill '+selectedSkill.skillId);$('selected-skill-label').classList.toggle('unscored',!!sk?.excluded);}
   if(selectedHit){const p=sections[selectedHit.section].player,e=selectedHit.event;
-    $('selected-hit-label').textContent=p.name+' · '+n(e.damage)+' at '+sec(e.t)+'s';}
+    $('selected-hit-label').textContent=p.name+' · '+n(e.damage)+' at '+sec(e.t)+'s';$('selected-hit-label').classList.toggle('unscored',!!e.excluded);}
   for(const [i,s] of sections.entries())for(const row of s.skillRows||[])row.button.setAttribute('aria-pressed',String(!!selectedSkill&&selectedSkill.section===i&&selectedSkill.skillId===row.skillId));
 }
 function selectSkill(section,skillId){
@@ -202,13 +213,13 @@ function draw(s){
   const stride=Math.max(1,Math.ceil(hits.length/(s.overlay?2300:1700)));
   const addMarker=(e,isHit)=>{
     const x=xPos(e.t),y=isHit?plotBottom-((e.damage||0)/max)*(plotBottom-plotTop):242;
-    const c=s.overlay?playerColors[e._section%playerColors.length]:(colorsBySkill.get(e.skillId)||'#a7b6c8');
+    const c=e.excluded?'#ad9bc8':s.overlay?playerColors[e._section%playerColors.length]:(colorsBySkill.get(e.skillId)||'#a7b6c8');
     const skillOn=matchSkill(e),chosen=isHit&&matchHit(e);
     let mark;
     if(isHit)mark=svgEl('circle',{class:'mark'+(skillOn?' selected-skill':'')+(chosen?' chosen-hit':''),cx:x,cy:y,r:chosen?baseRadius+3:skillOn?baseRadius+1.8:baseRadius,fill:c,stroke:chosen?'#ffdb6e':skillOn?'#eefaff':'#152133','stroke-width':chosen?3.7:skillOn?2.2:.7,opacity:selectedSkill&&!skillOn&&!chosen?.22:1,tabindex:0});
     else mark=svgEl('polygon',{class:'mark'+(skillOn?' selected-skill':''),points:[x,y-7,x+7,y,x,y+7,x-7,y].join(' '),fill:c,stroke:'#fff','stroke-width':skillOn?2:.6,opacity:selectedSkill&&!skillOn?.3:1,tabindex:0});
     mark._burstEvent=e;mark.setAttribute('aria-label',(isHit?'Damage hit':'Observed skill use')+' at '+sec(e.t)+' seconds');
-    mark.addEventListener('pointerenter',v=>{if(v.pointerType!=='touch'&&!s.pointerMoved)showTip(s,e,v.clientX,v.clientY);});
+    mark.addEventListener('pointerenter',v=>{if(v.pointerType!=='touch'&&!s.pointerMoved&&!s.touchTipPinned)showTip(s,e,v.clientX,v.clientY);});
     mark.addEventListener('focus',()=>{const b=mark.getBoundingClientRect();showTip(s,e,b.left+b.width/2,b.top);});
     mark.addEventListener('click',v=>{v.stopPropagation();if(!s.pointerMoved){if(isHit)selectHit(s.overlay?e._section:sections.indexOf(s),e._original||e);showTip(s,e,v.clientX,v.clientY);}});
     svg.append(mark);
@@ -231,7 +242,7 @@ function nearest(clientX,clientY){let chosen=null,best=24;for(const mark of svg.
   if(dist<best){best=dist;chosen=mark;}
 }return chosen;}
 svg.addEventListener('wheel',e=>{e.preventDefault();const focal=timeAt(svgX(e));const width=(range[1]-range[0])*(e.deltaY>0?1.25:.8);clampWindow(focal-(focal-range[0])*width/(range[1]-range[0]),width);},{passive:false});
-svg.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});s.pointerMoved=false;
+svg.addEventListener('pointerdown',e=>{hideTips();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});s.pointerMoved=false;
   if(svg.setPointerCapture)svg.setPointerCapture(e.pointerId);
   if(pointers.size===2){const v=[...pointers.values()];pinch={distance:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y),width:range[1]-range[0],middle:timeAt(svgX({clientX:(v[0].x+v[1].x)/2}))};drag=null;hadPinch=true;s.pointerMoved=true;}
   else drag={x:e.clientX,start:range[0],width:range[1]-range[0]};});
@@ -243,18 +254,18 @@ svg.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
 const finish=e=>{
   const inspect=!hadPinch&&!s.pointerMoved&&pointers.size===1;
   pointers.delete(e.pointerId);
-  if(inspect){const mark=nearest(e.clientX,e.clientY);if(mark){if(mark._burstEvent.kind==='hit')selectHit(s.overlay?mark._burstEvent._section:sections.indexOf(s),mark._burstEvent._original||mark._burstEvent);showTip(s,mark._burstEvent,e.clientX,e.clientY);}else hideTips();}
+  if(inspect){const mark=nearest(e.clientX,e.clientY);if(mark){if(mark._burstEvent.kind==='hit')selectHit(s.overlay?mark._burstEvent._section:sections.indexOf(s),mark._burstEvent._original||mark._burstEvent);showTip(s,mark._burstEvent,e.clientX,e.clientY);s.touchTipPinned=e.pointerType==='touch';}else hideTips();}
   if(!pointers.size){drag=null;pinch=null;hadPinch=false;}
   if(svg.hasPointerCapture&&svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
 };
 svg.addEventListener('pointerup',finish);svg.addEventListener('pointercancel',e=>{s.pointerMoved=true;finish(e);});
-svg.addEventListener('pointerleave',()=>{if(!pointers.size)hideTips();});
+svg.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&!pointers.size&&!s.touchTipPinned)hideTips();});
 }
 function makeSection(p){const card=elem('section','card');card.style.setProperty('--accent',p.arcanaColor);const head=elem('header','card-header');head.append(elem('div','rank','#'+p.rank+' · '+p.arcanaName),elem('div','name',p.name));const stats=elem('div','stats');for(const [label,value] of [['30s Damage',n(p.damage)],['30s DPS',n(Math.round(p.damage/30))],['Recorded hits',n(p.hits)],['Session',p.sessionName],['Recorded',recordedDate(p.sessionStartMs)]]){const b=elem('div','statbox');b.append(elem('small','',label),elem('div',label==='Session'?'meta':'value',value));stats.append(b);}head.append(stats);card.append(head);
 const body=elem('div','body');const wrap=elem('div','chartbox'),svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Individual damage hits and observed skill uses in a 30-second window'}),tip=elem('div','tip');tip.hidden=true;wrap.append(svg,tip);body.append(wrap);const legend=elem('div','legend');legend.append(elem('span','','● Damage hit'),elem('span','','◆ Observed use'));body.append(legend);const sample=elem('div','note');body.append(sample);
 const rows=elem('div','skills');rows.append(elem('div','skills-title','Skill breakdown · select a skill to highlight its hits'));const enabled=new Set(p.skills.map(s=>s.id));let s={player:p,svg,wrap,tip,sample,enabled,skillRows:[],pointerMoved:false};for(const sk of p.skills){
-  const row=elem('div','skill-row'),button=elem('button','skill-filter'),swatch=elem('span','swatch'),label=elem('span','skill-name',sk.name);
-  swatch.style.background=colorsBySkill.get(sk.id);button.append(swatch,label);button.title='Highlight '+sk.name+' hits';button.setAttribute('aria-pressed','false');
+  const row=elem('div','skill-row'+(sk.excluded?' unscored':'')),button=elem('button','skill-filter'),swatch=elem('span','swatch'),label=elem('span','skill-name',sk.name);
+  swatch.style.background=sk.excluded?'#ad9bc8':colorsBySkill.get(sk.id);button.append(swatch,label);button.title='Highlight '+sk.name+' hits';button.setAttribute('aria-pressed','false');
   button.addEventListener('click',()=>selectSkill(sections.indexOf(s),sk.id));
   const visibility=elem('button','skill-visibility','◉');visibility.title='Show or hide '+sk.name+' markers';visibility.setAttribute('aria-label',visibility.title);
   visibility.addEventListener('click',()=>{if(enabled.has(sk.id)){enabled.delete(sk.id);visibility.dataset.off='true';visibility.setAttribute('aria-pressed','false');}else{enabled.add(sk.id);visibility.dataset.off='false';visibility.setAttribute('aria-pressed','true');}renderAll();hideTips();});
@@ -268,7 +279,29 @@ const rows=elem('div','skills');rows.append(elem('div','skills-title','Skill bre
   const detail=elem('div','skill-num',sk.hits+' hit'+(sk.hits===1?'':'s'));if(sk.observedUses)detail.append(elem('div','muted',sk.observedUses+' observed use'+(sk.observedUses===1?'':'s')));
   row.append(button,visibility,total,greatest,detail,options);rows.append(row);s.skillRows.push({button,skillId:sk.id});
 }body.append(rows);card.append(body);$('players').append(card);sections.push(s);attachGestures(s);}
-for(const p of d.players)makeSection(p);
+function makeAnalysis(){
+  const root=$('analysis-body'),a=d.analysis;if(!a)return;
+  const skillName=id=>d.players.flatMap(p=>p.skills).find(s=>s.id===id)?.name||'Skill '+id;
+  root.append(elem('h3','','Shared damage sequences'),elem('p','muted','Three consecutive distinct damaging skills, at most 3s apart, among all selected players.'));
+  const list=elem('ul','');for(const trend of a.trends)list.append(elem('li','',trend.skills.map(skillName).join(' → ')+' · '+trend.counts.map(c=>c.name+' ×'+c.count).join(', ')+' · Median gaps '+trend.medianGapsMs.map(ms=>(ms/1000).toFixed(2)+'s').join(' / ')));
+  root.append(a.trends.length?list:elem('p','muted','No shared three-skill hit sequence among the selected players.'));
+  if(!a.pairs.length)return;
+  root.append(elem('h3','','Compare two players'));const select=elem('select','');select.setAttribute('aria-label','Player pair');for(const [i,pair] of a.pairs.entries()){const option=elem('option','',d.players[pair.a].name+' vs '+d.players[pair.b].name);option.value=String(i);select.append(option);}root.append(select);const content=elem('div','');root.append(content);
+  function renderPair(){const p=a.pairs[Number(select.value)];content.replaceChildren();const pa=d.players[p.a],pb=d.players[p.b];
+    content.append(elem('h3','',({rotation:'Rotation differences',conditions:'Buff & debuff differences',gear:'Gear / build difference',damage:'Damage differences',none:'Comparison summary'})[p.focus]||'Comparison summary'));
+    content.append(elem('p','',pa.name+' '+n(pa.damage)+' · '+pb.name+' '+n(pb.damage)+' · Δ '+n(pa.damage-pb.damage)));
+    const appendNotes=items=>{const notes=elem('ul','');for(const note of items)notes.append(elem('li','',note));content.append(notes);};
+    if(p.secondaryFocus&&p.rotationNoteCount){appendNotes(p.notes.slice(0,p.rotationNoteCount));content.append(elem('h3','',({conditions:'Buff & debuff differences',gear:'Gear / build difference',damage:'Hit-strength differences'})[p.secondaryFocus]));appendNotes(p.notes.slice(p.rotationNoteCount));}
+    else appendNotes(p.notes);
+    if(p.takeaway)content.append(elem('p','muted',p.takeaway));
+    if(p.conditions?.length){const wrap=elem('div','analysis-scroll'),table=elem('table',''),header=elem('tr','');for(const text of ['Buff / condition',pa.name,pb.name,'Δ (pp)'])header.append(elem('th','',text));table.append(header);
+      for(const c of p.conditions){const row=elem('tr',c.significant?'condition-difference':'');const label=elem('td','',c.name);label.append(elem('div','muted',c.measure));row.append(label);for(const [i,v] of [c.a,c.b,c.delta].entries())row.append(elem('td','',v===null?'—':(i===2&&v>0?'+':'')+v.toFixed(1)+(i===2?'':'%')));table.append(row);}wrap.append(table);content.append(wrap);}
+
+    const wrap=elem('div','analysis-scroll'),table=elem('table','');const header=elem('tr','');for(const text of ['Skill',d.players[p.a].name,d.players[p.b].name,'Δ damage (A − B)'])header.append(elem('th','',text));table.append(header);
+    for(const s of p.skills){const row=elem('tr','');row.append(elem('td','',s.name));for(const k of ['a','b']){const td=elem('td','',n(s[k+'Damage']));td.append(elem('div','muted',s[k+'Hits']+' hits'),elem('div','muted',s[k+'Median']===null?'No noncritical sample':'Median noncrit '+n(s[k+'Median'])+' ('+s[k+'Samples']+' hits)'));row.append(td);}row.append(elem('td','',n(s.aDamage-s.bDamage)));table.append(row);}wrap.append(table);content.append(wrap);
+  }select.addEventListener('change',renderPair);renderPair();
+}
+makeAnalysis();for(const p of d.players)makeSection(p);
 const overlayWrap=$('overlay-wrap');overlaySection={overlay:true,wrap:overlayWrap,svg:$('overlay-chart'),tip:$('overlay-tip'),sample:$('overlay-sample'),events:sections.flatMap((s,i)=>s.player.events.map(e=>({...e,_section:i,_original:e}))),pointerMoved:false};
 attachGestures(overlaySection);
 function updateLegend(){const legend=$('overlay-legend');legend.replaceChildren();for(const [i,s] of sections.entries()){
@@ -281,17 +314,17 @@ function setMode(mode){overlayMode=mode==='overlay';$('overlay-view').hidden=!ov
 $('overlay-mode').addEventListener('click',()=>setMode('overlay'));$('side-mode').addEventListener('click',()=>setMode('side'));
 $('clear-skill').addEventListener('click',()=>{selectedSkill=null;renderAll()});
 $('clear-hit').addEventListener('click',()=>{selectedHit=null;renderAll()});
-$('heading').textContent=d.arcanaName+' · 30s Burst Comparison';$('reset').addEventListener('click',()=>clampWindow(0,30000));document.addEventListener('pointerdown',e=>{if(!e.target.closest('.chartbox'))hideTips();});renderAll();
+$('heading').textContent=d.arcanaName+' · 30s Burst Comparison';$('comparison-subtitle').textContent+=' · '+d.timeShiftLabel;if(d.dateRange){$('comparison-subtitle').textContent+=' · '+(d.dateRange.from||'Earliest')+' – '+(d.dateRange.through||'Latest')+' (recording start; '+d.dateRange.timeZone+')';}$('reset').addEventListener('click',()=>clampWindow(0,30000));document.addEventListener('pointerdown',e=>{if(!e.target.closest('.chartbox'))hideTips();});renderAll();
 })();</script></body></html>`;
 }
 
-export function downloadBurstComparisonHTML(arcanaName: string, players: ComparisonPlayer[]): void {
-  const html = buildBurstComparisonHTML(arcanaName, players);
+export function downloadBurstComparisonHTML(arcanaName: string, players: ComparisonPlayer[], dateRange?: BurstDateRange): void {
+  const html = buildBurstComparisonHTML(arcanaName, players, dateRange);
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `midir-burst-${arcanaName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-comparison.html`;
+  link.download = `midir-burst-${arcanaName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${players[0]?.timeShiftCategory || 'without-time-shift'}${dateRange ? '-' + burstRangeFilename(dateRange) : ''}-comparison.html`;
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

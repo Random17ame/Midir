@@ -339,7 +339,12 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 					activeConditions[appear.Id] = make(map[uint32]ActiveCondition)
 				}
 				for _, cond := range appear.Conditions {
-					if _, exists := activeConditions[appear.Id][cond.CCId]; !exists {
+					if isMusicCondition(cond.CCId) {
+						if conditionHistory[appear.Id] == nil {
+							conditionHistory[appear.Id] = make(map[uint32][]ConditionInterval)
+						}
+						recordMusicApplication(activeConditions[appear.Id], conditionHistory[appear.Id], cond.CCId, ActiveCondition{Start: baseEvent.At, DisableAt: cond.DisableAt, MetaData: normalizeMetaData(cond.MetaData), AttackerID: parseUint64(cond.AttackerId)})
+					} else if _, exists := activeConditions[appear.Id][cond.CCId]; !exists {
 						activeConditions[appear.Id][cond.CCId] = ActiveCondition{
 							Start:      baseEvent.At,
 							MetaData:   normalizeMetaData(cond.MetaData),
@@ -387,7 +392,12 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 				if activeConditions[cond.Id] == nil {
 					activeConditions[cond.Id] = make(map[uint32]ActiveCondition)
 				}
-				if _, exists := activeConditions[cond.Id][cond.CCId]; !exists {
+				if isMusicCondition(cond.CCId) {
+					if conditionHistory[cond.Id] == nil {
+						conditionHistory[cond.Id] = make(map[uint32][]ConditionInterval)
+					}
+					recordMusicApplication(activeConditions[cond.Id], conditionHistory[cond.Id], cond.CCId, ActiveCondition{Start: baseEvent.At, DisableAt: cond.DisableAt, MetaData: normalizeMetaData(cond.MetaData), AttackerID: parseUint64(cond.AttackerId)})
+				} else if _, exists := activeConditions[cond.Id][cond.CCId]; !exists {
 					activeConditions[cond.Id][cond.CCId] = ActiveCondition{
 						Start:      baseEvent.At,
 						MetaData:   normalizeMetaData(cond.MetaData),

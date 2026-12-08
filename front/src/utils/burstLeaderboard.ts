@@ -1,17 +1,21 @@
 import type { FightSummary, PlayerStats } from '@/protocols';
 import { getSkillArcana } from './arcanaEncounter';
 import { findReportEncounters } from './reportEncounters';
+import { timeShiftEvidence, type TimeShiftCategory, type TimeShiftInterval } from './timeShiftEvidence';
 
 /** The independent personal-record index is computed only from saved, precise hits. */
 export const BURST_WINDOW_MS = 30_000;
 export const BURST_INDEX_KEY = 'midir_burst_leaderboard_v1';
-export const BURST_INDEX_VERSION = 3;
+export const BURST_INDEX_VERSION = 5;
+export const REDOUBLED_OFFENSIVE_SKILL_ID = 58009;
+export function isExcludedBurstSkill(skillId: number): boolean { return skillId === REDOUBLED_OFFENSIVE_SKILL_ID; }
 
 export interface BurstRecord {
   playerName: string;
   playerId?: string; // saved session player entity ID; stable within this recording
   playerKey: string;
   arcanaName: string;
+  timeShiftCategory: TimeShiftCategory;
   damage: number;
   hits: number;
   startMs: number;
@@ -73,7 +77,7 @@ function isValidBurstRecord(value: unknown): value is BurstRecord {
   if (!value || typeof value !== 'object') return false;
   const item = value as BurstRecord;
   return typeof item.playerName === 'string' && typeof item.playerKey === 'string' &&
-    typeof item.arcanaName === 'string' && typeof item.sessionId === 'string' &&
+    typeof item.arcanaName === 'string' && (item.timeShiftCategory === 'with-time-shift' || item.timeShiftCategory === 'without-time-shift') && typeof item.sessionId === 'string' &&
     typeof item.sessionName === 'string' && (item.playerId === undefined || typeof item.playerId === 'string') &&
     (item.sessionStartMs === undefined || (Number.isFinite(item.sessionStartMs) && item.sessionStartMs > 0)) &&
     Number.isFinite(item.damage) && item.damage > 0 &&
@@ -129,12 +133,12 @@ export function assignedHits(player: PlayerStats, summary: FightSummary): Assign
   function arcanaEvidence(startMs: number, endMs: number, targetId?: string): Set<string> {
     const found = new Set<string>();
     for (const hit of observedHits) {
-      if (!inRange(hit.atMs, startMs, endMs) || (targetId && hit.targetId !== targetId)) continue;
+      if (isExcludedBurstSkill(Number(hit.skillId)) || !inRange(hit.atMs, startMs, endMs) || (targetId && hit.targetId !== targetId)) continue;
       const arcana = arcanaNameForSkill(Number(hit.skillId));
       if (arcana) found.add(arcana);
     }
     for (const use of uses) {
-      if (!inRange(use.atMs, startMs, endMs) || (targetId && use.targetId && use.targetId !== targetId)) continue;
+      if (isExcludedBurstSkill(Number(use.skillId)) || !inRange(use.atMs, startMs, endMs) || (targetId && use.targetId && use.targetId !== targetId)) continue;
       const arcana = arcanaNameForSkill(Number(use.skillId));
       if (arcana) found.add(arcana);
     }
@@ -188,28 +192,33 @@ type BestBurstSpan = {
   firstIndex: number; lastIndex: number;
 };
 
-function findBestBurst(hits: AssignedHit[]): BestBurstSpan | null {
-  if (!hits.length) return null;
-  // Keep the exact winning slice as well as its totals. Both indexing and
-  // comparison export must use this single rolling-window decision.
-  let left = 0, total = 0;
-  let best: BestBurstSpan | null = null;
-  for (let right = 0; right < hits.length; right++) {
-    total += hits[right].damage;
-    while (hits[right].atMs - hits[left].atMs >= BURST_WINDOW_MS) total -= hits[left++].damage;
+/** Sweep hit-anchored windows once; retain the best in each category. */
+function findBestBursts(hits: AssignedHit[], evidence: TimeShiftInterval[]): Map<TimeShiftCategory, BestBurstSpan> {
+  const best = new Map<TimeShiftCategory, BestBurstSpan>();
+  let right = 0, total = 0, condition = 0;
+  for (let left = 0; left < hits.length; left++) {
     const startMs = hits[left].atMs;
-    if (!best || total > best.damage || (total === best.damage && startMs < best.startMs)) {
-      best = { damage: total, hits: right - left + 1, startMs,
-        firstIndex: left, lastIndex: right };
+    const endMs = Math.min(startMs + BURST_WINDOW_MS, hits[left].encounterEndMs + 1);
+    while (right < hits.length && hits[right].atMs < endMs) total += hits[right++].damage;
+    while (condition < evidence.length && evidence[condition][1] <= startMs) condition++;
+    const category: TimeShiftCategory = evidence[condition]?.[0] < startMs + BURST_WINDOW_MS ? 'with-time-shift' : 'without-time-shift';
+    const previous = best.get(category);
+    if (total > 0 && (!previous || total > previous.damage || (total === previous.damage && startMs < previous.startMs))) {
+      best.set(category,{damage:total,hits:right-left,startMs,firstIndex:left,lastIndex:right-1});
     }
+    // Equal timestamps belong to the same window. Do not allow a partial tie.
+    do { total -= hits[left].damage; left++; } while (left < hits.length && hits[left].atMs === startMs);
+    left--;
   }
-  return best && best.damage > 0 ? best : null;
+  return best;
 }
 
 export type BurstWindowEvidence = {
-  arcanaName: string; damage: number; hits: number; startMs: number;
+  arcanaName: string; timeShiftCategory: TimeShiftCategory; damage: number; hits: number; startMs: number;
   /** These are the original eligible boss hits, never chart buckets or uses. */
   damageHits: AssignedHit[];
+  /** Unscored passive hits inside the same winning encounter and window. */
+  excludedHits: AssignedHit[];
 };
 
 /** A single source of truth for the indexed result and the exported events. */
@@ -221,21 +230,22 @@ export function playerBurstWindows(player: PlayerStats, summary: FightSummary): 
     grouped.get(key)!.push(hit);
   }
   const windows: BurstWindowEvidence[] = [];
+  const evidence = timeShiftEvidence(player);
   for (const segmentHits of grouped.values()) {
-    const best = findBestBurst(segmentHits);
-    if (!best) continue;
-    windows.push({ arcanaName: segmentHits[0].arcana, damage: best.damage,
+    const scored = segmentHits.filter(h => !isExcludedBurstSkill(h.skillId));
+    for (const [timeShiftCategory,best] of findBestBursts(scored,evidence)) windows.push({ arcanaName: segmentHits[0].arcana, timeShiftCategory, damage: best.damage,
       hits: best.hits, startMs: best.startMs,
-      damageHits: segmentHits.slice(best.firstIndex, best.lastIndex + 1) });
+      damageHits: scored.slice(best.firstIndex, best.lastIndex + 1),
+      excludedHits: segmentHits.filter(h => isExcludedBurstSkill(h.skillId) && h.atMs >= best.startMs && h.atMs < best.startMs + BURST_WINDOW_MS) });
   }
   return windows;
 }
 
 /** Select the same per-Arcana winner as the session index, including ties. */
-export function bestPlayerBurstWindow(player: PlayerStats, summary: FightSummary, arcanaName: string): BurstWindowEvidence | null {
+export function bestPlayerBurstWindow(player: PlayerStats, summary: FightSummary, arcanaName: string, category: TimeShiftCategory = 'without-time-shift'): BurstWindowEvidence | null {
   let winner: BurstWindowEvidence | null = null;
   for (const window of playerBurstWindows(player, summary)) {
-    if (window.arcanaName !== arcanaName) continue;
+    if (window.arcanaName !== arcanaName || window.timeShiftCategory !== category) continue;
     if (!winner || window.damage > winner.damage ||
       (window.damage === winner.damage && window.startMs < winner.startMs)) winner = window;
   }
@@ -256,14 +266,14 @@ export function computeSessionBursts(summary: FightSummary, sessionId: string, s
     if (!playerKey || /^(?:Unknown Caster|Misc\. Anonymous Healing)$/i.test(name)) continue;
     for (const burst of playerBurstWindows(player, summary)) {
       const candidate: BurstRecord = {
-        playerName: name, playerId: String(player.id || entityId), playerKey, arcanaName: burst.arcanaName,
+        playerName: name, playerId: String(player.id || entityId), playerKey, arcanaName: burst.arcanaName, timeShiftCategory: burst.timeShiftCategory,
         damage: burst.damage, hits: burst.hits,
         startMs: burst.startMs, endMs: burst.startMs + BURST_WINDOW_MS,
         sessionId, sessionName,
         ...(Number.isFinite(Number(summary.startTime)) && Number(summary.startTime) > 0
           ? { sessionStartMs: Number(summary.startTime) * 1000 } : {}),
       };
-      const key = `${candidate.arcanaName}\0${playerKey}`;
+      const key = `${candidate.arcanaName}\0${candidate.timeShiftCategory}\0${playerKey}`;
       if (preferBurst(candidate, best.get(key))) best.set(key, candidate);
     }
   }
@@ -271,11 +281,11 @@ export function computeSessionBursts(summary: FightSummary, sessionId: string, s
 }
 
 /** One row per normalized username PER Arcana across all indexed sessions. */
-export function rankBurstRecords(index: BurstIndex, arcanaName: string): BurstRecord[] {
+export function rankBurstRecords(index: BurstIndex, arcanaName: string, category: TimeShiftCategory = 'without-time-shift'): BurstRecord[] {
   const bestByPlayer = new Map<string, BurstRecord>();
   for (const entry of Object.values(index.sessions)) {
     for (const record of entry.records) {
-      if (record.arcanaName !== arcanaName || !isValidBurstRecord(record)) continue;
+      if (record.arcanaName !== arcanaName || record.timeShiftCategory !== category || !isValidBurstRecord(record)) continue;
       const key = normalizeBurstPlayerName(record.playerName);
       if (!key) continue;
       if (preferBurst(record, bestByPlayer.get(key))) bestByPlayer.set(key, record);

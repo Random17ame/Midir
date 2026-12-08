@@ -1,3 +1,4 @@
+import { selectReportPlayers, canonicalReportScope, type ReportPlayerScope } from './reportPlayers';
 import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL } from './petLabels';
 import { resolvePlayerArcana, resolvePlayerArcanaForIds } from './arcanaEncounter';
 import { findFahmesStages } from './fahmesRuin';
@@ -9,7 +10,6 @@ import { findAlbyRuns } from './albyShineseeker';
 import { findGlennAttempts } from './glennEncounter';
 import { findCromAttempts, findCromMechanics, CROM_GLAS_NAMES } from './cromEncounter';
 import { getGroupMemberTargetIds } from './targetGrouping';
-import { identifyBossScatterSources } from './enemyScatter';
 import { findReportEncounters } from './reportEncounters';
 
 // Versioned, intentionally conservative exchange format. All times are seconds
@@ -30,15 +30,14 @@ function conditions(source: Record<number, ConditionStats> | undefined, origin: 
   })).filter(item => item.start !== null && item.end !== null && item.end >= item.start));
 }
 
-export function buildCompanionExport(summary: FightSummary, title: string, scope: string, names: Record<number,string>, targetId = '') {
+export function buildCompanionExport(summary: FightSummary, title: string, scope: ReportPlayerScope, names: Record<number,string>, targetId = '') {
   if (summary.liveCompact) throw new Error('Load the saved session before exporting exact-hit evidence.');
   const start = finite(summary.startTime);
   const duration = finite(summary.encounterDuration);
   // Outgoing boss attack tracks do not represent party players or achievement
   // candidates; boss identity and HP evidence remain in companion.targets.
-  const bossActorIds = identifyBossScatterSources(summary);
-  const selected = Object.values(summary.players || {}).filter(p => (scope === 'all' || p.id === scope) &&
-    !bossActorIds.has(p.id) && !/^(?:Unknown Caster|Misc\. Anonymous Healing)$/i.test(p.name.trim()));
+  scope = canonicalReportScope(summary, scope);
+  const selected = selectReportPlayers(summary, scope);
   const targetMembers=targetId?getGroupMemberTargetIds(targetId,summary):[];
   const players = selected.map(p => ({
     entityId: String(p.id), name: p.name, arcana: (() => { const a = resolvePlayerArcana(p, summary, targetId); return a.status === 'identified' ? a.name : null; })(),
@@ -82,7 +81,7 @@ export function buildCompanionExport(summary: FightSummary, title: string, scope
   });
   return {
     format: 'midir-companion', version: 1, timeUnit: 'seconds', timeOrigin: 'encounter-start',
-    session: {title, scope, targetScope:targetId?'selected-target':'all-targets', targetId:targetId||null, targetEntityIds:targetMembers, startUnixSeconds: start, durationSeconds: duration},
+    session: {title, scope: typeof scope === 'string' ? scope : 'selected', ...(typeof scope !== 'string' ? {playerIds:scope} : {}), targetScope:targetId?'selected-target':'all-targets', targetId:targetId||null, targetEntityIds:targetMembers, startUnixSeconds: start, durationSeconds: duration},
     provenance: {skillEvents: 'damage-hit-groups-not-verified-casts', conditions: 'saved-intervals',
       encounterCompletion: 'per-entity-evidence-and-matched-gate1-replacement-zero-hp'},
     // Canonical recognized attempts shared with the HTML viewer. Never infer
@@ -183,7 +182,7 @@ export function buildCompanionExport(summary: FightSummary, title: string, scope
   };
 }
 
-export function downloadCompanionJSON(summary: FightSummary, title: string, scope: string, names: Record<number,string>, targetId = '') {
+export function downloadCompanionJSON(summary: FightSummary, title: string, scope: ReportPlayerScope, names: Record<number,string>, targetId = '') {
   const payload = buildCompanionExport(summary, title, scope, names, targetId);
   if (!payload.players.length) throw new Error('No selected player data is available.');
   const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json;charset=utf-8'});

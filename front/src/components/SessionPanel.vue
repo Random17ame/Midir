@@ -192,8 +192,15 @@
   </v-navigation-drawer>
   <v-dialog v-model="exportDialog.visible" :persistent="exportDialog.running" max-width="480px"><v-card>
     <v-card-title>Export offline HTML report</v-card-title><v-card-text>
-      <v-select label="Include players" v-model="exportDialog.scope" :items="exportOptions" item-title="title" item-value="value" density="comfortable"></v-select>
-      <v-checkbox v-model="exportDialog.targetOnly" label="Only damage to selected Combat Target" density="compact" hide-details></v-checkbox><p class="text-caption" v-if="exportDialog.targetOnly && !selectedTargetId">Select a Combat Target in the damage panel before exporting.</p><p class="text-caption">Single-file report with interactive scatter points, skill details and no visible application branding. Individual reports omit other players.</p>
+      <div class="d-flex flex-wrap align-center ga-4">
+        <v-checkbox :model-value="exportDialog.split" :disabled="exportDialog.running" label="Split Report" density="compact" hide-details @update:model-value="toggleReportOption('single','split',$event)"></v-checkbox>
+        <v-checkbox :model-value="exportDialog.privacy" :disabled="exportDialog.running" label="Private" density="compact" hide-details @update:model-value="toggleReportOption('single','privacy',$event)"></v-checkbox>
+      </div>
+      <div class="d-flex flex-wrap ga-2 mb-2">
+        <v-btn v-if="exportDialog.split" size="small" variant="tonal" :disabled="exportDialog.running" @click="openPlayerSelection('single','split')">Edit split selection ({{ exportDialog.included.length }})</v-btn>
+        <v-btn v-if="exportDialog.privacy" size="small" variant="tonal" :disabled="exportDialog.running" @click="openPlayerSelection('single','privacy')">Edit private selection ({{ exportDialog.privateAll ? 'All' : exportDialog.privateNames.length }})</v-btn>
+      </div>
+      <v-checkbox v-model="exportDialog.targetOnly" label="Only damage to selected Combat Target" density="compact" hide-details></v-checkbox><p class="text-caption" v-if="exportDialog.targetOnly && !selectedTargetId">Select a Combat Target in the damage panel before exporting.</p><p class="text-caption">Single-file report with interactive scatter points, skill details and no visible application branding. </p>
     </v-card-text><v-card-actions><v-spacer/><v-btn variant="text" :disabled="exportDialog.running" @click="exportDialog.visible = false">Cancel</v-btn><v-btn color="primary" :loading="exportDialog.running" :disabled="exportDialog.running" @click="saveExport">Save HTML</v-btn></v-card-actions></v-card>
   </v-dialog>
   <v-dialog v-model="batchDialog.visible" :persistent="batchDialog.running" max-width="600px"><v-card>
@@ -201,13 +208,34 @@
     <v-card-text>
       <p class="text-body-2 mb-3">Choose saved sessions to export in one ZIP. Each HTML report can be opened independently or imported directly from the ZIP into Companion. The currently loaded session will not change.</p>
       <v-select v-model="batchDialog.ids" :disabled="batchDialog.running" label="Sessions" :items="batchChoices" item-title="title" item-value="value" multiple chips closable-chips density="comfortable"></v-select>
-      <v-checkbox v-model="batchDialog.onlySelectedPlayer" :disabled="batchDialog.running" label="Export one player from every report" density="compact"></v-checkbox>
-      <v-text-field v-if="batchDialog.onlySelectedPlayer" v-model="batchDialog.playerName" :disabled="batchDialog.running" label="Exact character name" density="compact" hint="Sessions without that character will be reported as skipped." persistent-hint></v-text-field>
+      <div class="d-flex flex-wrap align-center ga-4">
+        <v-checkbox :model-value="batchDialog.split" :disabled="batchDialog.running || !batchDialog.ids.length" label="Split Report" density="compact" hide-details @update:model-value="toggleReportOption('batch','split',$event)"></v-checkbox>
+        <v-checkbox :model-value="batchDialog.privacy" :disabled="batchDialog.running || !batchDialog.ids.length" label="Private" density="compact" hide-details @update:model-value="toggleReportOption('batch','privacy',$event)"></v-checkbox>
+      </div>
+      <div class="d-flex flex-wrap ga-2 mb-2">
+        <v-btn v-if="batchDialog.split" size="small" variant="tonal" :disabled="batchDialog.running" @click="openPlayerSelection('batch','split')">Edit split selection ({{ batchDialog.included.length }})</v-btn>
+        <v-btn v-if="batchDialog.privacy" size="small" variant="tonal" :disabled="batchDialog.running" @click="openPlayerSelection('batch','privacy')">Edit private selection ({{ batchDialog.privateAll ? 'All' : batchDialog.privateNames.length }})</v-btn>
+      </div>
       <p class="text-caption">Batch reports contain all combat targets for their session. Use single-session export for a specific selected Combat Target.</p>
       <v-progress-linear v-if="batchDialog.running" indeterminate class="mt-2"></v-progress-linear>
       <p v-if="batchDialog.progress" class="text-caption">{{ batchDialog.progress }}</p>
     </v-card-text>
     <v-card-actions><v-spacer/><v-btn variant="text" :disabled="batchDialog.running" @click="batchDialog.visible=false">Cancel</v-btn><v-btn color="primary" :loading="batchDialog.running" :disabled="!batchDialog.ids.length || batchDialog.running" @click="saveBatchExport">Download ZIP</v-btn></v-card-actions>
+  </v-card></v-dialog>
+  <v-dialog v-model="playerSelection.visible" persistent max-width="520px"><v-card>
+    <v-card-title>{{ playerSelection.kind === 'split' ? 'Split Report' : 'Private' }}</v-card-title>
+    <v-card-text>
+      <v-progress-linear v-if="playerSelection.loading" indeterminate></v-progress-linear>
+      <p v-if="playerSelection.error" class="text-error">{{ playerSelection.error }}</p>
+      <template v-if="!playerSelection.loading && !playerSelection.error">
+        <v-radio-group v-if="playerSelection.kind === 'privacy'" v-model="playerSelection.all" hide-details>
+          <v-radio label="All players" :value="true"></v-radio>
+          <v-radio label="Select players" :value="false"></v-radio>
+        </v-radio-group>
+        <v-select v-if="playerSelection.kind === 'split' || !playerSelection.all" v-model="playerSelection.selected" :items="playerSelection.choices" label="Players" multiple chips closable-chips density="comfortable"></v-select>
+      </template>
+    </v-card-text>
+    <v-card-actions><v-spacer/><v-btn variant="text" @click="playerSelection.visible=false">Cancel</v-btn><v-btn color="primary" :disabled="playerSelection.loading || !!playerSelection.error || (!playerSelection.selected.length && !(playerSelection.kind==='privacy' && playerSelection.all))" @click="confirmPlayerSelection">Confirm</v-btn></v-card-actions>
   </v-card></v-dialog>
   <v-dialog v-model="batchDelete.visible" max-width="600px"><v-card>
     <v-card-title>Batch Delete Saved Sessions</v-card-title>
@@ -264,13 +292,14 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, inject, reactive, ref } from "vue";
+import { defineComponent, onMounted, onUnmounted, inject, reactive, ref, watch } from "vue";
 import { getSessions, getSessionSummary, renameSession, deleteSession, revealSessionFile, migrateSession, migrateAllSessions } from "@/apicall";
 import { sessions, activeSessionId, isNavDrawerOpen, pendingSessionSave, fightSummary, condNameMap, liveFavoriteConditions, liveHiddenConditions, toggleLiveConditionPref } from "@/store";
 import { Session } from "@/types";
 import { EntityState, ActiveCondition } from "@/protocols";
 import { computed } from "vue";
 import { skillNameMap, selectedTargetId } from "@/store";
+import { eligibleReportPlayers, playerNameKey, resolveReportSelection } from "@/utils/reportPlayers";
 import { exportPortableReport } from "@/utils/portableReport";
 import { prepareBundleReport, makeSessionBundle, type BundleReport } from "@/utils/sessionBundle";
 import { getReportNaming, reportDownloadName, type ReportNaming } from "@/utils/reportExportNaming";
@@ -299,30 +328,79 @@ export default defineComponent({
       });
     });
 
-    const exportDialog = reactive({visible:false, running:false, scope:'all', targetOnly:false, session:null as Session | null});
-    const exportOptions = computed(() => [{title:'Whole party',value:'all'}, ...Object.values(fightSummary.players || {}).filter(p => !/^(?:Unknown Caster|Misc\. Anonymous Healing)$/i.test(p.name.trim())).map(p=>({title:p.name,value:p.id}))]);
-    const openExport = (session:Session) => {exportDialog.session=session;exportDialog.scope='all';exportDialog.targetOnly=Boolean(selectedTargetId.value);exportDialog.visible=true;};
+    const freshOptions = () => ({split:false, privacy:false, included:[] as string[], privateAll:false, privateNames:[] as string[]});
+    const exportDialog = reactive({visible:false, running:false, ...freshOptions(), targetOnly:false, session:null as Session | null});
+    const openExport = (session:Session) => {exportDialog.session=session;Object.assign(exportDialog,freshOptions());exportDialog.targetOnly=Boolean(selectedTargetId.value);exportDialog.visible=true;};
     const saveExport = async () => {
       if (exportDialog.running) return;
       exportDialog.running = true;
       try {if(!exportDialog.session || activeSessionId.value !== exportDialog.session.id)throw new Error('Select and load the saved session first.');
         const session = exportDialog.session;
-        const scope = exportDialog.scope;
         const target = exportDialog.targetOnly ? selectedTargetId.value : '';
         const fullSummary = await getSessionSummary(session.id);
         const nameMap:Record<number,string>={};for(const [id,value] of Object.entries(skillNameMap.value))nameMap[Number(id)]=value.name;
-        exportPortableReport(fullSummary, session.name, scope, nameMap, target, session.startTime);
+        const {scope,privateIds}=resolveReportSelection(fullSummary,exportDialog.split,exportDialog.included,exportDialog.privacy,exportDialog.privateAll,exportDialog.privateNames);
+        exportPortableReport(fullSummary, session.name, scope, nameMap, target, session.startTime, privateIds);
         exportDialog.visible=false;
       }catch(e){alert(e instanceof Error?e.message:'Unable to export report.');}finally{exportDialog.running=false;}
     };
-    const batchDialog = reactive({ visible:false, ids:[] as string[], running:false, progress:'', onlySelectedPlayer:false, playerName:'' });
+    const batchDialog = reactive({ visible:false, ids:[] as string[], running:false, progress:'', ...freshOptions() });
     const batchChoices = computed(() => sessions.value.filter(s=>s.id !== 'live').map(s=>({title:s.name + ' ('+new Date(s.startTime*1000).toLocaleString()+')',value:s.id})));
-    const openBatchExport = () => {batchDialog.ids=[];batchDialog.progress='';batchDialog.visible=true;};
+    const openBatchExport = () => {batchDialog.ids=[];batchDialog.progress='';Object.assign(batchDialog,freshOptions());batchDialog.visible=true;};
+    type DialogKind = 'single' | 'batch';
+    type SelectionKind = 'split' | 'privacy';
+    const playerSelection=reactive({visible:false,loading:false,error:'',dialog:'single' as DialogKind,kind:'split' as SelectionKind,all:false,choices:[] as string[],selected:[] as string[]});
+    let selectionRequest=0;
+    const dialogFor=(kind:DialogKind)=>kind==='single'?exportDialog:batchDialog;
+    // A changed batch selection must be re-confirmed rather than silently
+    // applying old choices to newly added sessions.
+    watch(()=>batchDialog.ids.slice(),()=>{Object.assign(batchDialog,freshOptions());});
+    const openPlayerSelection=async (dialog:DialogKind,kind:SelectionKind)=>{
+      const config=dialogFor(dialog), request=++selectionRequest;
+      Object.assign(playerSelection,{visible:true,loading:true,error:'',dialog,kind,all:kind==='privacy'&&(config.privacy?config.privateAll:true),choices:[],selected:[...(kind==='split'?config.included:config.privateNames)]});
+      try {
+        const choices=new Map<string,string>();
+        const add=(summary:Awaited<ReturnType<typeof getSessionSummary>>)=>{
+          for(const p of eligibleReportPlayers(summary))if(!choices.has(playerNameKey(p.name)))choices.set(playerNameKey(p.name),p.name);
+        };
+        const ids=dialog==='single'?(exportDialog.session?[exportDialog.session.id]:[]):[...new Set(batchDialog.ids)];
+        for(const id of ids){
+          const summary=await getSessionSummary(id);
+          if(request!==selectionRequest||!playerSelection.visible)return;
+          add(summary);
+        }
+        if(request!==selectionRequest||!playerSelection.visible)return;
+        const included=new Set(config.included.map(playerNameKey));
+        playerSelection.choices=[...choices.values()].filter(name=>kind==='split'||!config.split||included.has(playerNameKey(name))).sort((a,b)=>a.localeCompare(b));
+        const selected=new Set(playerSelection.selected.map(playerNameKey));
+        playerSelection.selected=playerSelection.choices.filter(name=>selected.has(playerNameKey(name)));
+        if(!playerSelection.choices.length)playerSelection.error='No eligible players found.';
+      }catch(error){if(request===selectionRequest)playerSelection.error=error instanceof Error?error.message:'Unable to load saved players.';}
+      finally{if(request===selectionRequest)playerSelection.loading=false;}
+    };
+    const toggleReportOption=(dialog:DialogKind,kind:SelectionKind,value:boolean|null)=>{
+      if(value)void openPlayerSelection(dialog,kind);
+      else dialogFor(dialog)[kind]=false;
+    };
+    const confirmPlayerSelection=()=>{
+      if(playerSelection.loading||playerSelection.error)return;
+      const config=dialogFor(playerSelection.dialog);
+      if(playerSelection.kind==='split'){
+        if(!playerSelection.selected.length)return;
+        config.included=[...playerSelection.selected];config.split=true;
+        // Keep previously chosen private names; only included players are
+        // masked. Switching back to whole party restores those selections.
+      }else{
+        if(!playerSelection.all&&!playerSelection.selected.length)return;
+        config.privateAll=playerSelection.all;config.privateNames=[...playerSelection.selected];config.privacy=true;
+      }
+      playerSelection.visible=false;
+    };
     const saveBatchExport = async () => {
       if (batchDialog.running || !batchDialog.ids.length) return;
       batchDialog.running=true; batchDialog.progress='';
       const skipped: string[]=[]; const reports: (BundleReport & {naming:ReportNaming})[]=[];
-      const ids=[...new Set(batchDialog.ids)], onlySelectedPlayer=batchDialog.onlySelectedPlayer, playerName=batchDialog.playerName;
+      const ids=[...new Set(batchDialog.ids)], {split,privacy,privateAll}=batchDialog, included=[...batchDialog.included], privateNames=[...batchDialog.privateNames];
       const nameMap:Record<number,string>={};
       for(const [id,value] of Object.entries(skillNameMap.value)) nameMap[Number(id)]=value.name;
       try {
@@ -332,9 +410,8 @@ export default defineComponent({
           batchDialog.progress=`Generating ${reports.length + skipped.length + 1} of ${ids.length}: ${session.name}`;
           try {
             const summary=await getSessionSummary(id);
-            const player=onlySelectedPlayer ? Object.values(summary.players||{}).find(p=>p.name.trim().toLowerCase()===playerName.trim().toLowerCase()) : null;
-            if(onlySelectedPlayer&&!player)throw new Error('character not found');
-            reports.push({...prepareBundleReport(summary,session.name,id,player?.id || 'all',nameMap),naming:getReportNaming(summary,'',session.startTime)});
+            const {scope,privateIds}=resolveReportSelection(summary,split,included,privacy,privateAll,privateNames);
+            reports.push({...prepareBundleReport(summary,session.name,id,scope,nameMap,privateIds,privacy),naming:getReportNaming(summary,'',session.startTime)});
           }catch(error){skipped.push(`${session.name}: ${error instanceof Error?error.message:'cannot read saved session'}`);}
         }
         if(!reports.length)throw new Error('No reports generated. '+skipped.join('; '));
@@ -609,7 +686,7 @@ export default defineComponent({
       sessions,
       pendingSessionSave,
       selectedTargetId,
-      exportDialog, exportOptions, openExport, saveExport, batchDialog, batchChoices, openBatchExport, saveBatchExport,
+      exportDialog, openExport, saveExport, batchDialog, batchChoices, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,
       searchQuery,
       batchDelete, openBatchDelete, confirmBatchDelete, showFile,
       filteredSessions,
