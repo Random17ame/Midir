@@ -70,8 +70,18 @@ with sync_playwright() as p:
         forward_segments=segment.locator('.segment-line').all_text_contents();assert forward_segments[0].startswith('Player A') and forward_segments[1].startswith('Player C')
         forward_bins=segment.locator('.segment-cell').all_text_contents()
         assert segment.locator('.segment-scroll').evaluate('(e)=>e.scrollWidth>=e.clientWidth')
-        if root.locator('.segment-extra summary').count():
-            root.locator('.segment-extra summary').tap();assert root.locator('.segment-extra .segment-match:visible').count()>=1
+        assert root.locator('.segment-section details').count()==0
+        peak=root.locator('.segment-section button').filter(has_text='Highest damage');peak.tap();assert 'Highest damage' in root.locator('.segment-match').inner_text();assert root.locator('.segment-cell').count()==20
+        root.locator('.segment-section button').filter(has_text='Aligned · closest').tap();assert root.locator('.segment-match').first.locator('.segment-line').all_text_contents()==forward_segments
+        assert root.locator('.skill-key-entry').count()>0;assert root.locator('.skill-key-entry .skill-icon').count()>0
+        assert root.locator('.skill-table .skill-full:visible').count()==0
+        findings=root.locator('.pattern-block').filter(has_text='Sequence findings');assert findings.locator('.finding-evidence svg').count()>=2
+        assert findings.locator('.finding-index').inner_text().startswith('1 / ')
+        if findings.get_by_role('button',name='Next ›').is_enabled():
+            findings.get_by_role('button',name='Next ›').tap();assert findings.locator('.finding-index').inner_text().startswith('2 / ')
+        findings.get_by_role('button',name='View all').tap();assert findings.locator('.finding-choice').count()>0
+        findings.locator('.finding-choice').first.tap();assert findings.locator('.finding-choice').first.get_attribute('aria-pressed')=='true';assert findings.locator('.finding-evidence svg').count()>=2
+        findings.get_by_role('button',name='Individual').tap();assert findings.locator('.finding-focus').is_visible()
 
         for row in forward['skills']:
             assert not row[3][0].startswith('-') and not row[3][0].startswith('+')
@@ -103,4 +113,9 @@ with sync_playwright() as p:
     page.locator('#select-all').click();page.screenshot(path='/tmp/midir55a-charts.png')
     page.locator('#overlay-mode').click();page.screenshot(path='/tmp/midir55a-compare.png',full_page=True)
     assert page.locator('#analysis-body select option').count()==10
+    assert page.locator('.skill-table .skill-full:visible').count()>0
+    assert page.locator('.skill-table .skill-short:visible').count()==0
+    page.locator('.segment-section').scroll_into_view_if_needed();page.screenshot(path='/tmp/midir56b-desktop.png')
+    sparse=Path(sys.argv[1]).with_name('midir56b-sparse.html').read_text();page.set_content(sparse);page.locator('#select-all').click();page.locator('#overlay-mode').click()
+    assert page.locator('.segment-section button').all_text_contents()==['Highest damage'];assert page.locator('.segment-cell').count()==20;assert 'Aligned' not in page.locator('.segment-section').inner_text()
     browser.close()

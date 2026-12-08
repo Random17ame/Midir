@@ -21,6 +21,8 @@ import (
 	"time"
 
 	"github.com/Marcentus/Midir/constants"
+	"github.com/Marcentus/Midir/internal/databaselayout"
+	"github.com/Marcentus/Midir/internal/sessionsdb"
 	"github.com/Marcentus/Midir/packet"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -115,6 +117,31 @@ func main() {
 	portFlag := flag.String("port", "", "Comma-separated list of game server ports to capture from.")
 	recordPcap := flag.Bool("record-pcap", false, "Enable to record raw packet capture (.pcapng) files for sessions.")
 	flag.Parse()
+	// Maintenance commands never start capture, truncate debug.log or initialize
+	// another database. The explicit offline confirmation is required.
+	switch flag.Arg(0) {
+	case "relocate-databases", "recover-session-catalog":
+		if flag.NArg() != 2 || flag.Arg(1) != "confirm-offline" {
+			log.Fatal("Close all Midir instances and database viewers, then repeat the command with confirm-offline.")
+		}
+		if flag.Arg(0) == "recover-session-catalog" {
+			path, err := sessionsdb.RecoverLibrary(context.Background(), ".", func() bool { return true })
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Println("Session catalog quarantined:", path)
+			return
+		}
+		for _, kind := range []databaselayout.Kind{databaselayout.Players, databaselayout.Leaderboards} {
+			moved, err := databaselayout.Relocate(context.Background(), ".", kind)
+			if err != nil {
+				log.Fatal("Relocation stopped: ", err)
+			}
+			log.Printf("%s relocated=%t", kind.Filename, moved)
+		}
+		log.Println("Relocation complete. Do not run an older Midir executable against this organized data directory.")
+		return
+	}
 
 	setupDebugLogging()
 	defer func() {
@@ -213,6 +240,9 @@ func run(ctx context.Context, nicName string, fileName string, exitlagEnabled, m
 
 	logger.Println("Initializing Database...")
 	InitDB()
+	if err := sm.openSessionLibrary(ctx, "."); err != nil {
+		logger.Printf("Session catalog unavailable; using recording fallback: %v", err)
+	}
 
 	isLive := fileName == ""
 	pub := newEventPublisher(ctx, globalPacketCh, sm, isLive)
@@ -257,11 +287,11 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 	r.Mount("/api/data", dataRouter())
 
 	// Fileserver for our embedded images
-	imagesFS, err := fs.Sub(staticData, "static_data/images")
+	imagesHandler, err := gameImagesHandler()
 	if err != nil {
 		logger.Fatal(err)
 	}
-	r.Handle("/images/*", http.StripPrefix("/images/", http.FileServer(http.FS(imagesFS))))
+	r.Handle("/images/*", imagesHandler)
 
 	// WebSocket handler
 	r.Handle("/ws", websocket.Handler(func(ws *websocket.Conn) {
@@ -297,9 +327,12 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 		}
 	}))
 
-	r.Mount("/api/sessions", sessionRouter(sm))
+	r.Mount("/api/sessions", sessionRouter(sm, pub))
 	r.Mount("/api/state", stateRouter(pub, sm))
 	r.Mount("/api/setup", setupRouter())
+
+	// Lazy-open the separate leaderboard database on demand.
+	lifecycle := mountLeaderboardRoutes(r, pub, sm, ".", leaderboardAuthorities(port))
 
 	// --- CORRECTED STATIC FILE HANDLER ---
 	// This serves the compiled Vue app from the 'static' directory.
@@ -322,6 +355,16 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 	}
 	go func() {
 		err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", port), r)
+		if sm.sessionLibrary != nil {
+			if closeErr := sm.sessionLibrary.Close(); closeErr != nil {
+				logger.Printf("Session catalog close: %v", closeErr)
+			}
+		}
+		if lifecycle != nil {
+			if closeErr := lifecycle.Close(); closeErr != nil {
+				logger.Printf("Leaderboard close: %v", closeErr)
+			}
+		}
 		if err != nil {
 			messagebox(fmt.Sprintf("ListenAndServe failed: %v", err))
 			logger.Fatalln(err)

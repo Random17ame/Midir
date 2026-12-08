@@ -4,62 +4,44 @@ Midir is a Mabinogi combat parser and damage meter with a Go packet-processing
 backend and a Vue/TypeScript frontend. It is based on the
 [KR damage meter](https://gitlab.com/prilus/mabidilmeter).
 
+**Current release:** Midir-60.c.
+
 ## Features
 
-- Live and recorded damage, DPS, healing, skill breakdowns, and combat charts.
-- Target-, boss-, and dungeon-run selections with evidence-based encounter grouping.
-- Boss HP views, Ghost Runner comparisons, death flags, and Personal Best history.
-- Separate **Personal Bests** tab with **Leaderboard** and **TS Burstboard** for all ten Arcana plus **Mixed**. The category selector keeps all eleven buttons in one row, adapting full names to abbreviations or icons as panel width decreases.
-  Select **Update Leaderboards** to index new saved sessions with a progress bar;
-  simply opening the page does not scan recordings or affect live capture.
-  Mixed selects the strongest eligible indexed Arcana result per character and board without reindexing; it retains the winning Arcana. Each username occupies one place per Arcana and board, using their strongest eligible recorded 30-second boss-damage burst. Any overlap with the 40 seconds following a recorded Time Shift use qualifies only for TS Burstboard; recorded condition-only evidence is also supported.
-  Select up to eight players (top five selected by default) and use **Export Comparison**
-  to save a self-contained HTML report of their winning 30-second windows,
-  including per-skill scatter hits and distinct observed skill-use markers.
-  Compare two players by damaging skill choice, hit count, first-hit order,
-  hit sequences, noncritical hit damage and relevant combat conditions.
-  Comparisons are descriptive and rank-neutral; activation/cooldown advice belongs
-  to Companion. Short or interrupted windows are not normalized. Similar damaging
-  skill mixes with substantial strength gaps receive constructive feedback.
-  Scores exclude Redoubled Offensive, Flare, Blast and Veil. **Update Leaderboards** rebuilds pre-v6 indexes. Comparison HTML opens on compact selectable player charts, with an overlay and full selected-player detail below; Compare carries the same selection into abbreviated, side-by-side analysis with a focused buff/debuff table (55.a): grouped recorded durations, full-window checkmarks, absent-effect dashes and known song strengths only. March Song shows recorded walk-speed strength; Enduring Melody shows the four recorded protective values in one row (55.b, provisional protective-stat mapping). In 55.c, the context panel uses compact offline icons with expandable names, groups full-window pet/Brionac effects, and displays recorded BFO/Vivace bonus damage alongside song strengths. In 55.d, player/enemy Fateweaver aspects collapse independently when each compared side has all four relevant aspects fully active or all absent; mixed or partial coverage stays individual, and Focus is omitted from comparison. In 55.e, comparison columns follow selection order and damage gaps show unsigned magnitudes in the leading player’s chart color; the hit-pattern section aligns similar 10-second portions of each burst.
-  Mixed comparison reports show a small set of material cross-skill hit-frequency/timing or total-damage similarities, instead of detailed hit-order differences or aligned sequences. Similarity does not establish skill equivalence.
-  **Historical date range** searches saved recordings by inclusive local start dates
-  (either bound optional) and re-ranks each character's best eligible burst in that
-  period. Search / Update Range evaluates new or changed recordings and reuses
-  current per-session cache entries without changing the all-time leaderboard.
-  Export selected players as interactive comparison HTML or the entire selected
-  category's temporary ranking as CSV. Back to All-time restores the primary index.
-  Range results are a temporary snapshot; no automatic scans occur.
-- Encounter-scoped Arcana identification, customized colors, and multi-Arcana gradients.
-- Pet-attributed damage under one category, with individual pet names on scatter
-  events when recorded Race ID evidence supports them.
-- Saved NDJSON sessions and self-contained HTML reports with embedded Companion data.
-- Touch-friendly scatter inspection and optional Pall of Ruination chart shading
-  from recorded target status intervals, accessible in expanded Harmonic Saint panels.
-- **Time Shift (54.a):** Expand a player and check Show Time Shift when the
-  selected encounter contains recorded evidence. The scatter chart shows active
-  status in their Arcana color and recorded use markers; uses without a known
-  status duration are markers only. Re-export historical recordings to inspect
-  their existing skill and condition events.
-- **Music Buffs (52):** Expand a player and select Show Music Buffs to inspect
-  their recorded song intervals under the damage scatter chart. Lanes accommodate
-  actual overlap (including three or more observed simultaneous intervals).
-  BFO, Vivace and March Song show known recorded percentage metrics; Enduring
-  Melody shows protective values together (provisional field interpretation).
-  Pet movement speed and regeneration are not displayed as interpreted metrics.
-  Re-export saved sessions to obtain the updated viewer and replay recorded replacements.
+- Live and saved damage, DPS, healing, skill breakdowns, boss HP, death flags and Ghost Runner comparisons.
+- Evidence-based target, boss and dungeon-run selections; encounter-scoped Arcana, pet attribution and custom colors.
+- Persistent session library with compact metadata and full recording replay on demand.
+- Self-contained interactive HTML reports with touchscreen scatter inspection, independent skill/hit selection, Pall, Time Shift and music overlays.
+- Independent 10-, 30- and 60-second boss-damage personal bests, ordinary and Time Shift boards, and Mixed rankings.
 
-Recognition of some dungeon runs and boss mechanics is **provisional**. Midir
-retains recorded entity/skill evidence and does not infer missing hits, casts,
-clears, or status-effect applications.
+Recognition of some dungeon runs and mechanics is provisional. Midir retains recorded evidence and does not invent missing hits, activations, clears or status effects.
 
-### Companion-compatible session bundles (Midir 49.a)
+### Personal Bests
 
-**Split Report / Private (51):** Both individual and batch exports support independent multi-player selection and display-name masking (all or selected players). Batch selections are matched by character name per saved recording. Private reports replace chosen visible player names with Arcana labels while keeping original names in the embedded Companion data; this is display-only and not data anonymization.
+Open Personal Bests to browse stored rankings. Select **Update Leaderboards** to index new or changed saved sessions; **Rebuild** recalculates all recordings without discarding the previous index until completion. Save or clear retained encounter data before indexing. Opening the view does not scan recordings. The 30s column is the default sort; click any duration header to change it. The eleven category buttons adapt to available width.
 
-Batch Export Sessions produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](SESSION-BUNDLE-SPEC.md), [Companion handoff](COMPANION-HANDOFF.md), and [verification results](SESSION-BUNDLE-VERIFICATION.md).
+Leaderboard and TS Burstboard are independent. Only Mixed can choose different Arcana per duration. Redoubled Offensive, Flare, Blast and Veil are excluded from scored damage but remain visible in reports. Historical date ranges are inclusive local recording-start days; Search / Update Range creates an isolated result, and Back to All-time restores the primary rankings. Historical ranking CSV includes each available duration.
 
-### Session naming and Group Run Scheduler (Midir 48)
+Select up to eight characters and **Export Comparison** for one offline report with independent duration tabs. Selecting one character instead offers **Export Personal Bests**, with up to five distinct recordings per duration. Select cards for an overlay and Compare for descriptive skill, sequence and buff/debuff findings; Mixed emphasizes similarities. Detailed cooldown and rotation coaching belongs to Companion.
+
+### Saved sessions and storage
+
+Saved NDJSON in `logs/` remains authoritative. The session drawer automatically maintains its compact catalog; unchanged recordings need not be decoded at each startup. Use the refresh button for an updated listing. Full recordings are read when reviewing or exporting combat evidence. Database failures do not invalidate successfully saved recordings.
+
+New installations store player, leaderboard and session SQLite files in `databases/players/`, `databases/leaderboards/` and `databases/sessions/`. Existing legacy paths remain supported. See [Session database](docs/DATABASE-REFERENCE.md#session-library-and-database-layout) for safe offline relocation and catalog recovery, and [Leaderboard database](docs/DATABASE-REFERENCE.md#persistent-leaderboard) for leaderboard maintenance.
+
+### Interactive session reports
+
+Expand a player for optional music and Time Shift overlays when evidence is available; Harmonic Saint panels can show Pall of Ruination. Music shows recorded BFO/Vivace strengths and bonus damage, March Song player speed, and Enduring Melody protective values (provisional interpretation). Re-export saved recordings to use updated viewer code. Reports open independently without Midir or a network connection.
+
+
+### Companion-compatible session bundles
+
+**Split Report / Private:** Both individual and batch exports support independent multi-player selection and display-name masking (all or selected players). Batch selections are matched by character name per saved recording. Private reports replace chosen visible player names with Arcana labels while keeping original names in the embedded Companion data; this is display-only and not data anonymization.
+
+Batch Export Sessions produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](docs/SESSION-BUNDLE-SPEC.md), [Companion handoff](docs/COMPANION-HANDOFF.md), and [verification results](docs/SESSION-BUNDLE-VERIFICATION.md).
+
+### Session naming and Group Run Scheduler
 
 Open **Settings → Appearance → Session Naming**. Recording date and time are enabled by default; run count is independently optional. General numbering counts distinct saved recordings across encounters in the selected local calendar day, week (custom reset day/time), or rolling window (1–168 hours). The scheduled-groups option falls back to daily outside group windows.
 
@@ -67,7 +49,7 @@ Add recurring group schedules with any literal label (Friends Group, Company Tea
 
 The recording start determines the match and actual date/time tokens. Count only saved session metadata; cancellations do not reserve numbers, deletion can reuse them, rolling counts can decrease, and editing schedules can reclassify historical starts for counting. Existing session titles, combat evidence, and report filenames remain unchanged. All suggestions are editable.
 
-### Minimalist Mode (Midir 47)
+### Minimalist Mode
 
 Enable **Settings → Capture → Minimalist Mode** to pause live charts during combat and reduce repeated hit-history updates. The setting is off by default and persists across restarts. The live meter keeps its one-second updates; charts resume when tracked targets are no longer active or after 15 seconds of combat inactivity. Scatter and detailed reconstructed graphs are available in saved sessions. Full damage evidence remains recorded for saved analysis, Personal Bests and HTML/Companion exports. Healing Done and shield attribution are disabled while enabled; any affected recording is marked as incomplete for healing, even if you later turn the mode off. Start a new normal recording to collect complete healing again. Resource savings depend on combat, view and hardware; no game FPS benchmark is claimed. Existing capture and security safeguards are unchanged.
 
@@ -96,7 +78,7 @@ Requires Go 1.24.4, Node.js compatible with `scripts/check-node-security.cjs`,
 
 The build scripts install the frontend dependencies, build the UI, and embed it
 in the Go executable. macOS app packaging and secondary-Mac setup are covered
-in [README-macOS.md](README-macOS.md).
+in [README-macOS.md](docs/README-macOS.md).
 
 Frontend checks from the `front` directory (after `npm install`):
 
@@ -111,10 +93,14 @@ GitHub Actions runs both frontend and Go checks.
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — cumulative feature and maintenance summary,
-  with numbered source references.
-- [SKILL-AND-EXPORT-REFERENCE.md](SKILL-AND-EXPORT-REFERENCE.md) — packet,
-  skill-observation, encounter, and Companion export contracts.
-- [README-macOS.md](README-macOS.md) — dedicated macOS capture and packaging.
+Project references and maintenance guides are under `docs/`. Keep only README and the rolling changelog at the project root; see the [documentation and release conventions](docs/SKILL-AND-EXPORT-REFERENCE.md#12-documentation-and-release-conventions).
+
+- [CHANGELOG.md](CHANGELOG.md) — cumulative feature and maintenance summary with numbered source references.
+- [SKILL-AND-EXPORT-REFERENCE.md](docs/SKILL-AND-EXPORT-REFERENCE.md) — packet, skill, encounter, scoring and export contracts.
+- [SESSION-BUNDLE-SPEC.md](docs/SESSION-BUNDLE-SPEC.md) with [manifest schema](docs/SESSION-BUNDLE-MANIFEST.schema.json) and [verification](docs/SESSION-BUNDLE-VERIFICATION.md) — offline interchange and regression checks.
+- [COMPANION-HANDOFF.md](docs/COMPANION-HANDOFF.md) — consumer integration requirements.
+- [DATABASE-REFERENCE.md](docs/DATABASE-REFERENCE.md) — independent databases, storage, APIs and maintenance.
+- [ICON-ATLAS.md](docs/ICON-ATLAS.md) — asset reconstruction and reproducible checks.
+- [README-macOS.md](docs/README-macOS.md) — dedicated macOS capture and packaging.
 
 Community: [Discord](https://discord.gg/4SbwPEC8Hh).

@@ -55,8 +55,8 @@ func TestSavedMusicApplicationReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := summary.Players["123456"]
-	if p == nil {
+	p, ok := summary.Players["123456"]
+	if !ok {
 		t.Fatal("player absent")
 	}
 	conditions := p.OverallStats.Conditions

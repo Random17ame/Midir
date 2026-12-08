@@ -16,6 +16,15 @@ export async function getSessions(): Promise<Session[]> {
   return data || [];
 }
 
+export interface SessionCatalogResponse {
+  sessions: Session[];
+  state: "current" | "deferred" | "stale" | "fallback";
+  message?: string;
+}
+export async function getSessionCatalog(): Promise<SessionCatalogResponse> {
+  return httpCall<SessionCatalogResponse>("/api/sessions/catalog", { disableLoading: true, reload: true });
+}
+
 export async function getSessionSummary(
   sessionId: string
 ): Promise<FightSummary> {

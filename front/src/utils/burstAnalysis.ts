@@ -1,7 +1,7 @@
 import type { ComparisonPlayer, ComparisonEvent } from './burstComparisonExport';
 import { isExcludedBurstSkill } from './burstLeaderboard';
 import { prepareMixedSkills, matchMixedSkills, type MixedMatch } from './burstMixedAnalysis';
-import { prepareSegments, matchSegments, type PreparedSegments, type SegmentMatch } from './burstSegments';
+import { prepareSegments, matchSegments, type PreparedSegments, type SegmentMatch, type BurstSegment } from './burstSegments';
 import { BURST_CONDITION_GROUPS } from './burstConditions';
 import { SONGS, type BurstContext } from './burstContext';
 export { burstContext, type BurstContext } from './burstContext';
@@ -11,7 +11,8 @@ function median(v:number[]):number|null{return v.length?(v[Math.floor((v.length-
 export interface SequenceTrend { skills:number[]; players:string[]; occurrences:number; counts:{name:string;count:number}[]; medianGapsMs:[number,number] }
 export interface SkillComparison {id:number; name:string; aDamage:number; bDamage:number; aHits:number; bHits:number; aMedian:number|null; bMedian:number|null; aSamples:number; bSamples:number }
 export interface ContextComparison { name:string; measure:string; a:number|null; b:number|null; delta:number|null; significant:boolean; aPresent?:boolean; bPresent?:boolean }
-export interface PairAnalysis { mixedMatches?:MixedMatch[]; segments?:SegmentMatch[]; skills:SkillComparison[]; notes:string[]; focus:'rotation'|'conditions'|'gear'|'damage'|'none'; conditions:ContextComparison[]; rotationNoteCount?:number; secondaryFocus?:'conditions'|'gear'|'damage'; takeaway?:string }
+export interface PatternFinding {noteIndex:number;skills:number[];kind:"first"|"sequence"}
+export interface PairAnalysis { peak?:{a:BurstSegment;b:BurstSegment}; patternFindings?:PatternFinding[]; mixedMatches?:MixedMatch[]; segments?:SegmentMatch[]; skills:SkillComparison[]; notes:string[]; focus:'rotation'|'conditions'|'gear'|'damage'|'none'; conditions:ContextComparison[]; rotationNoteCount?:number; secondaryFocus?:'conditions'|'gear'|'damage'; takeaway?:string }
 const materialCount=(x:number,y:number)=>Math.abs(x-y)>=2&&Math.abs(x-y)>=0.25*Math.max(x,y);
 const signed=(n:number)=>`${n>=0?'+':''}${n.toFixed(1)}`;
 const amount=(n:number)=>Math.round(n).toLocaleString('en-US');
@@ -20,7 +21,7 @@ const materialSkill=(s:SkillComparison,a:ComparisonPlayer,b:ComparisonPlayer,sha
 type SkillStats = {id:number;name:string;damage:number;hits:number;median:number|null;samples:number};
 export interface PreparedBurstPlayer {
   player:ComparisonPlayer; skills:Map<number,SkillStats>;
-  segments:PreparedSegments; firstHits:Map<number,number>; transitions:Map<string,number[]>; sequences:Map<string,[number,number][]>;
+  segments:PreparedSegments; occurrences:Map<string,[number,number][]>; firstHits:Map<number,number>; transitions:Map<string,number[]>; sequences:Map<string,[number,number][]>;
 }
 /** One pass over each player's hits. Explicit activation markers are retained
  * in the report, but never interpreted as part of the leaderboard comparison. */
@@ -42,6 +43,8 @@ export function prepareBurstAnalysis(player:ComparisonPlayer):PreparedBurstPlaye
   // a multi-hit skill inventing many adjacent skill transitions. Ties with
   // distinct skills break the ordered chain rather than imposing an order.
   const transitions=new Map<string,number[]>(),sequences=new Map<string,[number,number][]>();
+  const occurrences=new Map<string,[number,number][]>();
+  const remember=(key:string,from:number,to:number)=>{const row=occurrences.get(key)||[];row.push([from,to]);occurrences.set(key,row);};
   let chain:{id:number;first:number;last:number}[]=[];
   for(let i=0;i<hits.length;){
     let j=i+1;while(j<hits.length&&hits[j].t===hits[i].t)j++;
@@ -51,12 +54,12 @@ export function prepareBurstAnalysis(player:ComparisonPlayer):PreparedBurstPlaye
     if(last&&last.id===id){last.last=t;i=j;continue;}
     if(last&&t-last.last>3000)chain=[];
     const prev=chain[chain.length-1],prior=chain[chain.length-2];
-    if(prev){const key=`${prev.id},${id}`,row=transitions.get(key)||[];row.push(t-prev.last);transitions.set(key,row);}
-    if(prior&&prev&&prior.id!==id){const key=`${prior.id},${prev.id},${id}`,row=sequences.get(key)||[];row.push([prev.first-prior.last,t-prev.last]);sequences.set(key,row);}
+    if(prev){const key=`${prev.id},${id}`,row=transitions.get(key)||[];row.push(t-prev.last);transitions.set(key,row);remember(key,prev.last,t);}
+    if(prior&&prev&&prior.id!==id){const key=`${prior.id},${prev.id},${id}`,row=sequences.get(key)||[];row.push([prev.first-prior.last,t-prev.last]);sequences.set(key,row);remember(key,prior.last,t);}
     chain.push({id,first:t,last:t});if(chain.length>2)chain.shift();i=j;
   }
   for(const values of transitions.values())values.sort((a,b)=>a-b);
-  return {player,skills,firstHits,transitions,sequences,segments:prepareSegments(hits)};
+  return {player,skills,firstHits,transitions,sequences,occurrences,segments:prepareSegments(hits,(player.windowSeconds || 30)*1000)};
 }
 function sharedPreparedSequences(players:PreparedBurstPlayer[]):SequenceTrend[]{
   const result=new Map<string,{counts:{name:string;count:number}[];gaps:[number,number][]}>();
@@ -95,7 +98,7 @@ function compareConditions(ac:BurstContext|undefined,bc:BurstContext|undefined):
   return rows;
 }
 /** Compare skill choice, raw hit counts and ordered damage patterns only. */
-function compareHitPatterns(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer,skills:SkillComparison[]):string[] {
+function compareHitPatterns(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer,skills:SkillComparison[],findings:PatternFinding[]):string[] {
   const a=ap.player,b=bp.player;
   const notes:string[]=[];
   const name=(id:number)=>ap.skills.get(id)?.name||bp.skills.get(id)?.name||`Skill ${id}`;
@@ -121,15 +124,16 @@ function compareHitPatterns(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer,skills
     for(const id of [...reversals].sort((x,y)=>p.firstHits.get(x)!-p.firstHits.get(y)!||x-y)){const at=p.firstHits.get(id)!;const row=groups.get(at)||[];row.push(name(id));groups.set(at,row);}
     return [...groups.values()].map(row=>row.join(' + ')).join(' → ');
   };
+    findings.push({noteIndex:notes.length,skills:[...reversals],kind:"first"});
     notes.push(`Different first-hit order: ${a.name}: ${order(ap)}; ${b.name}: ${order(bp)}.`);}
   for(const key of new Set([...ap.transitions.keys(),...bp.transitions.keys()])){
     const l=ap.transitions.get(key)||[],r=bp.transitions.get(key)||[],seq=key.split(',').map(Number).map(name).join(' → ');
-    if(materialCount(l.length,r.length))notes.push(`${l.length>r.length?a.name:b.name} had the hit sequence ${seq} ${Math.abs(l.length-r.length)} more times (${l.length} vs ${r.length}, ${a.name} / ${b.name}).`);
-    if(l.length>=2&&r.length>=2){const lm=median(l)!,rm=median(r)!;if(Math.abs(lm-rm)>=750&&Math.abs(lm-rm)>=0.25*Math.max(lm,rm))notes.push(`${lm<rm?a.name:b.name} had a ${(Math.abs(lm-rm)/1000).toFixed(2)}s shorter hit gap for ${seq} (${(lm/1000).toFixed(2)}s vs ${(rm/1000).toFixed(2)}s, ${a.name} / ${b.name}).`);}
+    if(materialCount(l.length,r.length)){findings.push({noteIndex:notes.length,skills:key.split(',').map(Number),kind:"sequence"});notes.push(`${l.length>r.length?a.name:b.name} had the hit sequence ${seq} ${Math.abs(l.length-r.length)} more times (${l.length} vs ${r.length}, ${a.name} / ${b.name}).`);}
+    if(l.length>=2&&r.length>=2){const lm=median(l)!,rm=median(r)!;if(Math.abs(lm-rm)>=750&&Math.abs(lm-rm)>=0.25*Math.max(lm,rm)){findings.push({noteIndex:notes.length,skills:key.split(',').map(Number),kind:"sequence"});notes.push(`${lm<rm?a.name:b.name} had a ${(Math.abs(lm-rm)/1000).toFixed(2)}s shorter hit gap for ${seq} (${(lm/1000).toFixed(2)}s vs ${(rm/1000).toFixed(2)}s, ${a.name} / ${b.name}).`);}}
   }
   for(const key of new Set([...ap.sequences.keys(),...bp.sequences.keys()])){
     const l=ap.sequences.get(key)?.length||0,r=bp.sequences.get(key)?.length||0;
-    if(materialCount(l,r))notes.push(`${l>r?a.name:b.name} had the hit sequence ${key.split(',').map(Number).map(name).join(' → ')} ${Math.abs(l-r)} more times (${l} vs ${r}, ${a.name} / ${b.name}).`);
+    if(materialCount(l,r)){findings.push({noteIndex:notes.length,skills:key.split(',').map(Number),kind:"sequence"});notes.push(`${l>r?a.name:b.name} had the hit sequence ${key.split(',').map(Number).map(name).join(' → ')} ${Math.abs(l-r)} more times (${l} vs ${r}, ${a.name} / ${b.name}).`);}
   }
   return notes;
 }
@@ -166,13 +170,14 @@ function comparePreparedPair(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer):Pair
     const x=ap.skills.get(id),y=bp.skills.get(id);
     return {id,name:x?.name||y?.name||`Skill ${id}`,aDamage:x?.damage||0,bDamage:y?.damage||0,aHits:x?.hits||0,bHits:y?.hits||0,aMedian:x?.median??null,bMedian:y?.median??null,aSamples:x?.samples||0,bSamples:y?.samples||0};
   }).sort((x,y)=>Math.max(y.aDamage,y.bDamage)-Math.max(x.aDamage,x.bDamage)||x.id-y.id);
-  const notes=compareHitPatterns(ap,bp,skills);
+  const patternFindings:PatternFinding[]=[];
+  const notes=compareHitPatterns(ap,bp,skills,patternFindings);
   const rotationNoteCount=notes.length;
   const ac=a.context,bc=b.context;
   const {supported,hitFindings}=compareHitStrength(a,b,skills,rotationNoteCount>0);
-  const rotationTakeaway = 'Compare the damage patterns in both directions; a higher score does not automatically mean a better rotation.';
+  const rotationTakeaway = 'Explore the patterns in both directions — each player can offer useful ideas for your next run.';
   const conditions=compareConditions(ac,bc),material=conditions.filter(c=>c.significant);
-  if(rotationNoteCount&&!hitFindings.length)return {skills,notes,focus:'rotation',conditions,takeaway:rotationTakeaway};
+  if(rotationNoteCount&&!hitFindings.length)return {skills,notes,focus:'rotation',conditions,patternFindings,takeaway:rotationTakeaway};
   const sameTarget=!!ac&&!!bc&&ac.targets.length===1&&bc.targets.length===1&&ac.targets[0].raceId>0&&ac.targets[0].raceId===bc.targets[0].raceId;
   // In a reconstructed context, absent conditions count as zero coverage.
   const hasContext=!!ac&&!!bc;
@@ -185,7 +190,7 @@ function comparePreparedPair(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer):Pair
     else {secondaryFocus='damage';if(!sameTarget)notes.push('Different or unknown boss targets.');}
   }
   notes.push(...hitFindings.map(h=>h.note));
-  if(rotationNoteCount)return {skills,notes,focus:'rotation',conditions,rotationNoteCount,secondaryFocus,takeaway:rotationTakeaway};
+  if(rotationNoteCount)return {skills,notes,focus:'rotation',conditions,patternFindings,rotationNoteCount,secondaryFocus,takeaway:rotationTakeaway};
   if(secondaryFocus){
     const coverage=(side:'a'|'b',p:ComparisonPlayer)=>p.damage>0&&skills.reduce((sum,s)=>sum+(s.aHits>0&&s.bHits>0?(side==='a'?s.aDamage:s.bDamage):0),0)>=0.75*p.damage;
     const similarHits=skills.reduce((sum,s)=>sum+Math.min(s.aHits,s.bHits),0)>=3&&coverage('a',a)&&coverage('b',b);
@@ -193,7 +198,7 @@ function comparePreparedPair(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer):Pair
     const strongerSide=lower===a?'b':lower===b?'a':null;
     const strengthGap=!!strongerSide&&supported.some(h=>h.side===strongerSide&&h.ratio>=1.2);
     const takeaway=similarHits&&lower&&strengthGap
-      ? `${lower.name} had a similar damaging skill mix and hit frequency. The hit-strength gap is not a reason to assume a worse rotation.`
+      ? `${lower.name} had a similar damaging skill mix and hit frequency. Explore these shared patterns and the recorded hit-strength differences for ideas for the next run.`
       : undefined;
     return {skills,notes,focus:secondaryFocus,conditions,takeaway};
   }
@@ -207,7 +212,7 @@ function comparePreparedPair(ap:PreparedBurstPlayer,bp:PreparedBurstPlayer):Pair
 }
 
 function compareWithSegments(a:PreparedBurstPlayer,b:PreparedBurstPlayer):PairAnalysis {
-  return {...comparePreparedPair(a,b),segments:matchSegments(a.segments,b.segments)};
+  return {...comparePreparedPair(a,b),segments:matchSegments(a.segments,b.segments),peak:{a:a.segments.peak,b:b.segments.peak}};
 }
 export function compareBurstPair(a:ComparisonPlayer,b:ComparisonPlayer):PairAnalysis{return compareWithSegments(prepareBurstAnalysis(a),prepareBurstAnalysis(b));}
 /** Export path: exactly one player preprocessing pass per selected player. */
@@ -224,5 +229,6 @@ export function buildBurstAnalysis(players:ComparisonPlayer[],mixed=false){
   const prepared=players.map(prepareBurstAnalysis);
   const pairs=prepared.flatMap((a,i)=>prepared.slice(i+1).map((b,j)=>({a:i,b:i+j+1,...compareWithSegments(a,b)})));
   return {pairs,trends:sharedPreparedSequences(prepared),
+    patternEvidence:prepared.map(p=>({firstHits:[...p.firstHits],occurrences:[...p.occurrences]})),
     sequenceEvidence:prepared.map(p=>[...p.sequences].map(([key,gaps])=>({skills:key.split(',').map(Number),gaps})))};
 }

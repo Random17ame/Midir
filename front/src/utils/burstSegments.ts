@@ -3,20 +3,22 @@ import { isExcludedBurstSkill } from './burstLeaderboard';
 
 // A fixed-resolution search keeps dense multi-hit skills from dominating the
 // alignment and bounds pairwise work independently of raw hit count.
-const STEP=500, BIN=1000, LENGTH=10000, WINDOW=30000, BINS=LENGTH/BIN;
+const STEP=500, BIN=1000, LENGTH=10000, BINS=LENGTH/BIN;
 export interface SegmentBin { skills:{id:number;hits:number}[]; hits:number; damage:number }
 export interface BurstSegment {startMs:number;endMs:number;bins:SegmentBin[];hits:number;damage:number;observations:number}
 export interface SegmentMatch {a:BurstSegment;b:BurstSegment;matched:number}
 interface Bucket extends SegmentBin { ids:number[] }
-export interface PreparedSegments {buckets:Bucket[];windows:BurstSegment[]}
+export interface PreparedSegments {buckets:Bucket[];windows:BurstSegment[]; peak:BurstSegment}
 
 /** Reuse half-second aggregates to construct all half-open 1s buckets. A
  * skill appearing several times in a bucket counts once for similarity, but
  * every scored hit contributes to the displayed count and damage. */
-export function prepareSegments(events:ComparisonEvent[]):PreparedSegments {
+export function prepareSegments(events:ComparisonEvent[], WINDOW=30000):PreparedSegments {
   const half=Array.from({length:WINDOW/STEP},()=>({skills:new Map<number,number>(),hits:0,damage:0}));
+  const eligible:ComparisonEvent[]=[];
   for(const e of events){
     if(e.kind!=='hit'||e.excluded||isExcludedBurstSkill(e.skillId)||!Number.isFinite(e.t)||e.t<0||e.t>=WINDOW||!Number.isFinite(e.skillId)||!Number.isFinite(e.damage)||e.damage!<=0)continue;
+    eligible.push(e);
     const b=half[Math.floor(e.t/STEP)];b.hits++;b.damage+=e.damage!;b.skills.set(e.skillId,(b.skills.get(e.skillId)||0)+1);
   }
   const buckets:Bucket[]=half.slice(0,-1).map((a,i)=>{
@@ -28,7 +30,23 @@ export function prepareSegments(events:ComparisonEvent[]):PreparedSegments {
     const selected=Array.from({length:BINS},(_,j)=>buckets[i+j*BIN/STEP]);
     return {startMs:i*STEP,endMs:i*STEP+LENGTH,bins:selected.map(({skills,hits,damage})=>({skills,hits,damage})),hits:selected.reduce((n,b)=>n+b.hits,0),damage:selected.reduce((n,b)=>n+b.damage,0),observations:selected.reduce((n,b)=>n+b.ids.length,0)};
   });
-  return {buckets,windows};
+  // Exact peak search, independent of the half-second alignment grid.
+  // Any optimal half-open window can start at its first hit or the last
+  // permitted start (20s). Keep earliest candidate on equal totals.
+  eligible.sort((a,b)=>a.t-b.t);
+  let left=0,right=0,total=0,best=-1,start=0;
+  const starts=[...new Set([0,...eligible.map(e=>Math.min(e.t,WINDOW-LENGTH)),WINDOW-LENGTH])];
+  for(const t of starts){
+    while(left<right&&eligible[left].t<t)total-=eligible[left++].damage!;
+    if(left===right){while(right<eligible.length&&eligible[right].t<t)right++;left=right;total=0;}
+    while(right<eligible.length&&eligible[right].t<t+LENGTH)total+=eligible[right++].damage!;
+    if(total>best){best=total;start=t;}
+  }
+  const exact=Array.from({length:BINS},()=>({skills:new Map<number,number>(),hits:0,damage:0}));
+  for(const e of eligible)if(e.t>=start&&e.t<start+LENGTH){const b=exact[Math.floor((e.t-start)/BIN)];b.hits++;b.damage+=e.damage!;b.skills.set(e.skillId,(b.skills.get(e.skillId)||0)+1);}
+  const bins=exact.map(b=>({skills:[...b.skills].sort((a,b)=>a[0]-b[0]).map(([id,hits])=>({id,hits})),hits:b.hits,damage:b.damage}));
+  const peak={startMs:start,endMs:start+LENGTH,bins,hits:bins.reduce((n,b)=>n+b.hits,0),damage:bins.reduce((n,b)=>n+b.damage,0),observations:bins.reduce((n,b)=>n+b.skills.filter(s=>s.id>0).length,0)};
+  return {buckets,windows,peak};
 }
 function intersection(a:number[],b:number[]):number {
   let i=0,j=0,n=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){n++;i++;j++;}else if(a[i]<b[j])i++;else j++;}return n;

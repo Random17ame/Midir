@@ -19,9 +19,11 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func sessionRouter(sm *SessionManager) http.Handler {
+func sessionRouter(sm *SessionManager, pub *eventPublisher) http.Handler {
 	r := chi.NewRouter()
-	r.Get("/", handleGetSessions(sm))
+	allowed := func() bool { return leaderboardUpdateReason(pub, sm) == "" }
+	r.Get("/", handleGetSessions(sm, allowed))
+	r.Get("/catalog", handleSessionCatalog(sm, allowed))
 	r.Get("/history", handlePersonalBestHistory(sm))
 	r.Get("/history/summary", handlePersonalBestHistorySummary(sm))
 	r.Post("/history/pick-folder", handlePersonalBestPickFolder())
@@ -38,14 +40,26 @@ func sessionRouter(sm *SessionManager) http.Handler {
 	return r
 }
 
-func handleGetSessions(sm *SessionManager) http.HandlerFunc {
+func handleGetSessions(sm *SessionManager, allowed func() bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		sessions, err := sm.GetAllSessions()
+		result, err := sm.readSessionCatalog(r.Context(), allowed, false)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to get sessions: "+err.Error())
 			return
 		}
-		respondWithJSON(w, http.StatusOK, sessions)
+		w.Header().Set("Cache-Control", "no-store")
+		respondWithJSON(w, http.StatusOK, result.Sessions)
+	}
+}
+func handleSessionCatalog(sm *SessionManager, allowed func() bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		result, err := sm.readSessionCatalog(r.Context(), allowed, true)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to get session catalog: "+err.Error())
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		respondWithJSON(w, http.StatusOK, result)
 	}
 }
 

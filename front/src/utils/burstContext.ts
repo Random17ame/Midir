@@ -1,5 +1,5 @@
 import type { PlayerStats, FightSummary, ConditionStats } from '@/protocols';
-import { BURST_WINDOW_MS, type AssignedHit } from './burstLeaderboard';
+import { BURST_WINDOW_MS, type BurstDuration, type AssignedHit } from './burstLeaderboard';
 import { relevantPlayerCondition, relevantTargetCondition, canonicalBurstTargetCondition, BURST_CONDITION_GROUPS } from './burstConditions';
 
 import { SONGS, readMusicMetrics } from './musicStrength';
@@ -22,8 +22,8 @@ function unionMs(intervals:[number,number][]):number {
 }
 
 /** Window-clipped music evidence. Ambiguous overlapping values are not averaged. */
-export function burstContext(p:PlayerStats, summary:FightSummary, hits:AssignedHit[], start:number, conditionNames:Record<number,string>={}):BurstContext {
-  const end = Math.min(start+BURST_WINDOW_MS,hits[0].encounterEndMs+1);
+export function burstContext(p:PlayerStats, summary:FightSummary, hits:AssignedHit[], start:number, conditionNames:Record<number,string>={}, duration: BurstDuration = BURST_WINDOW_MS):BurstContext {
+  const end = Math.min(start+duration,hits[0].encounterEndMs+1);
   const observedMs = Math.max(0,end-start);
   const targets = new Map<number,{raceId:number;name:string;hits:number}>();
   for(const h of hits){

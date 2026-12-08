@@ -10,8 +10,12 @@
       <div ref="headerRef">
         <v-list-item>
           <v-list-item-title class="text-h6"> Sessions </v-list-item-title>
+          <template #append>
+            <v-btn icon="mdi-refresh" size="small" variant="text" :loading="catalogLoading" title="Refresh sessions" aria-label="Refresh sessions" @click="fetchSessions" />
+          </template>
         </v-list-item>
 
+        <div v-if="catalogMessage" class="px-3 pb-2 text-caption text-medium-emphasis" role="status">{{ catalogMessage }}</div>
         <div class="px-3 pb-2">
           <v-text-field
             v-model="searchQuery"
@@ -293,7 +297,7 @@
 
 <script lang="ts">
 import { defineComponent, onMounted, onUnmounted, inject, reactive, ref, watch } from "vue";
-import { getSessions, getSessionSummary, renameSession, deleteSession, revealSessionFile, migrateSession, migrateAllSessions } from "@/apicall";
+import { getSessionCatalog, getSessionSummary, renameSession, deleteSession, revealSessionFile, migrateSession, migrateAllSessions } from "@/apicall";
 import { sessions, activeSessionId, isNavDrawerOpen, pendingSessionSave, fightSummary, condNameMap, liveFavoriteConditions, liveHiddenConditions, toggleLiveConditionPref } from "@/store";
 import { Session } from "@/types";
 import { EntityState, ActiveCondition } from "@/protocols";
@@ -522,12 +526,34 @@ export default defineComponent({
     });
     // --------------------
 
+    const catalogLoading = ref(false);
+    const catalogMessage = ref("");
+    let catalogRequest = 0;
+    let catalogRetry: ReturnType<typeof setTimeout> | undefined;
+    let catalogDisposed = false;
     const fetchSessions = async () => {
+      const request = ++catalogRequest;
+      clearTimeout(catalogRetry);
+      catalogLoading.value = true;
+      const initial = sessions.value;
       try {
-        sessions.value = await getSessions();
+        const result = await getSessionCatalog();
+        if (catalogDisposed || request !== catalogRequest) return;
+        // A save may have inserted a new row while the request was in flight.
+        // Do not overwrite newer local state or an existing list with a stale snapshot.
+        if (sessions.value === initial && (result.state !== "stale" || !sessions.value.length)) {
+          sessions.value = result.sessions || [];
+        }
+        catalogMessage.value = result.message || "";
+        if (result.state === "stale" || result.state === "deferred") {
+          catalogRetry = setTimeout(fetchSessions, 10000);
+        }
       } catch (e) {
+        if (catalogDisposed || request !== catalogRequest) return;
         console.error("Failed to fetch sessions:", e);
-        alert("Could not fetch sessions from the backend.");
+        catalogMessage.value = "Could not refresh sessions. Use the refresh button to retry.";
+      } finally {
+        if (request === catalogRequest) catalogLoading.value = false;
       }
     };
 
@@ -652,6 +678,10 @@ export default defineComponent({
     onMounted(fetchSessions);
 
     appEvent.value.addEventListener("refresh-sessions", fetchSessions);
+    onUnmounted(() => {
+      catalogDisposed = true; ++catalogRequest; clearTimeout(catalogRetry);
+      appEvent.value.removeEventListener("refresh-sessions", fetchSessions);
+    });
 
 
     const formatDuration = (seconds: number) => {
@@ -683,7 +713,7 @@ export default defineComponent({
     };
 
     return {
-      sessions,
+      sessions, catalogLoading, catalogMessage, fetchSessions,
       pendingSessionSave,
       selectedTargetId,
       exportDialog, openExport, saveExport, batchDialog, batchChoices, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,

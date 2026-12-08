@@ -3,18 +3,27 @@
     <div class="d-flex flex-wrap align-center ga-3 mb-5">
       <div>
         <div class="text-h5 font-weight-bold">Personal Bests</div>
-        <div class="text-caption text-medium-emphasis">Best 30-second boss burst · Saved sessions</div>
+        <div class="text-caption text-medium-emphasis">Independent 10s / 30s / 60s boss records · Saved sessions</div>
       </div>
       <v-spacer />
       <v-btn size="small" color="primary" variant="tonal" prepend-icon="mdi-file-export-outline"
-        :disabled="scanning || exporting || rangeFailures > 0 || !comparedRecords.length" :loading="exporting"
-        @click="exportComparison">Export Comparison ({{ comparedRecords.length }})</v-btn>
-      <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" :disabled="!!activeRange || exporting" :loading="scanning && !rangeScanning"
-        @click="scanNewSessions">Update Leaderboards</v-btn>
-      <v-btn size="small" variant="text" :disabled="scanning || exporting || !!activeRange" @click="rebuildIndex"
-        title="Re-read all saved sessions and rebuild the local leaderboard">Rebuild</v-btn>
+        :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !comparedRecords.length" :loading="exporting"
+        @click="exportComparison">{{ comparedRecords.length === 1 ? 'Export Personal Bests' : `Export Comparison (${comparedRecords.length})` }}</v-btn>
+      <span class="operation-tooltip" :title="primaryUpdateReason" :tabindex="primaryUpdateReason ? 0 : undefined">
+        <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" :disabled="!!primaryUpdateReason" :loading="scanning && !rangeScanning"
+          @click="scanNewSessions">Update Leaderboards</v-btn>
+      </span>
+      <span class="operation-tooltip" :title="primaryUpdateReason || 'Re-read all saved sessions and rebuild the leaderboard atomically'" :tabindex="primaryUpdateReason ? 0 : undefined">
+        <v-btn size="small" variant="text" :disabled="!!primaryUpdateReason" @click="rebuildIndex">Rebuild</v-btn>
+      </span>
+      <v-btn v-if="scanning && !recoveryRunning" size="small" variant="text" :disabled="cancelRequested" @click="cancelOperation">{{ cancelRequested ? 'Stopping…' : 'Cancel' }}</v-btn>
+      <span v-if="databaseStatus?.recoveryAvailable" class="operation-tooltip" :title="recoveryReason" :tabindex="recoveryReason ? 0 : undefined">
+        <v-btn size="small" color="warning" variant="tonal" :disabled="!!recoveryReason" @click="recoverDatabase">Recover Leaderboard</v-btn>
+      </span>
     </div>
 
+    <div v-if="updateReason && !scanning && !exporting" class="text-caption text-medium-emphasis mb-3" role="status">{{ updateReason }}</div>
+    <div v-if="migrationPending" class="text-caption text-medium-emphasis mb-3">Existing browser records will be checked and migrated on Update Leaderboards.</div>
     <v-card class="mb-4 pa-3" variant="outlined" rounded="lg">
       <div class="d-flex align-center flex-wrap ga-2">
         <div class="font-weight-medium">Historical date range</div>
@@ -22,15 +31,17 @@
         <v-spacer />
         <v-btn v-if="activeRange" size="small" variant="text" :disabled="scanning || exporting" @click="returnToAllTime">Back to All-time</v-btn>
       </div>
-      <div class="text-caption text-medium-emphasis mb-3">Choose either or both dates (inclusive, local recording start date). Search recalculates each player's best within the range without changing the all-time cache.</div>
+      <div class="text-caption text-medium-emphasis mb-3">Choose either or both dates (inclusive, local recording start date). Search recalculates each player's best within the range without changing the all-time database.</div>
       <div class="d-flex flex-wrap align-center ga-3">
         <v-text-field v-model="fromDate" type="date" label="From" density="compact" variant="outlined" hide-details clearable :disabled="scanning || exporting" class="range-date" />
         <v-text-field v-model="throughDate" type="date" label="Through" density="compact" variant="outlined" hide-details clearable :disabled="scanning || exporting" class="range-date" />
-        <v-btn size="small" color="secondary" variant="tonal" :loading="rangeScanning" :disabled="scanning || exporting || (!fromDate && !throughDate)" @click="searchDateRange">Search / Update Range</v-btn>
-        <v-btn v-if="activeRange" size="small" variant="tonal" :disabled="scanning || exporting || rangeFailures > 0 || !ranked.length" @click="exportRangeCsv">Export Ranking CSV</v-btn>
+        <span class="operation-tooltip" :title="updateReason" :tabindex="updateReason ? 0 : undefined">
+          <v-btn size="small" color="secondary" variant="tonal" :loading="rangeScanning" :disabled="!!updateReason || (!fromDate && !throughDate)" @click="searchDateRange">Search / Update Range</v-btn>
+        </span>
+        <v-btn v-if="activeRange" size="small" variant="tonal" :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !ranked.length" @click="exportRangeCsv">Export Ranking CSV</v-btn>
       </div>
       <div v-if="activeRange" class="text-caption mt-2">Applied: {{ burstRangeLabel(activeRange) }}<span v-if="rangeDirty"> · Dates edited; search to apply changes.</span></div>
-      <div v-if="rangeFailures" class="text-caption text-warning mt-1">Incomplete range: {{ rangeFailures }} recording(s) could not be read. Search again before exporting.</div>
+      <div v-if="rangeFailures" class="text-caption text-warning mt-1">Range is incomplete or no longer current. Search again before exporting.</div>
     </v-card>
 
     <v-btn-toggle v-model="timeShiftCategory" mandatory density="compact" color="primary" class="mb-3" :disabled="scanning || exporting">
@@ -64,7 +75,7 @@
       <v-progress-linear v-if="exporting" :indeterminate="exportTotal === 0" :model-value="exportProgressPercent"
         height="5" color="secondary" :aria-label="`Prepared ${exportCompleted} of ${exportTotal} saved recordings`" />
       <div v-if="exporting" class="text-caption text-medium-emphasis px-4 py-2" role="status" aria-live="polite">
-        Preparing comparison · {{ exportCompleted }} / {{ exportTotal }} recordings
+        Preparing export · {{ exportCompleted }} / {{ exportTotal }} recordings
       </div>
       <v-progress-linear v-if="scanning" :indeterminate="discovering" :model-value="progressPercent"
         height="5" color="primary" :aria-label="discovering ? (rangeScanning ? 'Finding range sessions' : 'Finding new sessions') : `Processed ${completed} of ${toProcess} sessions`" />
@@ -82,61 +93,56 @@
           <th class="select-col"><span class="sr-only">Compare</span></th>
           <th class="rank-col">#</th>
           <th>Character</th>
-          <th class="text-right">30s Damage</th>
-          <th class="text-right d-none d-sm-table-cell">30s DPS</th>
+          <th v-for="duration in BURST_DURATIONS" :key="duration" class="text-right duration-col" :aria-sort="sortDuration === duration ? 'descending' : 'none'"><button type="button" class="duration-sort" :disabled="scanning || exporting" @click="changeSortDuration(duration)">{{ duration / 1000 }}s{{ sortDuration === duration ? ' ↓' : '' }}</button></th>
           <th class="d-none d-md-table-cell">Session</th>
           <th class="d-none d-sm-table-cell">Recorded</th>
         </tr></thead>
         <tbody>
-          <tr v-for="(record, i) in ranked" :key="record.playerKey">
+          <tr v-for="record in ranked" :key="record.playerKey">
             <td class="select-col"><v-checkbox-btn density="compact" color="primary"
               :model-value="isCompared(record.playerKey)" :disabled="scanning || exporting || (!isCompared(record.playerKey) && comparedRecords.length >= MAX_COMPARISON_PLAYERS)"
               :aria-label="`Compare ${record.playerName}`" @update:model-value="toggleCompared(record.playerKey, !!$event)" /></td>
-            <td class="text-medium-emphasis">{{ i + 1 }}</td>
+            <td class="text-medium-emphasis">{{ ranksByDuration.get(sortDuration)?.get(record.playerKey) ?? '—' }}</td>
             <td class="font-weight-medium">{{ record.playerName }}
-              <div v-if="selectedArcana.name === MIXED_BURST_BOARD" class="text-caption d-flex align-center ga-1" :style="{ color: arcanaByName.get(record.arcanaName)?.color }">
-                <img v-if="arcanaByName.get(record.arcanaName)?.icon" :src="arcanaByName.get(record.arcanaName)?.icon" width="18" height="18" alt="" />{{ record.arcanaName }}
+              <div v-if="recordFor(record.playerKey, sortDuration)" class="text-caption text-medium-emphasis d-sm-none">{{ formatSessionDate(record) }}</div>
+            </td>
+            <td v-for="duration in BURST_DURATIONS" :key="duration" class="text-right font-weight-bold duration-col" :style="{ color: arcanaByName.get(recordFor(record.playerKey, duration)?.arcanaName || '')?.color }"
+              :title="durationTitle(record.playerKey, duration)">
+              {{ recordFor(record.playerKey, duration) ? formatNumber(recordFor(record.playerKey, duration)!.damage) : '—' }}
+              <div v-if="selectedArcana.name === MIXED_BURST_BOARD && recordFor(record.playerKey, duration)" class="text-caption duration-arcana" :title="recordFor(record.playerKey, duration)!.arcanaName">
+                <img v-if="arcanaByName.get(recordFor(record.playerKey, duration)!.arcanaName)?.icon" :src="arcanaByName.get(recordFor(record.playerKey, duration)!.arcanaName)?.icon" width="16" height="16" alt="" />{{ recordFor(record.playerKey, duration)!.arcanaName.split(' ').map(word => word[0]).join('') }}
               </div>
-              <div class="text-caption text-medium-emphasis d-sm-none">{{ formatSessionDate(record) }}</div>
             </td>
-            <td class="text-right font-weight-bold" :style="{ color: arcanaByName.get(record.arcanaName)?.color }"
-              :title="`${formatNumber(record.damage)} damage · ${record.hits} observed hits · ${formatTimestamp(record.startMs)}`">
-              {{ formatNumber(record.damage) }}
-            </td>
-            <td class="text-right d-none d-sm-table-cell">{{ formatNumber(Math.round(record.damage / 30)) }}</td>
             <td class="text-medium-emphasis text-truncate session-col d-none d-md-table-cell"
-              :title="`${latestSessionName(record)} · Burst ${formatTimestamp(record.startMs)}`">{{ latestSessionName(record) }}</td>
-            <td class="text-medium-emphasis d-none d-sm-table-cell" :title="sessionDateDescription(record)">{{ formatSessionDate(record) }}</td>
+              :title="recordFor(record.playerKey,sortDuration) ? `${latestSessionName(record)} · Burst ${formatTimestamp(record.startMs)}` : 'No eligible record'">{{ recordFor(record.playerKey, sortDuration) ? latestSessionName(record) : '—' }}</td>
+            <td class="text-medium-emphasis d-none d-sm-table-cell" :title="recordFor(record.playerKey,sortDuration) ? sessionDateDescription(record) : 'No eligible record'">{{ recordFor(record.playerKey, sortDuration) ? formatSessionDate(record) : '—' }}</td>
           </tr>
         </tbody>
       </v-table>
       <div v-else class="text-medium-emphasis text-body-2 px-4 py-8 text-center">
-        {{ scanning ? 'Processing recorded bursts…' : activeRange ? 'No eligible records in the selected date range.' : 'No records indexed yet. Select Update Leaderboards to scan saved sessions.' }}
+        {{ !databaseStatus?.storageAvailable ? 'Leaderboard storage unavailable or awaiting connection.' : rankingLoading ? 'Loading stored rankings…' : scanning ? 'Processing recorded bursts…' : activeRange ? 'No eligible records in the selected date range.' : 'No records indexed yet. Select Update Leaderboards to scan saved sessions.' }}
       </div>
     </v-card>
     <div class="text-caption text-medium-emphasis mt-3">
-      Compare up to {{ MAX_COMPARISON_PLAYERS }} players · First five selected by default · Export loads winning recordings only when requested.
+      Compare up to {{ MAX_COMPARISON_PLAYERS }} players · Select one for their top five recordings per duration · First five players selected by default.
     </div>
     <div class="text-caption text-medium-emphasis mt-1">
-      {{ indexedCount }} saved {{ indexedCount === 1 ? 'session' : 'sessions' }} indexed · Only hits on recognized boss entities count; hit counts are not casts.
-      Only explicit updates, range searches or exports read saved session files; opening this page never scans recordings.
+      {{ indexedCount }} saved {{ indexedCount === 1 ? 'session' : 'sessions' }} indexed in SQLite · Only hits on recognized boss entities count; hit counts are not casts.
+      Only explicit updates, range searches or exports read saved session files; opening this page queries stored rankings only.
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import type { TimeShiftCategory } from '@/utils/timeShiftEvidence';
 import { getSessions, getSessionSummary } from '@/apicall';
 import { listArcanaIdentities } from '@/utils/arcanaEncounter';
 import { skillNameMap, condNameMap } from '@/store';
-import { prepareBurstComparison, downloadBurstComparisonHTML, BurstRecordMismatchError, type ComparisonPlayer } from '@/utils/burstComparisonExport';
-import {
-  BURST_INDEX_KEY, MIXED_BURST_BOARD, burstSessionSignature, computeSessionBursts,
-  loadBurstIndex, newBurstIndex, rankBurstRecords, retainAvailableBurstSessions,
-  type BurstIndex, type BurstRecord
-} from '@/utils/burstLeaderboard';
-import { buildBurstRangeIndex, resolveBurstDateRange, burstRangeLabel, burstRangeFilename, buildBurstRangeCsv, sessionsInBurstRange, type ResolvedBurstDateRange } from '@/utils/burstDateRange';
+import { prepareBurstComparison, downloadBurstComparisonHTML, loadBurstSkillIcons, BurstRecordMismatchError, type ComparisonPlayer, type ComparisonWindows } from '@/utils/burstComparisonExport';
+import { BURST_INDEX_KEY, BURST_INDEX_VERSION, BURST_DURATIONS, burstDuration, MIXED_BURST_BOARD, computeSessionBursts, type BurstRecord, type BurstDuration } from '@/utils/burstLeaderboard';
+import { resolveBurstDateRange, burstRangeLabel, burstRangeFilename, buildBurstRangeCsv, rangeSongOfTuanEvidence, type ResolvedBurstDateRange } from '@/utils/burstDateRange';
+import { BurstDatabaseClient, databaseUpdateReason, runDatabaseUpdate, verifyDatabaseExportSources, personalComparisonHistory, type DatabaseStatus, type DatabaseRankings, type DatabaseWinner, type DatabaseMode } from '@/utils/burstDatabaseClient';
 
 const arcanaIdentities = listArcanaIdentities();
 const arcanas = [...arcanaIdentities, { name: MIXED_BURST_BOARD, color: '#a8bdd6', icon: '' }];
@@ -144,18 +150,28 @@ const arcanaByName = new Map(arcanaIdentities.map(a => [a.name, a]));
 const selectedIndex = ref(0);
 const timeShiftCategory = ref<TimeShiftCategory>('without-time-shift');
 const selectedArcana = computed(() => arcanas[selectedIndex.value] || arcanas[0]);
-const ledger = ref<BurstIndex>(readIndex());
-const knownSessionNames = ref<Record<string, string>>({});
+const client = new BurstDatabaseClient();
+const databaseStatus = shallowRef<DatabaseStatus | null>(null);
+const snapshot = shallowRef<DatabaseRankings | null>(null);
+const rankingLoading = ref(false);
 const fromDate = ref<string | null>('');
 const throughDate = ref<string | null>('');
 const activeRange = ref<ResolvedBurstDateRange | null>(null);
-const rangeLedger = ref<BurstIndex | null>(null);
+const rangeToken = ref('');
+const rangeCount = ref(0);
 const rangeFailures = ref(0);
 const rangeScanning = ref(false);
 const rangeDirty = computed(() => !!activeRange.value && ((fromDate.value || '') !== activeRange.value.from || (throughDate.value || '') !== activeRange.value.through));
-const displayedLedger = computed(() => activeRange.value && rangeLedger.value ? rangeLedger.value : ledger.value);
-const ranked = computed(() => selectedArcana.value ? rankBurstRecords(displayedLedger.value, selectedArcana.value.name, timeShiftCategory.value) : []);
-const indexedCount = computed(() => Object.keys(displayedLedger.value.sessions).length);
+const sortDuration = ref<BurstDuration>(30_000);
+const recordsByDuration = computed(() => new Map(BURST_DURATIONS.map(duration => [duration, snapshot.value?.windows[String(duration/1000) as '10'|'30'|'60'] || []])));
+const recordsByPlayer = computed(() => new Map(BURST_DURATIONS.map(duration => [duration, new Map(recordsByDuration.value.get(duration)!.map(record=>[record.playerKey,record]))])));
+const ranksByDuration = computed(() => new Map(BURST_DURATIONS.map(duration => [duration, new Map(recordsByDuration.value.get(duration)!.map((record,i)=>[record.playerKey,i+1]))])));
+function recordFor(key:string,duration:BurstDuration):DatabaseWinner|undefined { return recordsByPlayer.value.get(duration)?.get(key); }
+function durationTitle(key:string,duration:BurstDuration):string {
+  const r=recordFor(key,duration);return r ? `${r.arcanaName} · ${formatNumber(r.damage)} damage · ${formatNumber(Math.round(r.damage/(duration/1000)))} DPS · ${r.hits} hits · ${latestSessionName(r)} · ${formatTimestamp(r.startMs)}` : 'No eligible record for this duration';
+}
+const ranked = computed(() => [...new Map([sortDuration.value,...BURST_DURATIONS.filter(d=>d!==sortDuration.value)].flatMap(d=>recordsByDuration.value.get(d)!).map(r=>[r.playerKey, r])).keys()].map(key=>recordFor(key,sortDuration.value) || recordFor(key,30_000) || recordFor(key,10_000) || recordFor(key,60_000)!));
+const indexedCount = computed(() => activeRange.value ? rangeCount.value : databaseStatus.value?.indexedRecordings ?? 0);
 const MAX_COMPARISON_PLAYERS = 8;
 const comparedKeys = ref<string[]>([]);
 const selectionTouched = ref(false);
@@ -166,6 +182,12 @@ const comparedRecords = computed(() => {
 });
 function resetComparisonSelection(): void { comparedKeys.value = []; selectionTouched.value = false; }
 watch([selectedIndex,timeShiftCategory], resetComparisonSelection);
+function changeSortDuration(duration:BurstDuration):void {
+  if (scanning.value || exporting.value || rankingLoading.value || duration===sortDuration.value) return;
+  // Sorting never changes who is selected. Subsequent user actions can edit it.
+  comparedKeys.value=comparedRecords.value.map(r=>r.playerKey);selectionTouched.value=true;
+  sortDuration.value=duration;
+}
 function isCompared(key: string): boolean { return comparedRecords.value.some(r => r.playerKey === key); }
 function toggleCompared(key: string, checked: boolean): void {
   if (scanning.value || exporting.value) return;
@@ -190,65 +212,178 @@ const errorMessage = ref('');
 let isUnmounted = false;
 let runId = 0;
 
-function readIndex(): BurstIndex {
-  try { return loadBurstIndex(localStorage.getItem(BURST_INDEX_KEY)); }
-  catch { return newBurstIndex(); }
-}
-function persistIndex(): void {
-  try { localStorage.setItem(BURST_INDEX_KEY, JSON.stringify(ledger.value)); }
-  catch { errorMessage.value = 'Local cache could not be saved. Records will be rescanned next time.'; }
+const cancelRequested = ref(false);
+const recoveryRunning = ref(false);
+const migrationPending = computed(() => databaseStatus.value?.storageAvailable && databaseStatus.value.revision === 0 && !!readBrowserIndex());
+const updateReason = computed(() => scanning.value ? 'A leaderboard operation is in progress.' : exporting.value ? 'Wait for the export to finish.' : rankingLoading.value ? 'Wait for stored rankings to load.' : databaseUpdateReason(databaseStatus.value));
+const primaryUpdateReason = computed(() => activeRange.value ? 'Return to All-time before updating the primary leaderboard.' : updateReason.value);
+const recoveryReason = computed(() => scanning.value || exporting.value ? 'Wait for the current operation to finish.' : databaseStatus.value?.liveSessionReason || (!databaseStatus.value?.recoveryAvailable ? 'Recovery is unavailable.' : ''));
+let queryId = 0;
+let statusRequest = 0;
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+const rangeRejectedIds = new Set<string>();
+const primaryRejectedIds = new Set<string>();
+function readBrowserIndex(): string | null {
+  try { return localStorage.getItem(BURST_INDEX_KEY); } catch { return null; }
 }
 function formatNumber(n: number): string { return n.toLocaleString(); }
 function formatTimestamp(n: number): string { return new Date(n).toLocaleString(); }
-// The cache predates sessionStartMs: recover the saved recording's original
-// start time from its existing signature without rereading any session.
-function recordedSessionMs(record: BurstRecord): number | null {
-  if (Number.isFinite(record.sessionStartMs) && (record.sessionStartMs || 0) > 0) return record.sessionStartMs!;
-  try {
-    const signature = ledger.value.sessions[record.sessionId]?.signature;
-    const seconds = signature ? Number(JSON.parse(signature)?.[1]) : NaN;
-    if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
-  } catch { /* Historical non-JSON session signature. */ }
-  return null;
+function recordedSessionMs(record: DatabaseWinner): number | null {
+  return Number.isFinite(record.recordingStartMs) && record.recordingStartMs > 0 ? record.recordingStartMs : record.sessionStartMs ?? null;
 }
-function formatSessionDate(record: BurstRecord): string {
+function formatSessionDate(record: DatabaseWinner): string {
   const ms = recordedSessionMs(record);
   return ms === null ? '—' : new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
-function sessionDateDescription(record: BurstRecord): string {
+function sessionDateDescription(record: DatabaseWinner): string {
   const ms = recordedSessionMs(record);
   return ms === null ? 'Original recording date unavailable' : 'Recording started: ' + formatTimestamp(ms);
 }
-function latestSessionName(record: BurstRecord): string {
-  return activeRange.value ? record.sessionName : knownSessionNames.value[record.sessionId] || record.sessionName;
+function latestSessionName(record: BurstRecord): string { return record.sessionName; }
+function invalidateRankings(): void { queryId++; snapshot.value = null; rankingLoading.value = false; }
+function compatibleStatus(status: DatabaseStatus): boolean {
+  return status.storageAvailable && status.schemaVersion === 1 && status.scoringVersion === BURST_INDEX_VERSION;
 }
-function refreshLedger(): void {
-  ledger.value = { version: ledger.value.version, sessions: { ...ledger.value.sessions } };
+async function refreshRankings(): Promise<void> {
+  const id = ++queryId;
+  const scope = {arcana:selectedArcana.value.name, category:timeShiftCategory.value, ...(activeRange.value ? {range:rangeToken.value} : {})};
+  snapshot.value = null; rankingLoading.value = true;
+  try {
+    const result = await client.rankings(scope);
+    if (isUnmounted || id !== queryId) return;
+    snapshot.value = result;
+  } catch (error) {
+    if (isUnmounted || id !== queryId) return;
+    if (scope.range) rangeFailures.value = 1;
+    errorMessage.value = error instanceof Error ? error.message : 'Unable to retrieve stored rankings.';
+  } finally { if (!isUnmounted && id === queryId) rankingLoading.value = false; }
+}
+async function refreshStatus(refresh = false): Promise<void> {
+  const id = ++statusRequest;
+  try {
+    const status = await client.status();
+    if (isUnmounted || id !== statusRequest) return;
+    databaseStatus.value = status;
+    if (!compatibleStatus(status)) { invalidateRankings(); return; }
+    if (!scanning.value && !exporting.value && !rankingLoading.value && !activeRange.value && (refresh || !snapshot.value || snapshot.value.revision !== status.revision)) await refreshRankings();
+  } catch (error) {
+    if (isUnmounted || id !== statusRequest) return;
+    databaseStatus.value = null; invalidateRankings();
+    errorMessage.value = error instanceof Error ? error.message : 'Leaderboard service is unavailable.';
+  }
+}
+async function poll(): Promise<void> {
+  if (isUnmounted) return;
+  if (!scanning.value && !exporting.value) await refreshStatus();
+  if (!isUnmounted) pollTimer = setTimeout(() => { void poll(); }, 2000);
+}
+watch([selectedIndex,timeShiftCategory], () => {
+  invalidateRankings();
+  if (databaseStatus.value && compatibleStatus(databaseStatus.value)) void refreshRankings();
+});
+function cancelOperation(): void { cancelRequested.value = true; }
+async function releaseRange(token: string): Promise<void> { if (token) try { await client.closeRange(token); } catch { /* expired/replaced; server owns cleanup */ } }
+function setProgress(done:number,total:number,name:string): void { completed.value=done;toProcess.value=total;currentSession.value=name;discovering.value=false; }
+async function performOperation(mode:DatabaseMode, range?:ResolvedBurstDateRange, rawBrowserIndex?:string|null): Promise<void> {
+  if (updateReason.value) return;
+  // Preserve the selected character keys across refreshes, not transient row indices.
+  const selection = selectionTouched.value ? [...comparedKeys.value] : null;
+  scanning.value=true; rangeScanning.value=mode==='range'; discovering.value=true;
+  cancelRequested.value=false; statusMessage.value=''; errorMessage.value=''; completed.value=0;toProcess.value=0;currentSession.value='';
+  const token=++runId; ++statusRequest;
+  const cancelled=()=>isUnmounted||token!==runId||cancelRequested.value;
+  let finishedRange='';
+  try {
+    const result=await runDatabaseUpdate(client,{
+      mode,range,rawBrowserIndex,arcana:new Set(arcanaIdentities.map(a=>a.name)),load:getSessionSummary,
+      rescanRange:mode==='range' && rangeRejectedIds.size>0,
+      rescanRecordings:mode==='update'?[...primaryRejectedIds].slice(0,24):undefined,
+      progress:(done,total,name)=>{if(!cancelled())setProgress(done,total,name);},cancelled,
+      migrationVerified:raw=>{
+        // Never overwrite a newer tab's legacy data or remove it before all
+        // 66 board/duration lists and the catalog have been verified.
+        if(raw!==null && !cancelled()) try { if(localStorage.getItem(BURST_INDEX_KEY)===raw) localStorage.removeItem(BURST_INDEX_KEY); } catch { /* retained */ }
+      },
+    });
+    finishedRange=result.range||'';
+    if(cancelled()) return;
+    if(mode==='range') {
+      if(!range||!finishedRange)throw new Error('Missing completed historical workspace.');
+      const catalog=await client.catalog(result.revision,finishedRange);
+      if(cancelled())return;
+      activeRange.value=range;rangeToken.value=finishedRange;rangeCount.value=catalog.entries.length;rangeFailures.value=0;rangeRejectedIds.clear();
+      statusMessage.value=`${rangeCount.value} recording(s) evaluated in the temporary leaderboard.`;
+    } else {
+      if(mode==='update') for(const id of [...primaryRejectedIds].slice(0,24))primaryRejectedIds.delete(id);
+      else primaryRejectedIds.clear();
+      statusMessage.value=mode==='import'?'Browser index migrated and verified.':mode==='rebuild'?'Leaderboard rebuilt.':'Leaderboard updated.';
+    }
+    if(selection)comparedKeys.value=selection;
+  } catch(error) {
+    if(!isUnmounted) {
+      errorMessage.value=error instanceof Error?error.message:'Leaderboard operation failed.';
+      if(mode==='range' && finishedRange && activeRange.value)rangeFailures.value=1;
+    }
+  } finally {
+    if(finishedRange && (isUnmounted || rangeToken.value!==finishedRange)) await releaseRange(finishedRange);
+    if(!isUnmounted && token===runId) {
+      invalidateRankings();
+      // Keep the operation busy until the matching fresh snapshot is loaded.
+      await refreshStatus();
+      if(!isUnmounted && databaseStatus.value && compatibleStatus(databaseStatus.value)) await refreshRankings();
+      scanning.value=false;rangeScanning.value=false;discovering.value=false;currentSession.value='';cancelRequested.value=false;
+    }
+  }
 }
 
 async function exportComparison(): Promise<void> {
-  if (scanning.value || exporting.value || rangeFailures.value || !selectedArcana.value || !comparedRecords.value.length) return;
-  const records = comparedRecords.value.slice();
+  if (scanning.value || exporting.value || rankingLoading.value || !snapshot.value || rangeFailures.value || !selectedArcana.value || !comparedRecords.value.length) return;
+  const exportSnapshot = snapshot.value;
+  const chosen = comparedRecords.value.map(r=>r.playerKey);
+  let records = BURST_DURATIONS.flatMap(duration=>chosen.flatMap(key=>{const record=recordFor(key,duration);return record?[record]:[];}));
+  const personal = chosen.length===1 ? {playerKey:chosen[0],playerName:comparedRecords.value[0].playerName} : undefined;
   const arcanaName = selectedArcana.value.name;
   const exportRange = activeRange.value;
-  const currentRanks = new Map(ranked.value.map((r, i) => [r.playerKey, i + 1]));
+  const currentRanks = ranksByDuration.value;
   exporting.value = true;
   exportCompleted.value = 0;
-  const uniqueIds = [...new Set(records.map(r => r.sessionId))];
-  exportTotal.value = uniqueIds.length;
+  exportTotal.value = 0;
   errorMessage.value = '';
   try {
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     const summaries = new Map<string, Awaited<ReturnType<typeof getSessionSummary>>>();
-    if (exportRange) {
-      const available = await getSessions();
-      const candidates = sessionsInBurstRange(available, exportRange);
-      if (candidates.length !== Object.keys(rangeLedger.value?.sessions || {}).length || candidates.some(item =>
-        rangeLedger.value?.sessions[item.id]?.signature !== burstSessionSignature(item))) {
-        errorMessage.value = 'The saved recordings in this range changed. Search / Update Range before exporting.';
-        return;
+    const historical = exportRange ? {token:rangeToken.value,range:exportRange} : undefined;
+    // Bind history to the same revision as the displayed rankings. The returned
+    // history rows, rather than only the all-time winners, form the export snapshot.
+    const examinedLegacy:DatabaseWinner[]=[];
+    const legacyIdentities=new Map<string,string|null>();
+    // A historical file without an ID in its original header can still have
+    // a deterministic ID from replay. Resolve it on demand, retaining only
+    // the ID here, not every potentially duplicated large session summary.
+    const resolveLegacyIdentity=async(record:DatabaseWinner):Promise<string|null>=>{
+      if(isUnmounted)throw new Error('Comparison export cancelled.');
+      examinedLegacy.push(record);
+      if(!legacyIdentities.has(record.sessionId)){
+        const summary=await getSessionSummary(record.sessionId);
+        legacyIdentities.set(record.sessionId,summary.recordingId||null);
       }
-    }
+      return legacyIdentities.get(record.sessionId)!;
+    };
+    const evidenceSnapshot = personal ? await personalComparisonHistory(client,{arcana:arcanaName,category:timeShiftCategory.value,...(historical?{range:historical.token}:{})},exportSnapshot,personal.playerKey,resolveLegacyIdentity) : exportSnapshot;
+    if (personal) records = BURST_DURATIONS.flatMap(d=>evidenceSnapshot.windows[String(d/1000) as '10'|'30'|'60']);
+    const uniqueIds = [...new Set(records.map(r => r.sessionId))];
+    exportTotal.value = uniqueIds.length;
+    // Even skipped legacy copies participated in the history selection;
+    // check their signatures as well, with the same revision/range guard.
+    const verify = async()=>{
+      await verifyDatabaseExportSources(client, evidenceSnapshot, records, getSessions, historical);
+      if(examinedLegacy.length){
+        const checked={...evidenceSnapshot,windows:{10:[...evidenceSnapshot.windows[10]],30:[...evidenceSnapshot.windows[30]],60:[...evidenceSnapshot.windows[60]]}};
+        for(const r of examinedLegacy)checked.windows[String(burstDuration(r)/1000) as '10'|'30'|'60'].push(r);
+        await verifyDatabaseExportSources(client,checked,examinedLegacy,getSessions,historical);
+      }
+    };
+    await verify();
     for (const id of uniqueIds) {
       if (isUnmounted) return;
       summaries.set(id, await getSessionSummary(id));
@@ -261,15 +396,23 @@ async function exportComparison(): Promise<void> {
     const conditionNames: Record<number,string> = {};
     for (const [id,value] of Object.entries(condNameMap.value)) conditionNames[Number(id)] = value.name;
     const prepared: ComparisonPlayer[] = [];
+    const windows: ComparisonWindows = {10:[],30:[],60:[]};
     let staleSessionId = '';
     let staleRecord: BurstRecord | null = null;
     for (const record of records) {
       try {
         const player = prepareBurstComparison(
-          record, summaries.get(record.sessionId)!, names, currentRanks.get(record.playerKey) || 0, conditionNames
+          record, summaries.get(record.sessionId)!, names, personal ? windows[burstDuration(record)/1000 as 10|30|60].length+1 : currentRanks.get(burstDuration(record))?.get(record.playerKey) || 0, conditionNames
         );
-        if (exportRange) player.sessionStartMs = record.sessionStartMs ?? null;
+        if (exportRange) player.sessionStartMs = record.recordingStartMs;
+        else if (personal) player.sessionStartMs = record.recordingStartMs || player.sessionStartMs;
+        if (personal) {
+          const resolvedId=record.recordingId||legacyIdentities.get(record.sessionId)||undefined;
+          if(resolvedId&&player.songOfTuan?.recordingId&&resolvedId!==player.songOfTuan.recordingId)throw new BurstRecordMismatchError(record.sessionId,record.playerName);
+          player.recordingId=resolvedId||player.songOfTuan?.recordingId||undefined;
+        }
         prepared.push(player);
+        windows[player.windowSeconds!].push(player);
       } catch (error) {
         if (!(error instanceof BurstRecordMismatchError)) throw error;
         staleSessionId = error.sessionId;
@@ -286,174 +429,118 @@ async function exportComparison(): Promise<void> {
         errorMessage.value = 'A range record no longer matches its source. Search / Update Range to recalculate, then review and export again.';
         return;
       }
-      // Export is user-initiated. Refresh only the changed source recording;
-      // never substitute a new winning window silently in a shared report.
-      const available = await getSessions();
-      const item = available.find(s => s.id === staleSessionId);
-      const sessionName = item?.name || records.find(r => r.sessionId === staleSessionId)?.sessionName || staleSessionId;
-      if (item) {
-        const summary = summaries.get(staleSessionId)!;
-        const updatedRecords = computeSessionBursts(summary, staleSessionId, sessionName);
-        // If a freshly calculated record cannot be exported from the *same*
-        // summary, refreshing the cache again cannot help. Report the problem
-        // rather than sending the user through an endless refresh loop.
-        const failedRecord = staleRecord;
-        const refreshedMatch = failedRecord && updatedRecords.find(r =>
-          r.playerKey === failedRecord.playerKey && r.arcanaName === failedRecord.arcanaName && r.timeShiftCategory === failedRecord.timeShiftCategory);
-        if (refreshedMatch) {
-          try {
-            prepareBurstComparison(refreshedMatch, summary, names, 0);
-          } catch (error) {
-            if (!(error instanceof BurstRecordMismatchError)) throw error;
-            errorMessage.value = `${sessionName} still fails comparison verification after recalculation. Repeating Export will not fix it. Please provide the source .ndjson recording for diagnosis.`;
-            return;
-          }
+      // Exact-window mismatches require a fresh, explicitly guarded update.
+      // Check the loaded source for reproducibility, but never write during export.
+      const sessionName = staleRecord?.sessionName || staleSessionId;
+      const summary = summaries.get(staleSessionId)!;
+      const updatedRecords = computeSessionBursts(summary, staleSessionId, sessionName);
+      const failedRecord = staleRecord;
+      const refreshedMatch = failedRecord && updatedRecords.find(r =>
+        r.playerKey === failedRecord.playerKey && r.arcanaName === failedRecord.arcanaName && r.timeShiftCategory === failedRecord.timeShiftCategory && burstDuration(r) === burstDuration(failedRecord));
+      if (refreshedMatch) {
+        try { prepareBurstComparison(refreshedMatch, summary, names, 0); }
+        catch (error) {
+          if (!(error instanceof BurstRecordMismatchError)) throw error;
+          errorMessage.value = `${sessionName} still fails comparison verification after recalculation. Repeating Export will not fix it. Please provide the source .ndjson recording for diagnosis.`;
+          return;
         }
-        ledger.value.sessions[staleSessionId] = {
-          signature: burstSessionSignature(item), records: updatedRecords,
-        };
-      } else {
-        delete ledger.value.sessions[staleSessionId];
       }
-      refreshLedger();
-      persistIndex();
-      errorMessage.value = item
-        ? `${sessionName} was refreshed from its saved recording. Review the updated rankings and select Export Comparison again.`
-        : 'A source recording is no longer available. The leaderboard entry was removed.';
+      primaryRejectedIds.add(staleSessionId);
+      errorMessage.value = `${sessionName} needs recalculation. Select Update Leaderboards, review the updated rankings, then export again.`;
       return;
     }
-    downloadBurstComparisonHTML(arcanaName, prepared, exportRange ? { from: exportRange.from, through: exportRange.through, timeZone: exportRange.timeZone } : undefined);
-    statusMessage.value = `Exported ${prepared.length} player${prepared.length === 1 ? '' : 's'} for ${arcanaName}.`;
+    const icons = await loadBurstSkillIcons(prepared,skillNameMap.value);
+    await verify();
+    if (isUnmounted) return;
+    downloadBurstComparisonHTML(arcanaName, windows[30], exportRange ? { from: exportRange.from, through: exportRange.through, timeZone: exportRange.timeZone } : undefined,icons,windows,personal);
+    statusMessage.value = personal ? `Exported personal bests for ${personal.playerName} · ${arcanaName}.` : `Exported ${chosen.length} players for ${arcanaName}.`;
   } catch (error) {
+    if(exportRange)rangeFailures.value=1;
     errorMessage.value = error instanceof Error ? error.message : 'Unable to export this comparison.';
     console.warn('Burst comparison export failed:', error);
   } finally { if (!isUnmounted) exporting.value = false; }
 }
 
-// Temporary failures are deliberately excluded from cache reuse until a fresh read succeeds.
-const rangeRejectedIds = new Set<string>();
 async function searchDateRange(): Promise<void> {
-  if (scanning.value || exporting.value) return;
+  if (updateReason.value) return;
   let range: ResolvedBurstDateRange;
   try { range = resolveBurstDateRange(fromDate.value || '', throughDate.value || ''); }
-  catch (error) { errorMessage.value = error instanceof Error ? error.message : 'Invalid date range.'; return; }
-  scanning.value = true; rangeScanning.value = true; discovering.value = true;
-  statusMessage.value = ''; errorMessage.value = ''; completed.value = 0; toProcess.value = 0; currentSession.value = '';
-  const token = ++runId;
-  const cancelled = () => isUnmounted || token !== runId;
-  try {
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
-    if (cancelled()) return;
-    const available = await getSessions();
-    if (cancelled()) return;
-    const primary = { version: ledger.value.version, sessions: { ...ledger.value.sessions } };
-    const previous = rangeLedger.value ? { version: rangeLedger.value.version, sessions: { ...rangeLedger.value.sessions } } : null;
-    for (const id of rangeRejectedIds) { delete primary.sessions[id]; if (previous) delete previous.sessions[id]; }
-    discovering.value = false;
-    const result = await buildBurstRangeIndex(available, range, primary, previous, getSessionSummary,
-      (done, total, name) => { if (!cancelled()) { completed.value = done; toProcess.value = total; currentSession.value = name; } }, cancelled);
-    if (cancelled() || result.cancelled) return;
-    rangeLedger.value = result.index;
-    activeRange.value = range;
-    rangeFailures.value = result.failures;
-    for (const id of Object.keys(result.index.sessions)) rangeRejectedIds.delete(id);
-    statusMessage.value = `${result.total - result.failures} / ${result.total} recording(s) evaluated · ${result.reused} reused from current cache.`;
-    if (result.failures) errorMessage.value = 'Some recordings could not be read. Range results are incomplete; retry the search.';
-  } catch (error) {
-    errorMessage.value = 'Unable to search the requested range. Previous results, if any, are unchanged.';
-    console.warn('Historical leaderboard search failed:', error);
-  } finally {
-    if (!cancelled()) { scanning.value = false; rangeScanning.value = false; discovering.value = false; currentSession.value = ''; }
-  }
+  catch (error) { errorMessage.value=error instanceof Error?error.message:'Invalid date range.'; return; }
+  await performOperation('range',range);
 }
 function returnToAllTime(): void {
   if (scanning.value || exporting.value) return;
-  activeRange.value = null; rangeLedger.value = null; rangeFailures.value = 0; rangeRejectedIds.clear();
-  statusMessage.value = ''; errorMessage.value = '';
+  const token=rangeToken.value;activeRange.value=null;rangeToken.value='';rangeCount.value=0;rangeFailures.value=0;rangeRejectedIds.clear();
+  statusMessage.value='';errorMessage.value='';invalidateRankings();void releaseRange(token);void refreshStatus(true);
 }
-function exportRangeCsv(): void {
-  if (!activeRange.value || !selectedArcana.value || scanning.value || exporting.value || rangeFailures.value || !ranked.value.length) return;
-  const content = buildBurstRangeCsv(ranked.value, selectedArcana.value.name, activeRange.value);
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a'); link.href = url;
-  link.download = `midir-${selectedArcana.value.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${timeShiftCategory.value}-${burstRangeFilename(activeRange.value)}.csv`;
-  document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-async function scanNewSessions(): Promise<void> {
-  if (scanning.value) return;
-  if (exporting.value || activeRange.value) return;
-  scanning.value = true;
-  discovering.value = true;
-  statusMessage.value = '';
-  errorMessage.value = '';
-  completed.value = 0;
-  currentSession.value = '';
-  const token = ++runId;
+async function exportRangeCsv(): Promise<void> {
+  if (!activeRange.value || !snapshot.value || rankingLoading.value || !selectedArcana.value || scanning.value || exporting.value || rangeFailures.value || !ranked.value.length) return;
+  const exportSnapshot=snapshot.value;
+  const range = activeRange.value, arcana = selectedArcana.value.name, category = timeShiftCategory.value;
+  const records = BURST_DURATIONS.flatMap(duration=>recordsByDuration.value.get(duration)!);
+  const groups = new Map<string, number[]>();
+  records.forEach((r, i) => { const group = groups.get(r.sessionId) || []; group.push(i); groups.set(r.sessionId, group); });
+  const verify = () => verifyDatabaseExportSources(client,exportSnapshot,records,getSessions,{token:rangeToken.value,range});
+  exporting.value = true; exportCompleted.value = 0; exportTotal.value = groups.size; errorMessage.value = '';
   try {
-    // The user opted in to this scan. Let the pending state paint first.
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
-    if (isUnmounted || token !== runId) return;
-    const available = (await getSessions()).filter(s => s.id !== 'live' && s.id !== 'live-session.ndjson' && s.id.endsWith('.ndjson'));
-    if (isUnmounted || token !== runId) return;
-    const names: Record<string, string> = {};
-    for (const item of available) names[item.id] = item.name;
-    knownSessionNames.value = names;
-    if (retainAvailableBurstSessions(ledger.value, new Set(available.map(s => s.id)))) {
-      refreshLedger();
-      persistIndex();
-    }
-    const newSessions = available.filter(session => ledger.value.sessions[session.id]?.signature !== burstSessionSignature(session));
-    toProcess.value = newSessions.length;
-    discovering.value = false;
-    let failures = 0;
-    // Deliberately serial and exclusively user-initiated: nothing runs during
-    // live capture, on a timer, or from the session-saving path.
-    for (const session of newSessions) {
-      if (isUnmounted || token !== runId) return;
-      currentSession.value = session.name;
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
-      if (isUnmounted || token !== runId) return;
+    await verify();
+    const evidence: ReturnType<typeof rangeSongOfTuanEvidence>[] = [];
+    for (const [id, indices] of groups) {
+      if (isUnmounted) return;
       try {
-        const summary = await getSessionSummary(session.id);
-        if (isUnmounted || token !== runId) return;
-        ledger.value.sessions[session.id] = {
-          signature: burstSessionSignature(session),
-          records: computeSessionBursts(summary, session.id, session.name),
-        };
-        refreshLedger();
-        persistIndex();
+        const summary = await getSessionSummary(id);
+        for (const i of indices) evidence[i] = rangeSongOfTuanEvidence(records[i], summary);
       } catch (error) {
-        failures++;
-        console.warn('Could not index saved session for burst leaderboard:', session.id, error);
+        rangeRejectedIds.add(id); rangeFailures.value = 1; throw error;
       }
-      completed.value++;
+      exportCompleted.value++;
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
-    if (failures) errorMessage.value = `${failures} session(s) could not be read. Select Update Leaderboards to retry.`;
-    statusMessage.value = newSessions.length ? `${newSessions.length - failures} recording(s) indexed${failures ? `; ${failures} failed` : ''}.` : 'Already up to date. No new recordings.';
+    if (isUnmounted) return;
+    await verify();
+    if (isUnmounted) return;
+    const content = buildBurstRangeCsv(records.map(r=>({...r,sessionStartMs:r.recordingStartMs})), arcana, range, evidence);
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url;
+    link.download = `midir-${arcana.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${category}-${burstRangeFilename(range)}.csv`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    statusMessage.value = `Exported ${records.length} ranking records.`;
   } catch (error) {
-    if (!isUnmounted) {
-      errorMessage.value = 'Unable to list saved sessions. Try checking again.';
-      console.warn('Burst leaderboard session discovery failed:', error);
-    }
-  } finally {
-    if (!isUnmounted && token === runId) {
-      scanning.value = false;
-      discovering.value = false;
-      currentSession.value = '';
-    }
-  }
+    rangeFailures.value=1;
+    errorMessage.value = error instanceof Error ? error.message : 'Unable to export this ranking.';
+  } finally { if (!isUnmounted) exporting.value = false; }
 }
-function rebuildIndex(): void {
-  if (scanning.value) return;
-  if (exporting.value || activeRange.value) return;
-  ledger.value = newBurstIndex();
-  persistIndex();
-  void scanNewSessions();
+
+async function scanNewSessions(): Promise<void> {
+  if (primaryUpdateReason.value) return;
+  const raw=readBrowserIndex();
+  const migrate=databaseStatus.value?.revision===0 && raw!==null;
+  await performOperation(migrate?'import':'update',undefined,raw);
 }
-onUnmounted(() => { isUnmounted = true; runId++; });
+async function rebuildIndex(): Promise<void> {
+  if(primaryUpdateReason.value)return;
+  if(!window.confirm('Rebuild the leaderboard from all saved recordings? Existing rankings remain available until the replacement is complete.'))return;
+  await performOperation('rebuild');
+}
+async function recoverDatabase(): Promise<void> {
+  if(recoveryReason.value)return;
+  if(!window.confirm('Quarantine the damaged leaderboard database? Saved recordings and player data will not be changed. Update Leaderboards afterward.'))return;
+  scanning.value=true;recoveryRunning.value=true;discovering.value=true;errorMessage.value='';statusMessage.value='';++statusRequest;
+  try {
+    await client.recover();
+    const oldRange=rangeToken.value;activeRange.value=null;rangeToken.value='';rangeCount.value=0;rangeFailures.value=0;rangeRejectedIds.clear();primaryRejectedIds.clear();
+    invalidateRankings();void releaseRange(oldRange);
+    statusMessage.value='Leaderboard recovery completed. Select Update Leaderboards to populate it.';
+  }catch(error){errorMessage.value=error instanceof Error?error.message:'Leaderboard recovery failed.';}
+  finally{scanning.value=false;recoveryRunning.value=false;discovering.value=false;if(!isUnmounted)await refreshStatus(true);}
+}
+onMounted(() => { void poll(); }); // status/rankings only; never starts indexing
+onUnmounted(() => { isUnmounted=true;runId++;queryId++;statusRequest++;clearTimeout(pollTimer);void releaseRange(rangeToken.value); });
 </script>
 
 <style scoped>
+.operation-tooltip { display:inline-flex; }
+.operation-tooltip:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .range-date { flex: 0 1 210px; min-width: 150px; }
 .records-view { max-width: 1240px; margin: 0 auto; }
 .records-card { background: rgba(30, 39, 53, .55); }
@@ -485,5 +572,9 @@ onUnmounted(() => { isUnmounted = true; runId++; });
 .rank-col { width: 42px; }
 .select-col { width: 44px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.session-col { max-width: 260px; }
+.session-col { max-width: 200px; }
+.duration-sort { font:inherit; color:inherit; white-space:nowrap; padding:4px; }
+.duration-col { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.duration-arcana { display:flex; align-items:center; justify-content:flex-end; gap:3px; }
+@media(max-width:650px){.records-table :deep(td),.records-table :deep(th){padding:5px 4px;font-size:.76rem}.select-col,.rank-col{width:auto}}
 </style>

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Marcentus/Midir/internal/sessionsdb"
 	"github.com/Marcentus/Midir/packet"
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
@@ -82,7 +84,8 @@ type SessionManager struct {
 	currentSession  *Session
 	mu              sync.RWMutex
 	recordPcap      bool
-	healingDisabled bool // current preference, inherited by newly started recordings
+	healingDisabled bool                // current preference, inherited by newly started recordings
+	sessionLibrary  *sessionsdb.Library // optional staged catalog, attached before serving requests
 }
 
 func NewSessionManager(logDir string, recordPcap bool) (*SessionManager, error) {
@@ -345,6 +348,10 @@ func (sm *SessionManager) SaveLiveSessionResult(name string) (*Session, error) {
 	if err := newF.Sync(); err != nil {
 		return nil, fmt.Errorf("failed to sync session: %w", err)
 	}
+	var publishedInfo os.FileInfo
+	if sm.sessionLibrary != nil {
+		publishedInfo, _ = newF.Stat()
+	}
 	if err := newF.Close(); err != nil {
 		return nil, fmt.Errorf("failed to close session: %w", err)
 	}
@@ -370,6 +377,7 @@ func (sm *SessionManager) SaveLiveSessionResult(name string) (*Session, error) {
 	// NDJSON retains its complete summary and event evidence; returning the
 	// entire skill-use history here could freeze the browser parsing the reply.
 	listSummary := sessionListSummary(summaryData)
+	sm.notifyLibrarySave(newNdjsonFilename, summaryData, publishedInfo)
 	return &Session{
 		ID:        newNdjsonFilename,
 		Name:      name,
@@ -393,12 +401,13 @@ func sessionListSummary(data SessionSummaryData) SessionSummaryData {
 	}
 	for _, p := range data.Players {
 		result.Players = append(result.Players, SessionSummaryPlayer{
-			ID:          p.ID,
-			Name:        p.Name,
-			ArcanaName:  p.ArcanaName,
-			ArcanaIcon:  p.ArcanaIcon,
-			DPS:         p.DPS,
-			TotalDamage: p.TotalDamage,
+			ID:           p.ID,
+			Name:         p.Name,
+			ArcanaName:   p.ArcanaName,
+			ArcanaIcon:   p.ArcanaIcon,
+			DPS:          p.DPS,
+			TotalDamage:  p.TotalDamage,
+			TotalHealing: p.TotalHealing,
 		})
 	}
 	return result
@@ -406,10 +415,11 @@ func sessionListSummary(data SessionSummaryData) SessionSummaryData {
 
 // GetAllSessions scans for permanent logs, ignoring the live session file.
 func (sm *SessionManager) GetAllSessions() ([]*Session, error) {
-	// (This function remains unchanged from the previous version)
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-
+	return sm.scanLegacySessions(context.Background(), func() bool { return true })
+}
+func (sm *SessionManager) scanLegacySessions(ctx context.Context, allowed func() bool) ([]*Session, error) {
+	// Saved files are independent of the live session. Never hold the capture
+	// lock across directory scans or saved-header decoding.
 	files, err := os.ReadDir(sm.logDirectory)
 	if err != nil {
 		return nil, err
@@ -417,6 +427,12 @@ func (sm *SessionManager) GetAllSessions() ([]*Session, error) {
 
 	var sessions []*Session
 	for _, file := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !allowed() {
+			return nil, sessionsdb.ErrPublicationInterrupted
+		}
 		if file.IsDir() || !strings.HasSuffix(file.Name(), ".ndjson") || file.Name() == liveSessionFilename {
 			continue
 		}
@@ -510,6 +526,9 @@ func (sm *SessionManager) GetAllSessions() ([]*Session, error) {
 
 // DeleteSession now also ensures we don't delete the live file accidentally.
 func (sm *SessionManager) DeleteSession(sessionID string) error {
+	if !validSavedSessionFilename(sessionID) {
+		return fmt.Errorf("invalid saved session filename")
+	}
 	if sessionID == liveSessionFilename || sessionID == livePcapFilename {
 		return fmt.Errorf("cannot delete the active live session file")
 	}
@@ -526,6 +545,7 @@ func (sm *SessionManager) DeleteSession(sessionID string) error {
 	if err := os.Remove(ndjsonPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to delete ndjson log: %w", err)
 	}
+	sm.notifyLibraryChange(sessionID)
 	pcapPath := strings.TrimSuffix(ndjsonPath, ".ndjson") + ".pcapng"
 	if _, err := os.Stat(pcapPath); err == nil {
 		os.Remove(pcapPath)
@@ -535,6 +555,9 @@ func (sm *SessionManager) DeleteSession(sessionID string) error {
 
 // RenameSession handles renaming a session, supporting both YYYY-MM-DD_HH-MM-SS_Name.ndjson and session-<timestamp>.ndjson file formats.
 func (sm *SessionManager) RenameSession(sessionID, newName string) (*Session, error) {
+	if !validSavedSessionFilename(sessionID) {
+		return nil, fmt.Errorf("invalid saved session filename")
+	}
 	sm.mu.Lock()
 	defer func() {
 		sm.mu.Unlock()
@@ -569,6 +592,8 @@ func (sm *SessionManager) RenameSession(sessionID, newName string) (*Session, er
 		if err := os.Rename(oldPath, newPath); err != nil {
 			return nil, fmt.Errorf("failed to rename session file: %w", err)
 		}
+		sm.notifyLibraryChange(sessionID)
+		sm.notifyLibraryChange(newNdjsonFilename)
 		oldPcapPath := strings.TrimSuffix(oldPath, ".ndjson") + ".pcapng"
 		newPcapPath := strings.TrimSuffix(newPath, ".ndjson") + ".pcapng"
 		if _, err := os.Stat(oldPcapPath); err == nil {
@@ -577,11 +602,13 @@ func (sm *SessionManager) RenameSession(sessionID, newName string) (*Session, er
 		if err := updateSessionHeaderName(newPath, newName); err != nil {
 			return nil, fmt.Errorf("renamed session file but could not update its header: %w", err)
 		}
+		sm.notifyLibraryChange(newNdjsonFilename)
 	} else {
 		newNdjsonFilename = sessionID
 		if err := updateSessionHeaderName(oldPath, newName); err != nil {
 			return nil, fmt.Errorf("failed to update session header: %w", err)
 		}
+		sm.notifyLibraryChange(sessionID)
 	}
 
 	var startTime int64
@@ -750,6 +777,9 @@ type eventBaseForMigration struct {
 
 // MigrateSession rewrites the session log file with a newly generated summary header.
 func (sm *SessionManager) MigrateSession(sessionID string) error {
+	if !validSavedSessionFilename(sessionID) {
+		return fmt.Errorf("invalid saved session filename")
+	}
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
 
@@ -894,5 +924,6 @@ func (sm *SessionManager) MigrateSession(sessionID string) error {
 	if err := os.Rename(newF.Name(), oldPath); err != nil {
 		return fmt.Errorf("failed to replace old file with migrated one: %w", err)
 	}
+	sm.notifyLibraryChange(sessionID)
 	return nil
 }

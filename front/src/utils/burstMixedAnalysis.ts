@@ -8,7 +8,7 @@ export function prepareMixedSkills(player:ComparisonPlayer):Evidence[] {
   const names=new Map(player.skills.map(s=>[s.id,s.name]));
   const skills=new Map<number,Evidence>();
   for(const e of player.events){
-    if(e.kind!=='hit'||e.excluded||isExcludedBurstSkill(e.skillId)||e.skillId<=0||!Number.isFinite(e.skillId)||!Number.isFinite(e.t)||e.t<0||e.t>=BURST_WINDOW_MS||!Number.isFinite(e.damage)||e.damage!<=0)continue;
+    if(e.kind!=='hit'||e.excluded||isExcludedBurstSkill(e.skillId)||e.skillId<=0||!Number.isFinite(e.skillId)||!Number.isFinite(e.t)||e.t<0||e.t>=(player.windowSeconds ? player.windowSeconds*1000 : BURST_WINDOW_MS)||!Number.isFinite(e.damage)||e.damage!<=0)continue;
     const s=skills.get(e.skillId)||{id:e.skillId,name:names.get(e.skillId)||`Skill ${e.skillId}`,damage:0,hits:0,times:[]};
     s.damage+=e.damage!;s.hits++;s.times.push(e.t);skills.set(s.id,s);
   }

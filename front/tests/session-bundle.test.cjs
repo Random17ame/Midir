@@ -84,7 +84,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'56.a');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'60.c');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -237,13 +237,31 @@ async function main(){
     fs.writeFileSync(path.join(fixtureDir,'time-shift-short.html'),buildPortableReportHTML(short,'Time Shift fixture','all',names,'',[otherId]));
   }
   console.log('Time Shift export evidence, player scope, private display, individual/bulk identity and manifest stream verified.');
+  // Condition 1124 stays in the existing Companion v1 interval stream, even
+  // when it is not a viewer overlay or a comparison allowlisted condition.
+  const tuan=structuredClone(pall);tuan.recordingId=id(9);
+  const tuanInterval={...interval(32,72),attackerId:secondId,metaData:'SBT:8:123456789;'};
+  tuan.players[otherId].overallStats.conditions[1124]={id:1124,intervals:[tuanInterval]};
+  tuan.players[secondId].overallStats.conditions[1124]={id:1124,intervals:[interval(5,25)]};
+  const tuanExpected=[{conditionId:1124,start:32,end:72,attackerId:secondId,metadata:'SBT:8:123456789;',evidence:'saved-condition-interval'}];
+  const tuanEntry=prepareBundleReport(tuan,'Tuan fixture','tuan.ndjson',selection.scope,names,selection.privateIds);
+  const tuanPayload=JSON.parse(tuanEntry.payload);
+  assert.deepEqual(tuanPayload.companion.players.find(p=>p.entityId===otherId).conditions,tuanExpected);
+  assert(!tuanPayload.companion.players.some(p=>p.entityId===secondId));
+  for(const [scope,target,privateIds] of [['all','',[]],[selection.scope,'',selection.privateIds],[otherId,targetId,[otherId]]]){
+    const data=JSON.parse(extract(buildPortableReportHTML(tuan,'Tuan fixture',scope,names,target,privateIds)));
+    assert.deepEqual(data.companion.players.find(p=>p.entityId===otherId).conditions,tuanExpected);
+  }
+  const tuanBundle=await bundle([tuanEntry],'song-of-tuan.zip');
+  assert.equal(tuanBundle.files.get(tuanBundle.manifest.sessions[0].path).toString(),buildPortableReportHTML(tuan,'Tuan fixture',selection.scope,names,'',selection.privateIds));
+  console.log('Song of Tuan ordinary, split/private, target-scoped and bulk evidence preserved.');
   const oldHtml=buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names);
   if(process.env.MIDIR_BASELINE_FRONT){
     const baseline=load('portableReport',process.env.MIDIR_BASELINE_FRONT);
     const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}return p;};
     const oldPrior=JSON.parse(extract(baseline.buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names)));
     assert.deepEqual(alignTS(JSON.parse(extract(oldHtml)),oldPrior),oldPrior);
-    for(const s of [A,B,C,pall,tsFixture,music]){
+    for(const s of [A,B,C,pall,tsFixture,music,tuan]){
       const before=baseline.buildPortableReportHTML(s,title,'all',names);
       const after=buildPortableReportHTML(s,title,'all',names);
       const payload=JSON.parse(extract(after)),prior=JSON.parse(extract(before));

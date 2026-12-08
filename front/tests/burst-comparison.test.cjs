@@ -25,6 +25,13 @@ function load(name) {
   const m = { exports: {} };
   vm.runInNewContext(compiled.outputText, {
     module: m, exports: m.exports,
+    ...(process.env.MIDIR_ATLAS_TEST_URL ? {
+      fetch: (url, options) => fetch(process.env.MIDIR_ATLAS_TEST_URL.replace(/\/$/,'') + url, options),
+      AbortController, setTimeout, clearTimeout,
+      // FileReader is supplied by browsers; Node's Blob is the same byte
+      // source. This adapter exercises the production fetch/size/MIME checks.
+      FileReader: class { readAsDataURL(blob) { blob.arrayBuffer().then(buffer=>{this.result='data:'+blob.type+';base64,'+Buffer.from(buffer).toString('base64');this.onload?.();},error=>this.onerror?.(error)); } }
+    } : {}),
     require(dep) {
       if (dep === './arcanaEncounter') return arcanaTools;
       if (dep === './phantasmEncounter') return { findPhantasmRuns: () => [] };
@@ -49,8 +56,9 @@ const two = { id: '567', name: 'SamplePlayerTwo', damageEvents: [hit(100,2200,sh
 const tsBase=t/1000;
 const boss=(race,start,end)=>({name:'Boss',raceId:race,startTime:tsBase+start/1000,endTime:tsBase+end/1000,hpHistory:[{time:0,maxHp:100,currentHp:100}]});
 one.damageEvents[3].targetId='boss2';
-const summary={startTime:tsBase,players:{'123':one,'567':two},targets:{boss:boss(7602,0,15000),boss2:boss(7603,34000,40000)}};
-const all = burst.computeSessionBursts(summary,'mix.ndjson','Mixed content');
+one.overallStats={conditions:{1124:{intervals:[{start:tsBase,end:tsBase+5,attackerId:'567',metaData:'SBT:8:123;'},{start:tsBase+35,end:tsBase+40,attackerId:'567',metaData:'SBT:8:456;'},{start:0,end:0,attackerId:0,metaData:''}]}}};
+const summary={recordingId:'recording-00000000000000000000000000000001',startTime:tsBase,players:{'123':one,'567':two},targets:{boss:boss(7602,0,15000),boss2:boss(7603,34000,40000)}};
+const all = burst.computeSessionBursts(summary,'mix.ndjson','Mixed content',[30000]);
 assert.equal(all.length,3);
 const rec1 = all.find(r => r.playerKey === 'sampleplayerone' && r.arcanaName === 'Alchemic Sharpshooter');
 const rec2 = all.find(r => r.playerKey === 'sampleplayertwo' && r.arcanaName === 'Alchemic Sharpshooter');
@@ -74,7 +82,7 @@ const linkedSummary={startTime:tsBase,players:{'123':{id:'123',name:'SamplePlaye
   first:boss(7600,0,10000),second:boss(7601,15000,25000),
   third:boss(7603,60000,68000), add:boss(7616,0,27000)
 }};
-const linkedRecords=burst.computeSessionBursts(linkedSummary,'linked.ndjson','Multi-encounter');
+const linkedRecords=burst.computeSessionBursts(linkedSummary,'linked.ndjson','Multi-encounter',[30000]);
 assert.equal(linkedRecords.length,1);
 const linkedResult=exporter.prepareBurstComparison(linkedRecords[0],linkedSummary,{},1);
 assert.equal(linkedResult.damage,linkedRecords[0].damage);
@@ -129,6 +137,9 @@ const data=html.match(/<script id="burst-data" type="application\/json">(.*?)<\/
 assert(data);
 const embedded=JSON.parse(data[1]);
 assert.equal(embedded.players.length,2);
+assert.deepEqual(embedded.players[0].songOfTuan.intervals,[]);
+assert.deepEqual(embedded.players[1].songOfTuan,{schemaVersion:1,conditionId:1124,scope:'recording-player',timeUnit:'seconds',timeOrigin:'unix',evidence:'saved-condition-intervals',recordingId:summary.recordingId,playerId:'123',intervals:[{start:tsBase,end:tsBase+5,attackerId:'567',metadata:'SBT:8:123;'},{start:tsBase+35,end:tsBase+40,attackerId:'567',metadata:'SBT:8:456;'}]});
+assert.deepEqual(JSON.parse(exporter.buildBurstComparisonHTML('Mixed',[p1,p2]).match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]).players[0].songOfTuan,embedded.players[1].songOfTuan);
 assert.equal(embedded.players[0].sessionStartMs,t);
 assert.equal(embedded.players[1].sessionStartMs,t);
 assert.equal(embedded.players[0].events.filter(e => e.kind === 'hit').length,2);
@@ -141,7 +152,7 @@ assert(!evil.includes('<script>alert(1)</script>'),'embedded JSON must escape ra
 const ui=fs.readFileSync(path.resolve(__dirname,'../src/components/PersonalBestsView.vue'),'utf8');
 assert.match(ui, /@click="exportComparison"/);
 assert.match(ui, /formatSessionDate\(record\)/, 'leaderboard shows the saved session date');
-assert.match(ui, /signature = ledger.value.sessions\[record.sessionId\]/, 'legacy caches should resolve dates without rescanning sessions');
+assert.match(ui, /record.recordingStartMs/, 'SQL recording metadata resolves dates without rescanning sessions');
 assert.match(ui, /:model-value="isCompared\(record.playerKey\)"/);
 assert.match(ui, /MAX_COMPARISON_PLAYERS = 8/);
 assert.match(ui, /const summaries = new Map/);
@@ -150,7 +161,8 @@ assert.match(ui, /error instanceof BurstRecordMismatchError/);
 assert.match(ui, /const updatedRecords = computeSessionBursts\(summary/);
 assert.match(ui, /staleRecord = record/);
 assert.match(ui, /Repeating Export will not fix it/);
-assert.doesNotMatch(ui, /onMounted\s*\(/,'must not start scanning on page open');
+assert.match(ui, /onMounted\(\(\) => \{ void poll\(\); \}\)/,'opening requests status/rankings only');
+assert.match(ui, /verifyDatabaseExportSources\(client, evidenceSnapshot, records/);
 fs.writeFileSync(path.resolve(__dirname, '../../../midir-burst-comparison-preview.html'),html);
 console.log('Midir 46.a burst comparison: matching, deduped selection, explicit uses, skill-by-skill evidence, stale-cache checks, safe self-contained report, and no background fetch passed.');
 const rangeHtml=exporter.buildBurstComparisonHTML(sharp.arcana_name,[p1],{from:'2026-11-01',through:'2026-11-24',timeZone:'America/New_York'});
@@ -174,7 +186,7 @@ function comparisonFixture(name,id,count,value,damage=1000){
 const first=comparisonFixture('Sample Player Alpha','1',8,55), second=comparisonFixture('Sample Player Beta','2',4,55), third=comparisonFixture('Sample Player Gamma','3',4,70,1600);
 first.overallStats.conditions[680].intervals=[{start:tsBase,end:tsBase+15,metaData:'MCMBAMAX:f:50'},{start:tsBase+15,end:tsBase+31,metaData:'MCMBAMAX:f:60'}];
 const comparisonSummary={startTime:tsBase,players:{1:first,2:second,3:third},targets:{boss:boss(7602,0,70000),add:boss(7616,0,70000)}};
-const records=burst.computeSessionBursts(comparisonSummary,'test.ndjson','Sample encounter');
+const records=burst.computeSessionBursts(comparisonSummary,'test.ndjson','Sample encounter',[30000]);
 assert.equal(records.length,3);
 const r1=records.find(r=>r.playerId==='1');assert.equal(r1.startMs,t+100,'passive-only later window must not win');assert.equal(r1.damage,8200);assert.equal(r1.hits,10);
 const names=Object.fromEntries([skillA,skillB,skillC].map(id=>[id,require('../../cmd/dilmeterapi/static_data/skills.json')[id].name]));
@@ -226,7 +238,7 @@ assert.equal(analysisPayload.analysis.pairs.length,3);assert.equal(analysisPaylo
 new vm.Script([...analyzedHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].at(-1)[1]);
 fs.writeFileSync(path.resolve(__dirname,'../../../midir-burst-analysis-preview.html'),analyzedHtml);
 console.log('Midir 53: pre-window passive exclusion, chart evidence, scope/boundaries, v3 invalidation, use counts, music replacement, ambiguous intervals, shared sequences and cautious pairwise inference passed.');
-assert.equal(analysisPayload.scoringVersion,6);
+assert.equal(analysisPayload.scoringVersion,7);
 const triple=trends.find(x=>x.skills.join(',')===[skillA,skillB,skillC].join(','));
 assert.deepEqual(Array.from(triple.medianGapsMs),[600,400]);assert.equal(triple.counts.length,3);
 assert.equal(analysis.compareBurstPair(alpha,{...beta,context:{...beta.context,music:alpha.context.music}}).focus,'rotation','variable music strengths do not suppress useful rotation feedback');
@@ -313,9 +325,9 @@ for(const {a,b,...pairResult} of preparedAll.pairs)assert.equal(JSON.stringify(p
 assert.equal(JSON.stringify(preparedAll.trends),JSON.stringify(analysis.sharedSequences(everyone)));
 // Export exactly the selected category. Pre-window use is retained as separate
 // context even though it is intentionally not an in-window activation marker.
-const tsPlayer={...one,damageEvents:[hit(95000,1000,sharpId),hit(100000,2000,sharpId),hit(110000,100,sharpId)],skillActivations:[use(60000,58005)],overallStats:{conditions:{487:{intervals:[{start:tsBase+60,end:tsBase+80,metaData:''}]}}}};
+const tsPlayer={...one,damageEvents:[hit(95000,1000,sharpId),hit(100000,2000,sharpId),hit(110000,100,sharpId)],skillActivations:[use(60000,58005)],overallStats:{conditions:{1124:one.overallStats.conditions[1124],487:{intervals:[{start:tsBase+60,end:tsBase+80,metaData:''}]}}}};
 const tsSummary={startTime:tsBase,players:{'123':tsPlayer},targets:{boss:boss(7602,0,150000)}};
-const tsRecords=burst.computeSessionBursts(tsSummary,'ts.ndjson','Time Shift fixture');
+const tsRecords=burst.computeSessionBursts(tsSummary,'ts.ndjson','Time Shift fixture',[30000]);
 const tsRecord=tsRecords.find(r=>r.timeShiftCategory==='with-time-shift'),baseRecord=tsRecords.find(r=>r.timeShiftCategory==='without-time-shift');
 assert(tsRecord&&baseRecord);assert.equal(tsRecord.damage,3100);assert.equal(baseRecord.damage,2100);
 const tsReport=exporter.prepareBurstComparison(tsRecord,tsSummary,names,1),baseReport=exporter.prepareBurstComparison(baseRecord,tsSummary,names,1);
@@ -325,7 +337,8 @@ assert.equal(JSON.stringify(tsReport.timeShift.classificationIntervals),JSON.str
 assert.equal(baseReport.timeShift.classificationIntervals.length,0);
 const tsHtml=exporter.buildBurstComparisonHTML(sharp.arcana_name,[tsReport]);
 const tsPayload=JSON.parse(tsHtml.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
-assert.equal(tsPayload.timeShiftLabel,'TS Burstboard');assert.equal(tsPayload.timeShiftSchemaVersion,1);assert.equal(tsPayload.scoringVersion,6);
+assert.equal(tsPayload.players[0].songOfTuan.intervals.length,2);assert.deepEqual(tsPayload.players[0].songOfTuan.intervals,JSON.parse(JSON.stringify(baseReport.songOfTuan.intervals)));
+assert.equal(tsPayload.timeShiftLabel,'TS Burstboard');assert.equal(tsPayload.timeShiftSchemaVersion,1);assert.equal(tsPayload.scoringVersion,7);
 assert.throws(()=>exporter.buildBurstComparisonHTML(sharp.arcana_name,[tsReport,{...baseReport,name:'Another Player'}]),/share the Time Shift category/);
 assert.throws(()=>exporter.prepareBurstComparison({...tsRecord,timeShiftCategory:'without-time-shift'},tsSummary,names,1),/no longer matches/);
 fs.writeFileSync(path.resolve(__dirname,'../../../midir-ts-burstboard-preview.html'),tsHtml);
@@ -337,7 +350,7 @@ for(const id of passiveIds){
   assert(burst.isExcludedBurstSkill(id));
   const source={...tsPlayer,damageEvents:[hit(100,100,sharpId),hit(500,999999,id),hit(31000,200,sharpId),hit(31500,150,id),hit(101000,300,sharpId),hit(101500,100,id)],skillActivations:[use(0,58005),use(31000,58005)],overallStats:{conditions:{}}};
   const sum={...tsSummary,players:{'123':source}};
-  const results=burst.computeSessionBursts(sum,'v6.ndjson','Example');
+  const results=burst.computeSessionBursts(sum,'v6.ndjson','Example',[30000]);
   for(const rec of results){const report=exporter.prepareBurstComparison(rec,sum,names,1);assert(report.events.some(e=>e.skillId===id&&e.excluded));assert.equal(report.skills.find(s=>s.id===id).name,registry[id].name);assert(!analysis.prepareBurstAnalysis(report).skills.has(id));assert.equal(report.events.filter(e=>e.kind==='hit'&&!e.excluded).reduce((v,e)=>v+e.damage,0),rec.damage);}
   assert.equal(results.find(r=>r.timeShiftCategory==='with-time-shift').damage,200);
   assert.equal(results.find(r=>r.timeShiftCategory==='without-time-shift').damage,300);
@@ -418,7 +431,11 @@ assert.equal(marchMetric.coveredMs,19900);assert(Math.abs(marchMetric.average-(6
 
 assert(!contextPair.conditions.some(c=>['Death Mark','Time Shift','Max Damage Increase','Rage Impact'].includes(c.name)||c.measure==='Active time (s)'));
 assert(previewPlayers[0].context.targetConditions.some(c=>c.id===426),'unrendered raw evidence is retained');
-const preview=exporter.buildBurstComparisonHTML('Sacred Guardian',previewPlayers);
+const {readIcon,iconNames}=require('../../tools/icon-atlas/read-icon.cjs');
+const assetNames=new Map(iconNames('skills').map(f=>[f.toLowerCase(),f]));
+const fixtureIcons=Object.fromEntries(sgIds.flatMap(id=>{const name=assetNames.get(registry[id]?.iconUrl?.toLowerCase());const image=name&&readIcon('skills/'+name);return image?[[id,'data:image/png;base64,'+image.toString('base64')]]:[];}));
+assert(Object.keys(fixtureIcons).length>=4);
+const preview=exporter.buildBurstComparisonHTML('Sacred Guardian',previewPlayers,undefined,fixtureIcons);
 fs.writeFileSync(path.resolve(__dirname,'../../../midir55-preview.html'),preview);
 console.log('Midir 55/55.a: passive exclusions, clipped duration, grouped interval unions, requested effects only, music strength/absence/unknown and five-player fixture passed.');
 
@@ -470,6 +487,100 @@ assert.throws(()=>exporter.buildBurstComparisonHTML('Mixed',[mixedA,{...mixedB,t
 const previewMixedA={...mixedA,events:mixedA.events.filter(e=>e.kind==='hit'&&e.t<30000&&!e.excluded&&!burst.isExcludedBurstSkill(e.skillId))};
 const mixedHtml=exporter.buildBurstComparisonHTML('Mixed',[previewMixedA,mixedB,mixedC].map((p,i)=>({...p,rank:i+1})));
 const payload=JSON.parse(mixedHtml.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
-assert.equal(payload.comparisonMode,'mixed');assert.equal(payload.players[1].arcanaName,'Dark Diviner');assert.equal(payload.scoringVersion,6);
+assert.equal(payload.comparisonMode,'mixed');assert.equal(payload.players[1].arcanaName,'Dark Diviner');assert.equal(payload.scoringVersion,7);
 fs.writeFileSync(path.resolve(__dirname,'../../../midir56-mixed-preview.html'),mixedHtml);
 console.log('Midir 56 Mixed: actual Arcana, exact winner, material cross-skill hits, timing and damage similarity, sparse/no match, exclusions, mode and TS separation passed.');
+
+// 56.b: exact peak vs brute force, no-alignment fallback, evidence parity.
+const peakFixture=[segmentHit(123,59087,100),segmentHit(10122,59084,200),segmentHit(10123,59083,1),segmentHit(25000,59087,50),segmentHit(600,58009,1e9)];
+const exactPeak=segmentTools.prepareSegments(peakFixture).peak;assert.equal(exactPeak.startMs,123);assert.equal(exactPeak.damage,300);assert.equal(exactPeak.endMs,10123);assert.equal(exactPeak.hits,2);
+let seed=42;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+for(let i=0;i<100;i++){const hits=Array.from({length:50},()=>segmentHit(Math.floor(rand()*30000),59087,1+Math.floor(rand()*1000)));const starts=[0,20000,...hits.map(e=>Math.min(e.t,20000))];const best=Math.max(...starts.map(t=>hits.filter(e=>e.t>=t&&e.t<t+10000).reduce((sum,e)=>sum+e.damage,0)));assert.equal(segmentTools.prepareSegments(hits).peak.damage,best);}
+const noAlign=analysis.compareBurstPair({...previewPlayers[0],events:[segmentHit(123,59087,100)]},{...previewPlayers[1],events:[segmentHit(20000,59084,500)]});assert.equal(noAlign.segments.length,0);assert.equal(noAlign.peak.a.damage,100);assert.equal(noAlign.peak.b.damage,500);
+const preparedEvidence=analysis.prepareBurstAnalysis(previewPlayers[0]);for(const [key,gaps] of preparedEvidence.transitions){assert.equal(preparedEvidence.occurrences.get(key).length,gaps.length);}for(const [key,gaps] of preparedEvidence.sequences){assert.equal(preparedEvidence.occurrences.get(key).length,gaps.length);}
+for(const pair of analysis.buildBurstAnalysis(previewPlayers).pairs){for(const f of pair.patternFindings||[]){assert(pair.notes[f.noteIndex]);assert(f.skills.length>=2);}}
+const sparsePlayers=[{...previewPlayers[0],events:[segmentHit(123,59087,100)],damage:100,hits:1,skills:[{id:59087,name:registry[59087].name,damage:100,hits:1,observedUses:0,largest:100}]},{...previewPlayers[1],events:[segmentHit(20000,59084,500)],damage:500,hits:1,skills:[{id:59084,name:registry[59084].name,damage:500,hits:1,observedUses:0,largest:500}]}];
+fs.writeFileSync(path.resolve(__dirname,'../../../midir56b-sparse.html'),exporter.buildBurstComparisonHTML('Sacred Guardian',sparsePlayers,undefined,fixtureIcons));
+console.log('56.b exact peak, 100 brute-force windows, sparse fallback, occurrence evidence parity and icon fixture passed.');
+
+// 57: build the three pages from independently verified winning recordings.
+const make57=(id,name,skill,events,useAt=[],recordingId='recording-00000000000000000000000000000057')=>({recordingId,startTime:tsBase,players:{[id]:{id,name,damageEvents:events.map(([at,dmg])=>hit(at,dmg,skill)),skillActivations:useAt.map(at=>use(at,58005)),overallStats:{conditions:{680:{intervals:[{...iv(0,65),metaData:'MCMBAMAX:f:77;MCMBBD:f:7.7;'}]},1124:{intervals:[{...iv(70,75),attackerId:'99',metaData:'SBT:8:456;'}]}}}}},targets:{boss:{...boss(7602,0,90000),conditions:{803:{intervals:[iv(0,70)]}}}}});
+const sessions57={
+ 'sprint.ndjson':make57('a','Player A',sharpId,[[1000,3000000],[1500,3000000]],[],'recording-00000000000000000000000000000051'),
+ 'sustain.ndjson':make57('a','Player A',guardianId,Array.from({length:12},(_,i)=>[1000+i*5000,1600000]),[],'recording-00000000000000000000000000000052'),
+ 'other.ndjson':make57('b','Player B',sharpId,Array.from({length:12},(_,i)=>[1000+i*5000,1200000])),
+ 'short.ndjson':make57('c','Player C',sharpId,[[1000,2000000]],[11000]),
+};
+const index57=burst.newBurstIndex();for(const [id,sum] of Object.entries(sessions57))index57.sessions[id]={signature:id,records:burst.computeSessionBursts(sum,id,id.replace('.ndjson',''))};
+const pages57=arc=>Object.fromEntries([10,30,60].map(seconds=>[seconds,burst.rankBurstRecords(index57,arc,'without-time-shift',seconds*1000).map((r,i)=>exporter.prepareBurstComparison(r,sessions57[r.sessionId],Object.fromEntries([sharpId,guardianId].map(id=>[id,registry[id].name])),i+1,contextNames))]));
+const mixed57=pages57('Mixed'),sharp57=pages57(sharp.arcana_name);
+assert.equal(mixed57[10].find(p=>p.name==='Player A').arcanaName,sharp.arcana_name);assert.equal(mixed57[30].find(p=>p.name==='Player A').arcanaName,guardian.arcana_name);assert.equal(mixed57[60].find(p=>p.name==='Player A').arcanaName,guardian.arcana_name);
+assert.equal(mixed57[10].length,3);assert.equal(mixed57[30].length,2);assert.equal(mixed57[60].length,2);
+for(const [seconds,players] of Object.entries(mixed57))for(const p of players){assert.equal(p.windowSeconds,Number(seconds));assert(p.events.every(e=>e.t>=0&&e.t<Number(seconds)*1000));assert.equal(p.context.music[0].coveredMs,Number(seconds)*1000);assert.equal(p.context.groupedConditions.find(g=>g.key==='pall')?.activeMs??p.context.targetConditions.find(c=>c.id===803).activeMs,Number(seconds)*1000);assert.equal(p.songOfTuan.intervals[0].start,tsBase+70);}
+assert(mixed57[60].some(p=>p.events.some(e=>e.t>=30000)));assert(analysis.prepareBurstAnalysis(sharp57[60][0]).segments.windows.some(w=>w.startMs>=40000));
+assert.equal(analysis.compareBurstPair(sharp57[10][0],sharp57[10][1]).peak.a.endMs,10000);
+assert.throws(()=>exporter.buildBurstComparisonHTML(sharp.arcana_name,mixed57[30],undefined,{},mixed57),/share the selected Arcana/);
+assert.throws(()=>exporter.buildBurstComparisonHTML('Mixed',mixed57[30],undefined,{}, {...mixed57,60:mixed57[10]}),/duration mismatch/);
+for(const [arc,pages,filename] of [['Mixed',mixed57,'midir57-mixed.html'],[sharp.arcana_name,sharp57,'midir57-arcana.html']]){
+  const html=exporter.buildBurstComparisonHTML(arc,pages[30],undefined,fixtureIcons,pages);
+  const payload=JSON.parse(html.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
+  assert.equal(payload.durationSchemaVersion,1);assert.equal(payload.windowSeconds,30);assert.equal(payload.durationWindows[10].windowSeconds,10);assert.equal(payload.durationWindows[60].windowSeconds,60);assert.equal(payload.roster.length,3);
+  assert.equal(payload.durationWindows[60].players[0].damage,pages[60][0].damage);
+  new vm.Script([...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].at(-1)[1]);
+  fs.writeFileSync(path.resolve(__dirname,'../../../'+filename),html);
+}
+console.log('57 multi-duration export: independent recordings and Arcana, missing duration, full duration context, Tuan history, payload validation and 60s analysis passed.');
+
+// Stage 4: use actual scored synthetic recordings for the self-comparison.
+// Each duration is ranked independently; rank slots are not character IDs.
+const personalIndex=burst.newBurstIndex(),personalSessions={};
+for(let i=0;i<5;i++){
+ const id=`personal-${i}.ndjson`;
+ const sum=make57('a','Player A',sharpId,Array.from({length:12},(_,j)=>[1000+j*5000,1000000+(i===0&&j<2?4000000:i*300000)]),[],`recording-${String(100+i).padStart(32,'0')}`);
+ // Distinct original recording date; relative combat fixture timestamps remain consistent.
+ sum.startTime=tsBase-i*86400;
+ personalSessions[id]=sum;
+ personalIndex.sessions[id]={signature:id,records:burst.computeSessionBursts(sum,id,`Example run ${i+1}`)};
+}
+const personalMeta={playerKey:'player a',playerName:'Player A'};
+const personalPages=Object.fromEntries([10,30,60].map(seconds=>[seconds,Object.values(personalIndex.sessions).flatMap(e=>e.records).filter(r=>r.timeShiftCategory==='without-time-shift'&&burst.burstDuration(r)===seconds*1000).sort((a,b)=>b.damage-a.damage||a.startMs-b.startMs).slice(0,seconds===60?3:5).map((r,i)=>exporter.prepareBurstComparison(r,personalSessions[r.sessionId],{[sharpId]:registry[sharpId].name},i+1,contextNames))]));
+assert.equal(personalPages[10].length,5);assert.equal(personalPages[30].length,5);assert.equal(personalPages[60].length,3);assert.notEqual(personalPages[10][0].sessionId,personalPages[60][0].sessionId);
+const personalHtml=exporter.buildBurstComparisonHTML(sharp.arcana_name,personalPages[30],undefined,fixtureIcons,personalPages,personalMeta);
+const personalData=JSON.parse(personalHtml.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
+assert.equal(personalData.personalComparison.playerName,'Player A');assert.equal(personalData.personalComparison.schemaVersion,1);assert.equal(personalData.roster.length,5);
+for(const [seconds,page] of [[30,personalData],[10,personalData.durationWindows[10]],[60,personalData.durationWindows[60]]]){
+ assert.equal(page.players.length,personalPages[seconds].length);assert.equal(page.analysis.pairs.length,page.players.length*(page.players.length-1)/2);
+ for(const [i,p] of page.players.entries()){assert.equal(p.name,'Player A');assert.equal(p.displayName,'#'+(i+1));assert.equal(p.selectionKey,'rank:'+(i+1));assert.equal(p.comparisonId,`personal-${seconds}-${i+1}`);assert.equal(p.songOfTuan.intervals[0].start,tsBase+70);assert.equal(p.sessionId,personalPages[seconds][i].sessionId);assert.equal(p.damage,personalPages[seconds][i].damage);}
+}
+assert.throws(()=>exporter.buildBurstComparisonHTML(sharp.arcana_name,personalPages[30],undefined,{},personalPages),/only appear once/);
+assert.throws(()=>exporter.buildBurstComparisonHTML(sharp.arcana_name,personalPages[30],undefined,{}, {...personalPages,10:[personalPages[10][0],{...personalPages[10][0],rank:2}]},personalMeta),/distinct recordings/);
+assert.throws(()=>exporter.buildBurstComparisonHTML(sharp.arcana_name,personalPages[30],undefined,{}, {...personalPages,10:[{...personalPages[10][0],name:'Player B'}]},personalMeta),/one character/);
+fs.writeFileSync(path.resolve(__dirname,'../../../midir58-personal.html'),personalHtml);
+new vm.Script([...personalHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].at(-1)[1]);
+console.log('58 personal report: five independent rank slots, original names and evidence, missing slots, normal duplicate rejection, distinct sources and syntax passed.');
+
+// Optional end-to-end HTTP fixture for the icon atlas. The test server routes
+// /images/ through production NewHandler and retains loose fallbacks. Each
+// output uses the real export loader, not manually constructed data URLs.
+if(process.env.MIDIR_ATLAS_TEST_URL) (async()=>{
+ const rawSkills=require('../../cmd/dilmeterapi/static_data/skills.json');
+ const overrides=require('../../cmd/dilmeterapi/static_data/overrides.json');
+ const iconRegistry=Object.fromEntries(Object.entries(rawSkills).map(([id,s])=>[id,{iconUrl:s.iconUrl?'/images/skills/'+s.iconUrl:undefined}]));
+ for(const [id,s] of Object.entries(overrides.skills||{}))if(s.iconUrl)iconRegistry[id]={iconUrl:s.iconUrl.startsWith('/')?s.iconUrl:'/images/'+s.iconUrl};
+ const expectedPaths=new Map();
+ for(const p of previewPlayers)for(const s of p.skills){const u=iconRegistry[s.id]?.iconUrl;if(u&&/^\/images\/[A-Za-z0-9_./%-]+\.(?:png|jpe?g|webp|gif)$/i.test(u))expectedPaths.set(s.id,u);}
+ const icons=await exporter.loadBurstSkillIcons(previewPlayers,iconRegistry);
+ assert(expectedPaths.size>=8);assert.equal(Object.keys(icons).length,expectedPaths.size,'all expected local fixture icons embedded');
+ for(const [id,u] of expectedPaths){
+  assert(icons[id]?.startsWith('data:image/png;base64,'));
+  const resp=await fetch(process.env.MIDIR_ATLAS_TEST_URL.replace(/\/$/,'')+u);
+  assert(resp.ok);assert.equal(icons[id],'data:image/png;base64,'+Buffer.from(await resp.arrayBuffer()).toString('base64'));
+ }
+ const html=exporter.buildBurstComparisonHTML('Sacred Guardian',previewPlayers,undefined,icons);
+ const baseline=exporter.buildBurstComparisonHTML('Sacred Guardian',previewPlayers,undefined,{});
+ const readData=h=>JSON.parse(h.match(/<script id="burst-data" type="application\/json">(.*?)<\/script>/s)[1]);
+ assert.deepEqual(readData(html),readData(baseline),'atlas icons do not alter combat evidence');
+ assert.deepEqual(JSON.parse(html.match(/<script id="skill-icons" type="application\/json">(.*?)<\/script>/s)[1]),JSON.parse(JSON.stringify(icons)));
+ const output=process.env.MIDIR_ATLAS_TEST_REPORT||path.resolve(__dirname,'../../../midir60-atlas-export.html');
+ fs.writeFileSync(output,html);console.log('Atlas export HTTP fixture: '+expectedPaths.size+' native icons embedded, unchanged evidence.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -191,7 +191,7 @@
 
 <script lang="ts">
 import { defineComponent, defineAsyncComponent, onMounted, onUnmounted, inject, ref, watch, computed, provide, reactive, nextTick } from "vue";
-import { socket } from "@/store"; // Static import
+import { socket, appEvent } from "@/store"; // Static import
 import { FightSummary } from "./protocols";
 import { CONDITION_COMBINATIONS } from "@/conditionCombinations";
 import { initPlayerCache } from "@/playerCache";
@@ -381,6 +381,7 @@ export default defineComponent({
         // Preserve the existing safety rule: never erase live display state
         // until the backend has confirmed the session was saved.
         await clearSession();
+        appEvent.value.dispatchEvent(new Event("refresh-sessions"));
       } catch (e) {
         console.error("Failed to save or finalize session:", e);
         alert(`Unable to confirm session saved: ${e}`);
