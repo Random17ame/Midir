@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Marcentus/Midir/internal/autosave"
+	"github.com/Marcentus/Midir/internal/packetdiag"
 	"github.com/Marcentus/Midir/packet"
 )
 
@@ -47,7 +49,17 @@ type eventPublisher struct {
 	batchMu           sync.Mutex
 
 	// Serialize mode changes with the paired aggregation and event-log paths.
-	processingMu sync.Mutex
+	processingMu              sync.Mutex
+	rollMu                    sync.Mutex
+	recordingGeneration       atomic.Uint64
+	lastSavedGeneration       uint64
+	lastSavedSession          *Session
+	lastSaveFailureGeneration uint64
+	lastSaveFailure           bool
+	autoSettings              autoSaveSettings
+	autoPolicy                *autosave.Controller
+	autoGeneration            uint64
+	autoTargets               map[uint64]autosave.Target
 
 	// Async logging
 	logCh       chan iEvent
@@ -79,7 +91,7 @@ type eventClient struct {
 const (
 	opcodeEntityAppear            = 0x520c
 	opcodeEntitiesAppear          = 0x5334
-	opcodeCombatAction            = 0x7926
+	opcodeCombatAction            = packet.CombatActionPackV2
 	opcodeHealing                 = packet.OpCodeHealing
 	opcodeEffectDelayed           = 0x9095
 	opcodeEffect                  = 0x9093
@@ -133,13 +145,20 @@ func newEventPublisher(ctx context.Context, packetCh <-chan *packet.GamePacket, 
 
 	go v.loop()
 	go v.startLogger() // Start the logger worker
+	v.autoSettings = loadAutoSaveSettings()
 
 	return v
 }
 
 func (t *eventPublisher) ClearCache() {
+	t.rollMu.Lock()
+	defer t.rollMu.Unlock()
 	t.processingMu.Lock()
 	defer t.processingMu.Unlock()
+	t.clearCacheLocked()
+	t.recordingGeneration.Add(1)
+}
+func (t *eventPublisher) clearCacheLocked() {
 	t.aggregator.Clear()
 	t.preCombatMu.Lock()
 	t.preCombatUses = nil
@@ -388,6 +407,9 @@ func (t *eventPublisher) loop() {
 				pcapDrops, parserErrors, networkLoss, queueDrops = globalReader.GetStats()
 			}
 
+			packetdiag.Live.Record("telemetry", func() map[string]any {
+				return map[string]any{"processed_total": totalPackets, "processed_this_second": packetsThisSecond, "pcap_drops": pcapDrops, "parser_errors": parserErrors, "network_loss": networkLoss, "queue_drops": queueDrops}
+			})
 			goroutinesCount := runtime.NumGoroutine()
 			var m runtime.MemStats
 			runtime.ReadMemStats(&m)
@@ -462,20 +484,17 @@ func (t *eventPublisher) startLogger() {
 	for {
 		select {
 		case <-t.ctx.Done():
-			// Drain the channel before exiting?
-			// For now, we just exit to be responsive to shutdown.
-			// Ideally, we might want to flush remaining events.
-			close(t.logCh)
-			for e := range t.logCh {
-				if err := t.sm.WriteEventToLog(e); err != nil {
-					logger.Println("Failed to write event to log (shutdown):", err)
+			// Avoid closing the producer's channel while a save barrier may be queued.
+			for {
+				select {
+				case e := <-t.logCh:
+					t.writeQueuedEvent(e)
+				default:
+					return
 				}
 			}
-			return
 		case e := <-t.logCh:
-			if err := t.sm.WriteEventToLog(e); err != nil {
-				logger.Println("Failed to write event to log:", err)
-			}
+			t.writeQueuedEvent(e)
 		}
 	}
 }
@@ -484,15 +503,17 @@ func (t *eventPublisher) startLogger() {
 func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 	var err error
 	var events []iEvent
+	var combatPack *packet.CombatActionPackPacket
 
 	switch p.Op {
 
 	case opcodeCombatAction:
-		var pack *packet.CombatActionPackPacket
-		pack, err = packet.ParseCombatActionPackPacket(p)
+		combatPack, err = packet.ParseCombatActionPackPacket(p)
 		if err != nil {
 			break
 		}
+
+		pack := combatPack
 
 		// CORRECTED LOGIC: Find the attacker and the single, correct skill ID first.
 		var attackerId uint64
@@ -928,7 +949,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 		}
 	}
 
-	if err != nil {
+	if err != nil && p.Op != opcodeCombatAction {
 		logger.Printf("Packet parsing error for logging (Op: 0x%X): %v", p.Op, err)
 	}
 
@@ -936,8 +957,8 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 	// temporal grouping, name lookup, or per-skill inference happens live.
 	if (p.Op == opcodeCombatAction || p.Op == opcodeEffect || p.Op == opcodeEffectDelayed) && t.aggregator.CombatRecordingActive() {
 		if p.Op == opcodeCombatAction {
-			if pack, parseErr := packet.ParseCombatActionPackPacket(p); parseErr == nil {
-				for _, sub := range pack.SubPackets {
+			if combatPack != nil {
+				for _, sub := range combatPack.SubPackets {
 					if sub.SkillId == 0 || sub.Type&packet.CombatActionTypeAttacker == 0 || !t.aggregator.IsPlayerSafe(sub.EntityId) {
 						continue
 					}
@@ -985,6 +1006,22 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 		}
 	}
 
+	// Observe event creation independently of the combat/session gate.
+	if packetdiag.Live.Enabled() && (p.Op == opcodeCombatAction || p.Op == opcodeEffect || p.Op == opcodeEffectDelayed) {
+		diagCombat(p, "damage_event_candidates", func() map[string]any {
+			damage := 0
+			samples := make([]map[string]any, 0, 8)
+			for _, e := range events {
+				if d, ok := e.(*eventDamage); ok && d.Damage > 0 {
+					damage++
+					if len(samples) < 64 {
+						samples = append(samples, map[string]any{"actor": d.Id, "target": d.TargetId, "skill": d.SkillId, "damage": d.Damage, "critical": d.IsCritical, "delayed": d.IsDelayed})
+					}
+				}
+			}
+			return map[string]any{"positive_damage_events": damage, "samples": samples, "combat_recording_active": t.aggregator.CombatRecordingActive(), "minimalist": t.aggregator.minimalistMode.Load()}
+		})
+	}
 	// Bound the saved event log to active combat targets. Decide at packet time,
 	// not when the asynchronous logger drains its queue after the boss dies.
 	if !t.aggregator.CombatRecordingActive() {

@@ -67,7 +67,10 @@ function skillIds(breakdowns: ({skills?: Record<number, { totalDamage?: number; 
 function chronologicalSkillIds(player: PlayerStats): number[] {
   const observed = [
     ...(player.damageEvents || []).map(hit => ({ at: Number(hit.atMs), id: Number(hit.skillId) })),
-    ...(player.skillActivations || []).map(use => ({ at: Number(use.atMs), id: Number(use.skillId) }))
+    ...(player.skillActivations || []).map(use => ({ at: Number(use.atMs), id: Number(use.skillId) })),
+    ...(player.skillObservations || [])
+      .filter(o => (o.opcode === 0x7936 || o.opcode === 0x7926) && o.actorVerified && ((o.actionType || 0) & 2))
+      .map(o => ({ at: Number(o.atMs), id: Number(o.skillId) }))
   ].filter(event => Number.isFinite(event.at) && event.at > 0 && Number.isFinite(event.id));
   observed.sort((a, b) => a.at - b.at);
   return observed.map(event => event.id);

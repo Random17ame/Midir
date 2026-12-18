@@ -27,7 +27,7 @@ func sessionRouter(sm *SessionManager, pub *eventPublisher) http.Handler {
 	r.Get("/history", handlePersonalBestHistory(sm))
 	r.Get("/history/summary", handlePersonalBestHistorySummary(sm))
 	r.Post("/history/pick-folder", handlePersonalBestPickFolder())
-	r.Post("/save", handleSaveSession(sm))
+	r.Post("/save", handleSaveSession(sm, pub))
 	r.Post("/migrate-all", handleMigrateAllSessions(sm))
 	r.Route("/{sessionID}", func(r chi.Router) {
 		r.Put("/", handleRenameSession(sm))
@@ -63,7 +63,7 @@ func handleSessionCatalog(sm *SessionManager, allowed func() bool) http.HandlerF
 	}
 }
 
-func handleSaveSession(sm *SessionManager) http.HandlerFunc {
+func handleSaveSession(sm *SessionManager, pub *eventPublisher) http.HandlerFunc {
 	type saveRequest struct {
 		Name string `json:"name"`
 	}
@@ -76,24 +76,15 @@ func handleSaveSession(sm *SessionManager) http.HandlerFunc {
 		if req.Name == "" {
 			req.Name = "Saved Session"
 		}
-		saved, err := sm.SaveLiveSessionResult(req.Name)
-		if err != nil {
+		saved, err := pub.manualSave(req.Name)
+		if err != nil && saved == nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to save session: "+err.Error())
 			return
 		}
-		if _, err := sm.StartLiveSession(); err != nil {
-			respondWithError(w, http.StatusInternalServerError, "Failed to start new live session after saving: "+err.Error())
-			return
+		if err != nil {
+			pub.Broadcast("system_warning", err.Error())
 		}
-		if globalPub != nil {
-			globalPub.aggregator.mu.RLock()
-			var activeEntities []*packet.EntityInfo
-			for _, entity := range globalPub.aggregator.entityCache {
-				activeEntities = append(activeEntities, entity)
-			}
-			globalPub.aggregator.mu.RUnlock()
-			sm.WriteEntityAppearEvents(activeEntities)
-		}
+		pub.Broadcast("session_saved", saved)
 		respondWithJSON(w, http.StatusCreated, saved)
 	}
 }
@@ -147,7 +138,7 @@ func handleGetSessionSummary(sm *SessionManager) http.HandlerFunc {
 		sessionID := chi.URLParam(r, "sessionID")
 		logPath := filepath.Join(sm.logDirectory, sessionID)
 
-		summary, err := GenerateSummaryFromFile(logPath)
+		summary, err := generateSummaryFromFile(logPath, r.URL.Query().Get("naming") == "1")
 		if err != nil {
 			if os.IsNotExist(err) {
 				respondWithError(w, http.StatusNotFound, "Session not found")
@@ -195,6 +186,10 @@ func handleMigrateAllSessions(sm *SessionManager) http.HandlerFunc {
 }
 
 func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
+	return generateSummaryFromFile(logPath, false)
+}
+
+func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary, error) {
 	file, err := os.Open(logPath)
 	if err != nil {
 		return nil, err
@@ -278,9 +273,14 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 		case eventIdSkillObservation:
 			var observation eventSkillObservation
 			if json.Unmarshal(line, &observation) == nil {
+				// A byte slice becomes a base64 string in Go JSON. Export numeric type codes.
+				fieldTypes := make([]int, len(observation.FieldTypes))
+				for i, code := range observation.FieldTypes {
+					fieldTypes[i] = int(code)
+				}
 				skillObservationsByPlayer[observation.Id] = append(skillObservationsByPlayer[observation.Id], SkillObservation{
 					AtMs: observation.AtMs, Opcode: observation.Opcode, SkillID: observation.SkillId,
-					Subtype: observation.Subtype, ActionType: observation.ActionType, ActorVerified: observation.ActorVerified, Fields: observation.Fields, FieldTypes: observation.FieldTypes,
+					Subtype: observation.Subtype, ActionType: observation.ActionType, ActorVerified: observation.ActorVerified, Fields: observation.Fields, FieldTypes: fieldTypes,
 				})
 			}
 		case eventIdSkillUse:
@@ -522,6 +522,8 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 	// Older session logs do not contain SkillUse events. Rebuild the scatter
 	// chart from the durable damage events when loading a saved session.
 	attachSkillGroupsFromDamageEvents(&summary, allDamageEvents, startTime)
+	// Restore support-only participants before attaching observations.
+	applySavedSupportAndSkillData(&summary, savedSessionSummary)
 	for playerID, player := range summary.Players {
 		if uses := skillActivationsByPlayer[playerID]; len(uses) > 0 {
 			sort.SliceStable(uses, func(i, j int) bool { return uses[i].AtMs < uses[j].AtMs })
@@ -535,7 +537,9 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 			summary.Players[playerID] = player
 		}
 	}
-	applySavedSupportAndSkillData(&summary, savedSessionSummary)
+	if includeNaming {
+		attachSavedNamingActivity(&summary, allDamageEvents, entitiesInLog, savedSessionSummary)
+	}
 	if savedSessionSummary != nil && validRecordingID(savedSessionSummary.RecordingID) {
 		summary.RecordingID = savedSessionSummary.RecordingID
 	} else {

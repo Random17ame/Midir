@@ -24,3 +24,9 @@ tools/data_backups/
 live-session.ndjson
 settings.json
 minimalist-mode.json
+
+discord-webhooks.json
+.discord-webhooks-*
+
+share-links.json
+.share-links-*

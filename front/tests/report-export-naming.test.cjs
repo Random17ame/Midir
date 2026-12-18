@@ -16,7 +16,7 @@ function load(name) {
   }},{filename});
   cache.set(name,mod.exports); return mod.exports;
 }
-const {getReportNaming,reportDownloadName}=load('reportExportNaming');
+const {getReportNaming,reportDownloadName,batchReportDownloadName}=load('reportExportNaming');
 const nov23=new Date(2026,10,23,12).getTime()/1000;
 const nov24=new Date(2026,10,24,12).getTime()/1000;
 function recording(startTime,races) {
@@ -45,8 +45,33 @@ assert.equal(reportDownloadName([getReportNaming({targets:{}},'',nov24)],'zip'),
 assert.equal(reportDownloadName([getReportNaming({targets:{}})],'zip'),'Combat Reports.zip');
 assert.equal(reportDownloadName([getReportNaming(recording(nov23,[7602,999999]),'t1')],'html'),'11 23 26 Combat Report.html');
 const panel=fs.readFileSync(path.join(__dirname,'../src/components/SessionPanel.vue'),'utf8');
-assert(panel.includes("reportDownloadName(reports.map(r=>r.naming),'zip')"),'ZIP name uses successful report metadata only');
+assert(panel.includes("batchReportDownloadName(reports.map(r=>({id:r.sourceId,naming:r.naming})),scheduledNaming)"),'ZIP name uses successful report metadata only');
 assert(panel.includes("getReportNaming(summary,'',session.startTime)"),'use the loaded recording and fallback date');
 const portable=fs.readFileSync(path.join(__dirname,'../src/utils/portableReport.ts'),'utf8');
 assert(portable.includes("reportDownloadName([getReportNaming(summary,targetId,fallbackStart)],'html')"));
 console.log('Report filename dates, recognized families, selected targets, mixed and missing evidence passed');
+
+// Use actual scheduler matching, not labels in session filenames.
+const {normalizeSessionNamePreferences,newGroupSchedule}=load('sessionNameFormat');
+const {captureBatchNaming}=load('batchSessionSelection');
+const group={...newGroupSchedule(),label:'Sunday Group',days:[0,3],start:'19:00',end:'02:00'};
+const prefs=normalizeSessionNamePreferences({schedules:[group,{...group,label:'Monday Group',days:[1],start:'02:00',end:'04:00'}]});
+const filter={kind:'scheduled',from:'2026-12-02',through:'2026-12-07',group:'',occurrence:''};
+const r=(id,day,hour,family='Bri Leith')=>({id:id+'.ndjson',naming:{startTime:+new Date(2026,11,day,hour)/1000,encounters:[family]}});
+const wed=r('wed',2,20),sun=r('sun',6,20),overnight=r('overnight',7,1),mon=r('mon',7,3),outside=r('outside',8,10);
+const context=captureBatchNaming(prefs,filter);
+assert.equal(batchReportDownloadName([overnight],context),'12 06 26 Bri Leith Sunday Group.zip');
+assert.equal(batchReportDownloadName([sun,overnight],context),'12 06 26 Bri Leith Sunday Group.zip');
+assert.equal(batchReportDownloadName([overnight,wed],context),'12 02 26 - 12 06 26 Bri Leith Sunday Group.zip');
+assert.equal(batchReportDownloadName([mon,sun],context),'12 06 26 - 12 07 26 Bri Leith Sunday Group + Monday Group.zip');
+assert.equal(batchReportDownloadName([sun,outside],context),'12 06 26 Bri Leith.zip');
+assert.equal(batchReportDownloadName([mon],captureBatchNaming(prefs,{...filter,group:'0'})),'12 07 26 Bri Leith.zip');
+assert.equal(batchReportDownloadName([wed],captureBatchNaming(prefs,{...filter,occurrence:`0:${+new Date(2026,11,6,19)}`})),'12 02 26 Bri Leith.zip');
+assert.equal(batchReportDownloadName([overnight],captureBatchNaming(prefs,{...filter,kind:'dates'})),'12 07 26 Bri Leith.zip');
+assert.equal(batchReportDownloadName([sun,r('mixed',7,1,'Crom Bas')],context),'12 06 26 Mixed Encounters Sunday Group.zip');
+assert.equal(batchReportDownloadName([sun],captureBatchNaming(normalizeSessionNamePreferences({schedules:[{...group,label:'Group / A: *?'}]}),filter)),'12 06 26 Bri Leith Group A.zip');
+assert.equal(batchReportDownloadName([sun],captureBatchNaming(normalizeSessionNamePreferences({schedules:[{...group,label:'x'.repeat(100)}]}),filter)),'12 06 26 Bri Leith Scheduled Runs.zip');
+// The applied context stays independent of subsequent filter and scheduler edits.
+filter.from='2026-12-07';prefs.schedules[0].label='Changed';prefs.schedules[0].days.length=0;
+assert.equal(batchReportDownloadName([overnight],context),'12 06 26 Bri Leith Sunday Group.zip');
+console.log('Scheduled ZIP naming: actual successful recordings, overnight anchors, date spans, multiple groups, safe labels, out-of-scope fallback and snapshot passed');

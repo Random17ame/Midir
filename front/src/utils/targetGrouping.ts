@@ -7,7 +7,7 @@ import { findAlbyRuns, ALBY_GROUP_PREFIX, ALBY_WAVE_PREFIX } from './albyShinese
 import { partitionMinorRuns } from "./instanceMinorGrouping";
 import { GLENN_MINOR_GROUP_ID, isGlennMinorRace } from './glennMinorEnemies';
 import { findCromAttempts, findCromMechanics, CROM_IRUSAN, CROM_GLAS, CROM_GLAS_VARIANTS, CROM_DISCIPLE_RACES, CROM_MINOR_GROUP_ID, CROM_MINOR_RACES, CROM_IRUSAN_GROUP_PREFIX, CROM_GLAS_GROUP_PREFIX, CROM_MERCH_GROUP_PREFIX, CROM_DISCIPLES_GROUP_PREFIX } from './cromEncounter';
-import { findGate1Attempts } from './gate1Encounter';
+import { findGate1Attempts, GATE1_ALL_PREFIX, gate1AllTargetIds } from './gate1Encounter';
 import { findGlennAttempts } from './glennEncounter';
 import {
   PlayerStats,
@@ -68,6 +68,10 @@ export function getGroupMemberTargetIds(
 ): string[] {
   if (!isGroupTargetId(targetId)) {
     return targetId ? [targetId] : [];
+  }
+
+  if (targetId.startsWith(GATE1_ALL_PREFIX)) {
+    return gate1AllTargetIds(fightSummary.targets || {}, targetId.slice(GATE1_ALL_PREFIX.length));
   }
 
   if (targetId.startsWith(FAHMES_STAGE_PREFIX) || targetId.startsWith(FAHMES_LEVEL_PREFIX)) {

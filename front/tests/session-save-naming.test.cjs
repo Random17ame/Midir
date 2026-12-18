@@ -19,7 +19,7 @@ function load(name) {
 const {suggestSessionSaveName,observedParticipantCount}=load('sessionSaveNaming');
 const start=1795400000, fallback='Session @ 12:34:56';
 function recording(races,n) {
-  return {startTime:start,encounterDuration:600,totalDamage:100,players:Object.fromEntries(Array.from({length:n},(_,i)=>[String(i+1),{id:String(i+1),overallStats:{totalDamage:100}}])),damageTaken:{},targets:Object.fromEntries(races.map(([raceId,hp],i)=>['t'+i,{
+  return {startTime:start,encounterDuration:600,totalDamage:100,players:Object.fromEntries(Array.from({length:n},(_,i)=>[String(i+1),{id:String(i+1),overallStats:{totalDamage:100},damageByTarget:{t0:{totalDamage:100}}}])),damageTaken:{},targets:Object.fromEntries(races.map(([raceId,hp],i)=>['t'+i,{
     raceId,name:'Target',startTime:start+i*30,endTime:start+i*30+20,hpHistory:hp==null?[]:[{time:0,currentHp:100,maxHp:100},{time:20,currentHp:hp,maxHp:100}]
   }]))};
 }
@@ -65,21 +65,50 @@ assert.equal(name([[7603,0],[193359,0]],0),'Variety');
 assert.equal(name([[7603,0],[7603,0]],4),'Gate 3 4p');
 assert.equal(name([[193359,0],[7603,0]],4),'Variety 4p');
 assert.equal(name([[999999,0]],4),fallback);
+// Recognized encounter participants must have positive dealt/received evidence.
+// Town support, skill-only users and nearby entities are not a roster.
 const support=recording([[7603,50]],2);
 support.players['3']={id:'3',overallHealing:{totalDamage:100}};
 support.players['4']={id:'4',overallHealing:{overshieldProvided:20}};
 support.players['5']={id:'5',skillActivations:[{atMs:start*1000,skillId:1}]};
 support.players['6']={id:'6',overallStats:{totalDamage:0}};
 support.players['misc-anonymous-healing']={id:'misc-anonymous-healing',overallHealing:{totalDamage:9999}};
-support.damageTaken={'1':{playerId:'1',totalDamage:1},'7':{playerId:'7',totalDamage:20}};
+support.damageTaken={'1':{playerId:'1',totalDamage:1},'7':{playerId:'7',totalDamage:20},'9':{playerId:'9',totalDamage:10}};
 support.currentEntities=[{id:'8',category:'player'}];
+support.namingActivity={
+  '1':[{at:start+5}], // duplicate of outgoing damage
+  '3':[{at:start-1200}], // town heal received too early
+  '4':[{at:start+8}], // received shield within encounter
+  '7':[{at:start+10}], // incoming damage during encounter
+  '10':[{at:start+20}], // received healing, no outgoing stats at all
+  '11':[{at:start-120,relatedId:'t0'}], // linked combat grace boundary
+  '12':[{at:start-121,relatedId:'t0'}],
+  '13':[{at:start+141,relatedId:'t0'}],
+  '14':[{at:start-60}], // unrelated pre-fight healing is not enough
+  '15':[{at:start+40,relatedId:'town'}],
+  'misc-anonymous-healing':[{at:start+5}],
+};
 assert.equal(observedParticipantCount(support),6);
 assert.equal(suggestSessionSaveName(support,fallback),'Bri Attempt 6p');
+const gates=recording([[7600,50],[7601,0],[7602,0],[7603,0]],5);
+// Realistic separated gate windows; one player seen 20 minutes before, and
+// another in the long between-gate gap, must not inflate the name.
+gates.targets.t2.startTime=start+1000;gates.targets.t2.endTime=start+1100;
+gates.targets.t3.startTime=start+2000;gates.targets.t3.endTime=start+2100;
+gates.players['6']={id:'6',overallHealing:{totalDamage:42,overshieldProvided:204922}};
+gates.namingActivity={'6':[{at:start-1200}],'7':[{at:start+500}]};
+assert.equal(suggestSessionSaveName(gates,fallback),'Bri 5p');
+const boundary=recording([[7603,0]],0);
+boundary.namingActivity={'1':[{at:start+140,relatedId:'t0'}],'2':[{at:start+141,relatedId:'t0'}],'3':[{at:start+20}],'4':[{at:start+21}]};
+assert.equal(observedParticipantCount(boundary),2);
+const hits=recording([[7603,0]],0);
+hits.players={'1':{id:'1',damageEvents:[{atMs:(start+5)*1000,damage:5,targetId:'minor'}]},'2':{id:'2',damageEvents:[{atMs:(start-1200)*1000,damage:5,targetId:'town'}]},'3':{id:'3',damageEvents:[{atMs:(start+5)*1000,damage:0,targetId:'t0'}]}};
+assert.equal(observedParticipantCount(hits),1);
 const app=fs.readFileSync(path.join(__dirname,'../src/App.vue'),'utf8');
-assert(app.includes('activeSessionId.value === "live" && !fightSummary.liveCompact && !fightSummary.minimalistMode ? fightSummary : await getLiveSummary()'));
+assert(app.includes('const live = await getLiveSummary(true)'));
 assert(app.includes('saveSessionName.value = suggested'));
 assert(app.includes('const name = saveSessionName.value.trim()'));
-console.log('Editable live session naming, Crom outcomes, observed participants, mixed and missing evidence passed');
+console.log('Editable live session naming, Crom outcomes, encounter-scoped participants, linked grace, support recipients, mixed and missing evidence passed');
 
 // Formatting remains independent of the encounter evidence and uses local
 // recording dates rather than save time or the currently selected recording.

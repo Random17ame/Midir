@@ -49,15 +49,16 @@ type SessionSummaryEnemy struct {
 }
 
 type SessionSummaryData struct {
-	RecordingID       string                 `json:"recordingId,omitempty"` // Durable export identity, independent of storage filename.
-	HealingIncomplete bool                   `json:"healingIncomplete,omitempty"`
-	Name              string                 `json:"name"`
-	StartTime         int64                  `json:"startTime"`
-	Duration          float64                `json:"duration"`
-	TotalDamage       float32                `json:"totalDamage"`
-	TotalHealing      float32                `json:"totalHealing"`
-	Players           []SessionSummaryPlayer `json:"players"`
-	Enemies           []SessionSummaryEnemy  `json:"enemies"`
+	NamingActivity    map[string][]namingActivityPoint `json:"namingActivity,omitempty"`
+	RecordingID       string                           `json:"recordingId,omitempty"` // Durable export identity, independent of storage filename.
+	HealingIncomplete bool                             `json:"healingIncomplete,omitempty"`
+	Name              string                           `json:"name"`
+	StartTime         int64                            `json:"startTime"`
+	Duration          float64                          `json:"duration"`
+	TotalDamage       float32                          `json:"totalDamage"`
+	TotalHealing      float32                          `json:"totalHealing"`
+	Players           []SessionSummaryPlayer           `json:"players"`
+	Enemies           []SessionSummaryEnemy            `json:"enemies"`
 }
 
 type Session struct {
@@ -226,12 +227,12 @@ func (sm *SessionManager) SaveLiveSessionResult(name string) (*Session, error) {
 	var summary *FightSummary
 	var err error
 	if globalPub != nil && globalPub.aggregator != nil {
-		inMemSummary := globalPub.aggregator.GetSummary()
+		inMemSummary := globalPub.aggregator.getSummary(false, false, true)
 		summary = &inMemSummary
 	} else {
 		// Fallback (for tests/CLI)
 		oldPath := filepath.Join(sm.logDirectory, liveSessionFilename)
-		summary, err = GenerateSummaryFromFile(oldPath)
+		summary, err = generateSummaryFromFile(oldPath, true)
 	}
 
 	var summaryData SessionSummaryData
@@ -245,6 +246,7 @@ func (sm *SessionManager) SaveLiveSessionResult(name string) (*Session, error) {
 	summaryData.StartTime = sm.currentSession.StartTime
 
 	if err == nil && summary != nil {
+		summaryData.NamingActivity = summary.NamingActivity
 		// A long-running application can have multiple fights. Use the actual
 		// combat encounter start, not the process's live-session creation time.
 		if summary.StartTime > 0 {
@@ -454,6 +456,7 @@ func (sm *SessionManager) scanLegacySessions(ctx context.Context, allowed func()
 					summaryBytes, _ := json.Marshal(summaryEvent.Summary)
 					var sumData SessionSummaryData
 					if err := json.Unmarshal(summaryBytes, &sumData); err == nil {
+						sumData.NamingActivity = nil // catalog fallback does not return sharing-only evidence
 						for i, enemy := range sumData.Enemies {
 							var lookupId uint32
 							if enemy.RaceID != 0 {
@@ -624,6 +627,7 @@ func (sm *SessionManager) RenameSession(sessionID, newName string) (*Session, er
 				var sumData SessionSummaryData
 				if err := json.Unmarshal(summaryBytes, &sumData); err == nil {
 					startTime = sumData.StartTime
+					sumData.NamingActivity = nil
 					summaryData = &sumData
 				}
 			}
@@ -788,7 +792,7 @@ func (sm *SessionManager) MigrateSession(sessionID string) error {
 	}
 
 	oldPath := filepath.Join(sm.logDirectory, sessionID)
-	summary, err := GenerateSummaryFromFile(oldPath)
+	summary, err := generateSummaryFromFile(oldPath, true)
 	if err != nil {
 		return fmt.Errorf("failed to generate summary for migration: %w", err)
 	}
@@ -831,6 +835,7 @@ func (sm *SessionManager) MigrateSession(sessionID string) error {
 		summaryData.StartTime = summary.StartTime
 	}
 
+	summaryData.NamingActivity = summary.NamingActivity
 	summaryData.RecordingID = summary.RecordingID
 	summaryData.Duration = summary.EncounterDuration
 	summaryData.TotalDamage = summary.TotalDamage

@@ -5,9 +5,11 @@ import { buildCompanionExport } from './companionExport';
 import { timeShiftStatus } from './timeShiftEvidence';
 import { resolvePlayerArcana, resolvePlayerArcanaForIds, resolvePlayerArcanaWindow, getSkillArcana } from './arcanaEncounter';
 import { getGroupMemberTargetIds } from './targetGrouping';
+import { GATE1_ALL_PREFIX } from './gate1Encounter';
 import { findReportEncounters } from './reportEncounters';
 import { identifyBossScatterSources } from './enemyScatter';
 import { scopeScatterGroups, filterScatterGroup, type ScatterGroup } from './scatterTargets';
+import { findMechanicGroups } from './mechanicGroups';
 import { getGate3HaloEvidence } from './gate3HaloReport';
 import { getReportNaming, reportDownloadName } from './reportExportNaming';
 import type { FightSummary, PlayerStats } from '@/protocols';
@@ -20,7 +22,7 @@ type ReportEnemy = {name:string;color:string;kind:'enemy';hits:ScatterHit[]};
 // Session is the container; encounters are individually selectable, with
 // timestamps expressed relative to the currently displayed fight window.
 // Existing companion JSON remains embedded unmodified for v1 importers.
-export const SESSION_EXPORTER_VERSION = '60.c';
+export const SESSION_EXPORTER_VERSION = '64.f';
 export type SessionExportMetadata = {
   schemaVersion: 1; id: string; exporterVersion: string;
   startAt: string | null; endAt: string | null;
@@ -54,6 +56,7 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
   const recognizedBossIds=new Set(encounters.flatMap(e=>e.entityIds));
   const gate3Evidence=new Map(encounters.filter(e => e.entityIds.some(id=>Number(summary.targets?.[id]?.raceId)===7603))
     .map(e=>[e.id,getGate3HaloEvidence(summary.targets||{},e.id)] as const));
+  const giantGroups=findMechanicGroups(summary.targets||{}).filter(g=>g.type==='bri-gate-1-giants');
   const allNames=[...new Set(Object.values(summary.targets||{}).map(t=>t.name).filter(n=>n&&n!=='Unknown'))].slice(0,12);
   const groupsToHits=(groups:ScatterGroup[],start:number,playerOutgoing:boolean):ScatterHit[]=>
     groups.map(g=>{
@@ -152,7 +155,7 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
         : resolvePlayerArcanaWindow(p, Number(summary.startTime || 0) + start, Number(summary.startTime || 0) + end);
       return {id:String(p.id),name:p.name,arcana:arcana.name,arcanaEvidence:arcana.names,arcanaIdentities:arcana.identities,color:arcana.color,
         damage:Math.round(total),dps:Math.round(total/period),
-        ...(source==='window' && bossIds.length ? {bossDps:Math.round(bossIds.reduce((sum,id)=>sum+Number(p.damageByTarget?.[id]?.totalDamage||0),0)/period)} : {}),
+        ...(bossIds.length ? {bossDps:Math.round(bossIds.reduce((sum,id)=>sum+Number(p.damageByTarget?.[id]?.totalDamage||0),0)/period)} : {}),
         deaths:(p.deaths||[]).filter(t=>Number(t)>=Number(summary.startTime||0)+start && Number(t)<=Number(summary.startTime||0)+end).length,
         skills,hits};
     }).filter(p=>p.skills.length>0||p.hits.length>0||
@@ -160,10 +163,10 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
         (Number(u.atMs)/1000-Number(summary.startTime||0))>=start&&
         (Number(u.atMs)/1000-Number(summary.startTime||0))<=end)));
   };
-  type HaloPanel = {phase:number;halos:{id:string;round:number;contributions:{id:string;name:string;damage:number}[];total:number}[]};
-  const views:{id:string;label:string;encounter:string;start:number;duration:number;players:ReportPlayer[];enemies:ReportEnemy[];haloPhases?:HaloPanel[];
+  type HaloPanel = {phase:number;halos:{id:string;label?:string;round:number;contributions:{id:string;name:string;damage:number}[];total:number}[]};
+  const views:{id:string;label:string;encounter:string;start:number;duration:number;players:ReportPlayer[];enemies:ReportEnemy[];haloPhases?:HaloPanel[];giantPhases?:HaloPanel[];
     boss:{name:string;entityIds:string[];hp:[number,number][];phases:any[]}|null;hpSeries:{label:string;hp:[number,number][]}[];
-    note:string;excludedTargetIds?:string[]}[]=[];
+    note:string;excludedTargetIds?:string[];targetEntityIds?:string[]}[]=[];
   if(!targetId) views.push({id:'session',label:'Entire session — all targets',encounter:'Entire recorded session',start:0,duration,
     players:makePlayers(null,0,duration,'session'),enemies:makeEnemies(0,duration),boss:null,
     hpSeries:encounters.flatMap(e=>[
@@ -179,13 +182,29 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
           .filter(p=>p.damage>0).sort((a,b)=>b.damage-a.damage);
         return {id:h.id,round:h.round,contributions,total:contributions.reduce((sum,p)=>sum+p.damage,0)};
       })})) : undefined;
-    views.push({id:e.id+':boss',label:e.label+' — boss only',encounter:e.label+' · Boss only · '+(e.clear==='observed-zero-hp'?'Cleared':'Attempted'),start:e.start,
+    const waves=giantGroups.filter(g=>g.bossEntityIds.includes(e.id));
+    const giantPhases: HaloPanel[]|undefined=waves.length ? waves.map(g=>({phase:g.phaseHpPercent,halos:g.memberEntityIds.filter(id=>
+      (summary.targets?.[id]?.hpHistory||[]).some(h=>Number(h.maxHp)>0&&Number(h.currentHp)<=0)).map(id=>{
+        const contributions=selected.map(p=>({id:String(p.id),name:p.name,damage:Math.round(Number(p.damageByTarget?.[id]?.totalDamage||0))}))
+          .filter(p=>p.damage>0).sort((a,b)=>b.damage-a.damage);
+        return {id,label:summary.targets?.[id]?.name,round:1,contributions,total:contributions.reduce((sum,p)=>sum+p.damage,0)};
+      })})) : undefined;
+    if(targetId === GATE1_ALL_PREFIX+e.id) {
+      // A selected Gate 1 all-target scope is a concrete entity set, not a
+      // time-only filter. Retain per-target totals and only its exact hits.
+      const end = Math.max(e.end, ...chosenMembers.map(id => Number(summary.targets?.[id]?.endTime || 0)-Number(summary.startTime||0)));
+      views.push({id:e.id+':window',label:e.label+' — all targets',encounter:e.label+' · All targets',start:e.start,duration:Math.max(1,end-e.start),
+        players:makePlayers(chosenMembers,e.start,end,'boss',new Set(),e.entityIds),enemies:makeEnemies(e.start,end),
+        boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],giantPhases,targetEntityIds:chosenMembers,
+        note:'All recorded targets associated with this Gate 1 attempt. Enemy attacks are separate from party DPS.'});
+    }
+    views.push({id:e.id+':boss' ,label:e.label+' — boss only',encounter:e.label+' · Boss only · '+(e.clear==='observed-zero-hp'?'Cleared':'Attempted'),start:e.start,
       duration:Math.max(1,e.end-e.start),players:makePlayers(e.entityIds,e.start,e.end,'boss'),enemies:[],
-      boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,
+      boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,giantPhases,
       note:'Damage to this boss only.'});
     if(!targetId) views.push({id:e.id+':window',label:e.label+' — all targets during attempt',
       encounter:e.label+' · All targets in encounter time window',start:e.start,duration:Math.max(1,e.end-e.start),
-      players:makePlayers(null,e.start,e.end,'window',new Set(haloEvidence?.excludedShardIds||[]),e.entityIds),enemies:makeEnemies(e.start,e.end),boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,excludedTargetIds:[...(haloEvidence?.excludedShardIds||[])],
+      players:makePlayers(null,e.start,e.end,'window',new Set(haloEvidence?.excludedShardIds||[]),e.entityIds),enemies:makeEnemies(e.start,e.end),boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,giantPhases,excludedTargetIds:[...(haloEvidence?.excludedShardIds||[])],
       note:'All targets during this attempt, including adds. Enemy attacks do not count toward party DPS.'});
   }
   if(!views.length) views.push({id:'session',label:'Entire session — all targets',encounter:'Entire recorded session',start:0,duration,
@@ -218,7 +237,7 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
   // Element types: Byte=1, Short=2, Int=3, Long=4.
   const recognizedSkillId=(o:any)=>{
     const opcode=Number(o.opcode),subtype=Number(o.subtype),f=o.fields||[],t=o.fieldTypes||[];
-    if(opcode===0x7926) return Number(o.skillId||0);
+    if(opcode===0x7926 || opcode===0x7936) return Number(o.skillId||0);
     let index=-1,requiredType=0;
     if(opcode===0x9093){
       if(subtype===304||subtype===145){index=2;requiredType=2;}
@@ -325,7 +344,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     for(const v of views){
       const labels=new Map((v.players||[]).filter(p=>privateIds.has(String(p.id))).map(p=>[String(p.id),maskedName(p)]));
       for(const p of v.players||[])if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id));
-      for(const phase of v.haloPhases||[])for(const halo of phase.halos||[])for(const p of halo.contributions||[])
+      for(const phase of [...(v.haloPhases||[]),...(v.giantPhases||[])])for(const halo of phase.halos||[])for(const p of halo.contributions||[])
         if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id))||'Player';
     }
   }
@@ -510,7 +529,8 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     $('skill-highlight-hit').textContent=selectedHit?'Hit: '+(hp?.name||'Player')+' · '+(hs?.name||'Skill '+selectedHit.skillId)+' · '+n(selectedHit.damage)+' at '+((selectedHit.relativeMs/1000)-Number(current.start||0)).toFixed(3)+'s':'';
   }
   function renderHaloPanel(){
-    const panel=$('halo-panel'),phases=current.haloPhases;
+    const panel=$('halo-panel'),giants=!!current.giantPhases,phases=current.giantPhases||current.haloPhases;
+    panel.querySelector('summary').textContent=giants?'Gate 1 · Giants':'Gate 3 · Shards of Solace';
     panel.hidden=!phases;
     if(!phases){$('halo-content').innerHTML='';return;}
     $('halo-content').innerHTML='<div class="halo-grid">'+phases.map(phase=>{
@@ -521,13 +541,13 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
         const side=y<22?'above':x<35?'left':'right';
         const rows=h.contributions.map(p=>[p.name,n(p.damage)+' · '+(h.total?(100*p.damage/h.total).toFixed(1):'0.0')+'%']);
         rows.push(['Total',n(h.total)]);
-        const marker=detailButton(String(i+1),'Halo '+(i+1)+' · Round '+h.round,rows,'halo-dot');
+        const marker=detailButton(String(i+1),giants?(h.label||'Giant '+(i+1)):'Halo '+(i+1)+' · Round '+h.round,rows,'halo-dot');
         const leaders=h.contributions.slice(0,2);
         const mini=leaders.map(p=>'<div class="halo-mini-line"><span class="halo-mini-name">'+esc(p.name)+'</span><span class="halo-mini-share">'+(h.total?(100*p.damage/h.total).toFixed(0):'0')+'%</span></div>').join('');
         return '<div class="halo-node'+(y>70?' low':'')+'" style="left:'+x+'%;top:'+y+'%;--round-color:'+haloRoundColor(h.round)+'">'+marker+(mini?'<div class="halo-mini '+side+'">'+mini+(h.contributions.length>2?'<div class="halo-mini-more">+'+(h.contributions.length-2)+'</div>':'')+'</div>':'')+'</div>';
       }).join('');
-      return '<section class="halo-phase"><div class="halo-phase-head"><strong>'+phase.phase+'%</strong></div><div class="halo-arena">'+nodes+'</div></section>';
-    }).join('')+'</div><div class="halo-legend">'+roundColors.map((c,i)=>'<span><span class="halo-swatch" style="--round-color:'+c+'"></span>'+(i+1)+'</span>').join('')+'</div>';
+      return '<section class="halo-phase"><div class="halo-phase-head"><strong>'+phase.phase+'%</strong></div><div class="halo-arena">'+nodes+'</div>'+(giants&&!count?'<p class="muted">No recorded zero-HP giants.</p>':'')+'</section>';
+    }).join('')+'</div>'+(giants?'':'<div class="halo-legend">'+roundColors.map((c,i)=>'<span><span class="halo-swatch" style="--round-color:'+c+'"></span>'+(i+1)+'</span>').join('')+'</div>');
   }
   // One themed, viewport-clamped popup for mouse hover, keyboard focus and touch taps.
   const detailTip=$('detail-tip');let pinnedDetail=null,activeDetail=null,detailCloseTimer=null;
@@ -647,7 +667,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   // Skill-wide selection and an exact hit are independent layers. Either can
   // be active alone, and selecting an individual hit never resets the skill.
   function chooseSkill(playerId,skillId,eventIndex=null){
-    const bossTargets=current.id.endsWith(':boss')?new Set(current.boss?.entityIds||[]):null;
+    const bossTargets=current.targetEntityIds?new Set(current.targetEntityIds):current.id.endsWith(':boss')?new Set(current.boss?.entityIds||[]):null;
     const excludedTargets=new Set(current.excludedTargetIds||[]);
     if(eventIndex===null){
       const same=selectedSkill?.playerId===playerId&&selectedSkill?.skillId===skillId;
@@ -686,8 +706,9 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     const usesByKey=new Map();
     for(const u of uses){const key=u.playerId+':'+u.skillId;if(!usesByKey.has(key))usesByKey.set(key,[]);usesByKey.get(key).push(u)}
     const allowedTargets=current.id.endsWith(':boss')?new Set((current.boss?.entityIds)||[]):null;
+    const scopedTargets=current.targetEntityIds?new Set(current.targetEntityIds):null;
     for(const hit of allHits){
-      if((!isWholeSession&&(hit.relativeMs<startMs||hit.relativeMs>endMs))||hit.damage<=0)continue;
+      if((!isWholeSession&&(hit.relativeMs<startMs||hit.relativeMs>endMs))||hit.damage<=0||(scopedTargets&&!scopedTargets.has(String(hit.targetId))))continue;
       const relevant=usesByKey.get(hit.playerId+':'+hit.skillId);
       if(!relevant)continue;
       // sorted by timestamp, assign to last activation of the same skill,

@@ -173,6 +173,9 @@ export interface EntityState {
 }
 
 export interface FightSummary {
+  /** On-demand naming/share evidence; times are absolute Unix seconds. */
+  namingActivity?: Record<string, {at: number; relatedId?: string}[]>;
+  namingParticipantNames?: Record<string, string>;
   recordingId?: string; // Durable export identity, not the session storage filename.
   healingIncomplete?: boolean;
   minimalistMode?: boolean;
@@ -212,7 +215,7 @@ export interface GraphDataPoint {
 // --- NEW: WebSocket and Player Interfaces ---
 
 export interface WebSocketMessage {
-  type: "summary" | "player_update_batch" | "system_error" | "system_warning" | "packet_debug" | "packet_details" | "packet_status" | "autodetect_progress" | "autodetect_done";
+  type: "summary" | "session_saved" | "player_update_batch" | "system_error" | "system_warning" | "packet_debug" | "packet_details" | "packet_status" | "autodetect_progress" | "autodetect_done";
   data: any;
 }
 

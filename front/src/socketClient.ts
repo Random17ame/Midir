@@ -1,12 +1,14 @@
 // front/src/socketClient.ts
 
 import { FightSummary, WebSocketMessage, PlayerInfo } from "@/protocols";
+import type { Session } from "@/types";
 
 export class SocketClient {
   private socket?: WebSocket;
 
   // true -> connected, false -> disconnected or connecting
   public onConnect?: (isConnected: boolean) => void;
+  public onSessionSaved?: (session: Session) => void;
   public onSummary?: (summary: FightSummary) => void;
   public onPlayerBatchUpdate?: (players: PlayerInfo[]) => void;
   public onSystemError?: (msg: string) => void;
@@ -68,6 +70,9 @@ export class SocketClient {
         }
 
         switch (msg.type) {
+            case "session_saved":
+                this.onSessionSaved?.(msg.data as Session);
+                break;
             case "summary":
                 this.onSummary?.(msg.data as FightSummary);
                 break;
@@ -128,6 +133,7 @@ export class SocketClient {
   public close() {
     this.onConnect = undefined;
     this.onSummary = undefined;
+    this.onSessionSaved = undefined;
     this.onPlayerBatchUpdate = undefined;
     this.onSystemError = undefined;
     this.onSystemWarning = undefined;

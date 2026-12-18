@@ -115,6 +115,7 @@ import {
   aggregateGroupConditions,
   aggregateGroupGraphData,
 } from "@/utils/targetGrouping";
+import { GATE1_ALL_PREFIX } from "@/utils/gate1Encounter";
 import { getMabiNameColor, getClassColor } from "@/util";
 import zoomPlugin from "chartjs-plugin-zoom";
 import annotationPlugin from "chartjs-plugin-annotation";
@@ -585,7 +586,7 @@ export default defineComponent({
       // Add Enemy HP dataset if a target is selected and has hpHistory
       if (selectedTargetId.value) {
         const targetIdForHp = isGroup
-          ? selectedTargetId.value.replace("group_", "")
+          ? (selectedTargetId.value.startsWith(GATE1_ALL_PREFIX) ? selectedTargetId.value.slice(GATE1_ALL_PREFIX.length) : selectedTargetId.value.replace("group_", ""))
           : selectedTargetId.value;
         const targetStats = fightSummary.targets[targetIdForHp];
         if (targetStats && targetStats.hpHistory && targetStats.hpHistory.length > 0) {

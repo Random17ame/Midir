@@ -157,18 +157,18 @@
                         class="target-menu-item cursor-pointer position-relative overflow-hidden group-all-item"
                         :class="[
                           getTargetClass(expandedGroup.raceId),
-                          selectedTargetId === expandedGroup.id ? 'active-item' : ''
+                          selectedTargetId === (expandedGroup.gate1AllScope?.id || expandedGroup.id) ? 'active-item' : ''
                         ]"
-                        @click="selectGroupAll(expandedGroup)"
+                        @click="selectGroupAll(expandedGroup.gate1AllScope || expandedGroup)"
                       >
                         <div class="target-item-content d-flex justify-space-between align-center px-4 pt-3 pb-2">
                           <span class="target-col-name font-weight-bold d-flex align-center text-white">
-                            <span>{{ expandedGroup.isDungeonRunGroup ? 'All enemies in this run' : expandedGroup.isFahmesGroup ? 'All enemies in this stage' : expandedGroup.isAlbyGroup ? 'All enemies in this Alby run' : expandedGroup.isGlennOpeningGroup ? 'Cailleach only (opening HP)' : expandedGroup.isGlennMinorGroup ? 'All Glenn Bearna minor enemies' : expandedGroup.isCromMinorGroup ? 'All Crom Bas minor enemies' : expandedGroup.isPhantasmBossGroup ? 'Succubus Queen (boss HP only)' : expandedGroup.isPhantasmMinorGroup ? 'All Phantasm minor enemies' : expandedGroup.isCromBossGroup ? 'All Crom Bas bosses (boss HP only)' : expandedGroup.isGlennBossGroup ? 'All Glenn bosses (final encounter HP)' : expandedGroup.isGate1BossGroup ? 'Both Vertrag bosses (boss HP only)' : 'All Targets (' + (expandedGroup.rawName || expandedGroup.name) + ')'  }}<span v-if="expandedGroup.raceId" class="text-grey font-weight-normal ml-1">({{ expandedGroup.raceId }})</span></span>
+                            <span>{{ expandedGroup.isDungeonRunGroup ? 'All enemies in this run' : expandedGroup.isFahmesGroup ? 'All enemies in this stage' : expandedGroup.isAlbyGroup ? 'All enemies in this Alby run' : expandedGroup.isGlennOpeningGroup ? 'Cailleach only (opening HP)' : expandedGroup.isGlennMinorGroup ? 'All Glenn Bearna minor enemies' : expandedGroup.isCromMinorGroup ? 'All Crom Bas minor enemies' : expandedGroup.isPhantasmBossGroup ? 'Succubus Queen (boss HP only)' : expandedGroup.isPhantasmMinorGroup ? 'All Phantasm minor enemies' : expandedGroup.isCromBossGroup ? 'All Crom Bas bosses (boss HP only)' : expandedGroup.isGlennBossGroup ? 'All Glenn bosses (final encounter HP)' : expandedGroup.isGate1BossGroup ? 'Gate 1 (all targets)' : 'All Targets (' + (expandedGroup.rawName || expandedGroup.name) + ')'  }}<span v-if="expandedGroup.raceId && !expandedGroup.isGate1BossGroup" class="text-grey font-weight-normal ml-1">({{ expandedGroup.raceId }})</span></span>
                           </span>
 
                           <div class="d-flex align-center ga-2">
                             <span class="target-col-damage font-weight-bold text-amber text-right">
-                              {{ formatCompact(expandedGroup.damage) }}
+                              {{ formatCompact(expandedGroup.gate1AllScope?.damage ?? expandedGroup.damage) }}
                             </span>
                           </div>
                         </div>
@@ -468,7 +468,7 @@ import {
   aggregateGroupConditions,
   GROUPED_ENCOUNTERS,
 } from "@/utils/targetGrouping";
-import { findGate1Attempts, gate1EffectiveHp } from "@/utils/gate1Encounter";
+import { findGate1Attempts, gate1EffectiveHp, GATE1_ALL_PREFIX, gate1AllTargetIds } from "@/utils/gate1Encounter";
 import { findDungeonRunFolders } from '@/utils/dungeonRunFolders';
 import { findFahmesStages, FAHMES_STAGE_PREFIX, FAHMES_LEVEL_PREFIX } from '@/utils/fahmesRuin';
 import { findPhantasmRuns, PHANTASM_RUN_PREFIX, PHANTASM_MINOR_PREFIX, PHANTASM_MECHANICS_PREFIX, PHANTASM_BOSS_ROOM_PREFIX } from '@/utils/phantasmEncounter';
@@ -842,6 +842,10 @@ export default defineComponent({
             const tStartTime = t.startTime || 0;
             return tStartTime >= bossStartTime && (bossEndTime === Infinity || tStartTime <= bossEndTime);
           });
+          if (bossDef.bossRaceId === 7600) {
+            const allIds = new Set(gate1AllTargetIds(fightSummary.targets || {}, bossTarget.id));
+            members.splice(0, members.length, ...targets.filter(t => allIds.has(t.id)));
+          }
           // Glenn Bearna minor enemies have their own session-wide folder.
           // They must never be silently folded into a boss's DPS or hidden
           // from the minor-enemy folder by a broad time-window grouping.
@@ -989,6 +993,11 @@ export default defineComponent({
                 }] : [];
               })() : [],
               isGate1BossGroup: bossDef.bossRaceId === 7600,
+              gate1AllScope: bossDef.bossRaceId === 7600 ? {
+                id: GATE1_ALL_PREFIX + bossTarget.id,
+                name: 'Gate 1 (all targets)',
+                damage: members.reduce((sum, m) => sum + m.damage, 0),
+              } : undefined,
               isGlennBossGroup: bossDef.bossRaceId === 7585,
               isCromBossGroup: Boolean(cromAttempt),
               cromBossScopes: cromAttempt ? [
@@ -1348,12 +1357,12 @@ export default defineComponent({
     const selectedTargetName = computed(() => {
       if (!selectedTargetId.value) return "All Targets";
       for (const root of targetList.value) {
-        if (root.id === selectedTargetId.value) return root.rawName || root.name;
+        if (root.id === selectedTargetId.value) return root.isGate1BossGroup ? 'Gate 1 — Vertrag (boss only)' : root.rawName || root.name;
         for (const item of root.runChildren || [root]) {
-        const bossScope = [...(item.glennBossScopes || []),...(item.cromBossScopes || []),...(item.albyWaveScopes || []),...(item.fahmesLevelScopes || []),...(item.phantasmBossScopes || [])].find((scope: any) => scope.id === selectedTargetId.value);
+        const bossScope = [...(item.gate1AllScope ? [item.gate1AllScope] : []), ...(item.glennBossScopes || []),...(item.cromBossScopes || []),...(item.albyWaveScopes || []),...(item.fahmesLevelScopes || []),...(item.phantasmBossScopes || [])].find((scope: any) => scope.id === selectedTargetId.value);
         if (bossScope) return bossScope.name;
         if (item.id === selectedTargetId.value) {
-          const name = item.rawName || item.name;
+          const name = item.isGate1BossGroup ? 'Gate 1 — Vertrag (boss only)' : item.rawName || item.name;
           return item.raceId ? `${name} (${item.raceId})` : name;
         }
         if (item.isGroup && item.targets) {
@@ -1391,7 +1400,7 @@ export default defineComponent({
       for (const root of targetList.value) {
         if (root.id === selectedTargetId.value) return root.damage;
         for (const item of root.runChildren || [root]) {
-        const bossScope = [...(item.glennBossScopes || []),...(item.cromBossScopes || []),...(item.albyWaveScopes || []),...(item.fahmesLevelScopes || []),...(item.phantasmBossScopes || [])].find((scope: any) => scope.id === selectedTargetId.value);
+        const bossScope = [...(item.gate1AllScope ? [item.gate1AllScope] : []), ...(item.glennBossScopes || []),...(item.cromBossScopes || []),...(item.albyWaveScopes || []),...(item.fahmesLevelScopes || []),...(item.phantasmBossScopes || [])].find((scope: any) => scope.id === selectedTargetId.value);
         if (bossScope) return bossScope.damage;
         if (item.id === selectedTargetId.value) return item.damage;
         if (item.isGroup && item.targets) {
@@ -1476,6 +1485,7 @@ export default defineComponent({
         calculateMaxHeight();
         if (selectedTargetId.value) {
           const includesSelection = (item: any) => item.id === selectedTargetId.value ||
+            item.gate1AllScope?.id === selectedTargetId.value ||
             item.glennBossScopes?.some((scope: any) => scope.id === selectedTargetId.value) ||
             item.albyWaveScopes?.some((scope: any) => scope.id === selectedTargetId.value) ||
             item.fahmesLevelScopes?.some((scope: any) => scope.id === selectedTargetId.value) ||

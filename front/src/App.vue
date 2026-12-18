@@ -186,6 +186,8 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <DiscordShareDialog/>
+    <ReportShareDialog/>
   </v-app>
 </template>
 
@@ -199,6 +201,8 @@ import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL } from "@/utils/petLabels";
 import { suggestSessionSaveName } from "@/utils/sessionSaveNaming";
 import { needsRunNumber, formatSessionName, nextRunNumber, normalizeSessionNamePreferences, recordingLocalDate } from "@/utils/sessionNameFormat";
 import DamageMeterView from "@/components/DamageMeterView.vue";
+import ReportShareDialog from "@/components/ReportShareDialog.vue";
+import DiscordShareDialog from "@/components/DiscordShareDialog.vue";
 import SettingsView from "@/components/SettingsView.vue";
 import { normalizeLiveFlags } from "@/utils/minimalistMode";
 import {
@@ -233,6 +237,7 @@ export default defineComponent({
   components: {
     DamageMeterView,
     SettingsView,
+    DiscordShareDialog, ReportShareDialog,
     PersonalBestsView,
   },
   setup() {
@@ -246,7 +251,16 @@ export default defineComponent({
     const socketConnected = ref(false);
 
     // Socket is now statically imported
-    socket.onConnect = (isConnected) => (socketConnected.value = isConnected);
+    socket.onConnect = (isConnected) => {
+      socketConnected.value = isConnected;
+      if (isConnected) appEvent.value.dispatchEvent(new Event("refresh-sessions"));
+    };
+    socket.onSessionSaved = saved => {
+      if (!saved?.id) return;
+      sessions.value = [saved, ...sessions.value.filter(s => s.id !== saved.id)].sort((a,b)=>b.startTime-a.startTime);
+      if (activeSessionId.value === "live") selectedTargetId.value = "";
+      appEvent.value.dispatchEvent(new Event("refresh-sessions"));
+    };
 
     const handleSummary = (summary: FightSummary) => {
       summary.players = summary.players || {};
@@ -325,7 +339,9 @@ export default defineComponent({
       try {
         // The save API always saves the live recording, never the historical
         // session currently displayed in the meter.
-        const live = activeSessionId.value === "live" && !fightSummary.liveCompact && !fightSummary.minimalistMode ? fightSummary : await getLiveSummary();
+        // Naming needs the on-demand timestamped incoming/support evidence, not
+        // the periodic display summary (even when it is not compact).
+        const live = await getLiveSummary(true);
         date = recordingLocalDate(live.startTime, date);
         encounter = suggestSessionSaveName(live, "Session");
       } catch (e) {
@@ -372,15 +388,15 @@ export default defineComponent({
         // Save returns only after the temporary NDJSON has been completely
         // written and atomically published. No expensive history scans needed.
         const saved = await saveSession(name);
-        if (!saved?.id || saved.name !== name || !saved.id.endsWith(".ndjson")) {
+        if (!saved?.id || !saved.id.endsWith(".ndjson")) {
           throw new Error("Save response did not identify a completed session. Check the sessions folder before retrying.");
         }
         sessions.value = [saved, ...sessions.value.filter(s => s.id !== saved.id)]
           .sort((a, b) => b.startTime - a.startTime);
         pendingSessionSave.value = null;
-        // Preserve the existing safety rule: never erase live display state
-        // until the backend has confirmed the session was saved.
-        await clearSession();
+        // The coordinated save endpoint already rolled over the live session.
+        // A second clear would discard new incoming activity.
+        if (activeSessionId.value === "live") selectedTargetId.value = "";
         appEvent.value.dispatchEvent(new Event("refresh-sessions"));
       } catch (e) {
         console.error("Failed to save or finalize session:", e);

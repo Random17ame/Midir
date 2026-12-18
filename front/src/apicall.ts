@@ -26,9 +26,9 @@ export async function getSessionCatalog(): Promise<SessionCatalogResponse> {
 }
 
 export async function getSessionSummary(
-  sessionId: string
+  sessionId: string, naming = false
 ): Promise<FightSummary> {
-  return httpCall<FightSummary>(`/api/sessions/${encodeURIComponent(sessionId)}/summary`);
+  return httpCall<FightSummary>(`/api/sessions/${encodeURIComponent(sessionId)}/summary${naming ? "?naming=1" : ""}`);
 }
 
 // Read-only comparison history; a blank directory uses ordinary saved sessions.
@@ -105,8 +105,8 @@ export async function clearBackendState(): Promise<void> {
   });
 }
 
-export async function getLiveSummary(): Promise<FightSummary> {
-  return httpCall<FightSummary>("/api/state/summary");
+export async function getLiveSummary(forNaming = false): Promise<FightSummary> {
+  return httpCall<FightSummary>(forNaming ? "/api/state/summary?naming=1" : "/api/state/summary");
 }
 
 export async function getMinimalistMode(): Promise<{ enabled: boolean }> {

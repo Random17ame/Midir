@@ -15,6 +15,10 @@ const arcanaTools = {
   listArcanaIdentities() { return arcana.map(a => ({ name: a.arcana_name, color: a.color, icon: a.icon })); }
 };
 const moduleCache = {};
+const downloadedNames = [];
+const filenameDate = new Date(2026,11,9,12);
+class ExportDate extends Date { constructor(...args) { super(...(args.length ? args : [filenameDate.getTime()])); } }
+
 function load(name) {
   if (moduleCache[name]) return moduleCache[name];
   const source = fs.readFileSync(path.resolve(__dirname, '../src/utils/' + name + '.ts'), 'utf8');
@@ -25,6 +29,10 @@ function load(name) {
   const m = { exports: {} };
   vm.runInNewContext(compiled.outputText, {
     module: m, exports: m.exports,
+    Date: ExportDate, Blob, URL: { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} },
+    document: { body: { append() {} }, createElement() { return { click() { downloadedNames.push(this.download); }, remove() {} }; } },
+    setTimeout: () => 0,
+
     ...(process.env.MIDIR_ATLAS_TEST_URL ? {
       fetch: (url, options) => fetch(process.env.MIDIR_ATLAS_TEST_URL.replace(/\/$/,'') + url, options),
       AbortController, setTimeout, clearTimeout,
@@ -150,7 +158,8 @@ new vm.Script(scripts.at(-1)[1], { filename: 'comparison-report.js' });
 const evil=exporter.buildBurstComparisonHTML(sharp.arcana_name,[{...p1,name:'<script>alert(1)</script>',sessionName:'<img src=x onerror=alert(1)>'}]);
 assert(!evil.includes('<script>alert(1)</script>'),'embedded JSON must escape raw HTML');
 const ui=fs.readFileSync(path.resolve(__dirname,'../src/components/PersonalBestsView.vue'),'utf8');
-assert.match(ui, /@click="exportComparison"/);
+assert.match(ui, /@click="exportComparison\(\)"/);
+assert.match(ui, /@click="exportComparison\(true\)"/);
 assert.match(ui, /formatSessionDate\(record\)/, 'leaderboard shows the saved session date');
 assert.match(ui, /record.recordingStartMs/, 'SQL recording metadata resolves dates without rescanning sessions');
 assert.match(ui, /:model-value="isCompared\(record.playerKey\)"/);
@@ -584,3 +593,14 @@ if(process.env.MIDIR_ATLAS_TEST_URL) (async()=>{
  const output=process.env.MIDIR_ATLAS_TEST_REPORT||path.resolve(__dirname,'../../../midir60-atlas-export.html');
  fs.writeFileSync(output,html);console.log('Atlas export HTTP fixture: '+expectedPaths.size+' native icons embedded, unchanged evidence.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Verify actual HTML download names (not just the shared formatter).
+exporter.downloadBurstComparisonHTML(sharp.arcana_name,[p1,p2],{from:'2026-01-01',through:'2026-01-31',timeZone:'UTC'});
+assert.equal(downloadedNames.at(-1),'AS 2 Leader 12 9 26.html');
+exporter.downloadBurstComparisonHTML(sharp.arcana_name,personalPages[30],undefined,{},personalPages,personalMeta,1);
+assert.equal(downloadedNames.at(-1),'AS 1 Leader 12 9 26.html');
+exporter.downloadBurstComparisonHTML(sharp.arcana_name,[{...p1,timeShiftCategory:'with-time-shift'}]);
+assert.equal(downloadedNames.at(-1),'AS 1 TSBurst 12 9 26.html');
+exporter.downloadBurstComparisonHTML(sharp.arcana_name,[],undefined,{}, {10:[{...p1,windowSeconds:10}],30:[],60:[{...p2,windowSeconds:60}]},undefined,2);
+assert.equal(downloadedNames.at(-1),'AS 2 Leader 12 9 26.html');
+console.log('Leaderboard HTML downloads: historical scope, personal history count, TS and missing primary duration names passed.');

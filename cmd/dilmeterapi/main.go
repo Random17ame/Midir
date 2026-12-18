@@ -22,6 +22,9 @@ import (
 
 	"github.com/Marcentus/Midir/constants"
 	"github.com/Marcentus/Midir/internal/databaselayout"
+	"github.com/Marcentus/Midir/internal/discordshare"
+	"github.com/Marcentus/Midir/internal/reportshare"
+ "github.com/Marcentus/Midir/internal/packetdiag"
 	"github.com/Marcentus/Midir/internal/sessionsdb"
 	"github.com/Marcentus/Midir/packet"
 	"github.com/go-chi/chi/v5"
@@ -161,6 +164,7 @@ func main() {
 		<-c
 		logger.Println("Shutdown signal received, saving player cache...")
 		playerCache.Save()
+ packetdiag.Live.Stop()
 		os.Exit(0)
 	}()
 
@@ -247,6 +251,7 @@ func run(ctx context.Context, nicName string, fileName string, exitlagEnabled, m
 	isLive := fileName == ""
 	pub := newEventPublisher(ctx, globalPacketCh, sm, isLive)
 	globalPub = pub
+	go pub.autoSaveLoop()
 	playerCache.OnPlayerUpdate = pub.QueuePlayerUpdate
 
 	if nicName != "" || fileName != "" {
@@ -354,7 +359,7 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 		logger.Printf("  -> http://%s:%d", localAddr.IP.String(), port)
 	}
 	go func() {
-		err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", port), r)
+		err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", port), packetdiag.Wrap(reportshare.Wrap(discordshare.Wrap(r, "discord-webhooks.json", port), "share-links.json", port), packetdiag.Live, port, diagnosticCaptureMetadata))
 		if sm.sessionLibrary != nil {
 			if closeErr := sm.sessionLibrary.Close(); closeErr != nil {
 				logger.Printf("Session catalog close: %v", closeErr)

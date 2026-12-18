@@ -4,7 +4,9 @@ Midir is a Mabinogi combat parser and damage meter with a Go packet-processing
 backend and a Vue/TypeScript frontend. It is based on the
 [KR damage meter](https://gitlab.com/prilus/mabidilmeter).
 
-**Current release:** Midir-60.c.
+**Current release:** Midir-64.f.
+
+Live combat and new recordings use the December 17 combat-action format (`0x7936`). Historical recordings can be reopened and exported with their recorded `0x7926` skill evidence. A post-patch recording verified ordinary damage and multi-Arcana evidence. Re-export older recordings to include restored support-only observations and numeric effect field types. See [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) if damage is missing.
 
 ## Features
 
@@ -39,7 +41,21 @@ Expand a player for optional music and Time Shift overlays when evidence is avai
 
 **Split Report / Private:** Both individual and batch exports support independent multi-player selection and display-name masking (all or selected players). Batch selections are matched by character name per saved recording. Private reports replace chosen visible player names with Arcana labels while keeping original names in the embedded Companion data; this is display-only and not data anonymization.
 
-Batch Export Sessions produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](docs/SESSION-BUNDLE-SPEC.md), [Companion handoff](docs/COMPANION-HANDOFF.md), and [verification results](docs/SESSION-BUNDLE-VERIFICATION.md).
+Batch Export Sessions offers inclusive local date ranges and scheduled-run selection (choose a group, a specific run window, or all matching windows). Apply the matching recordings, then adjust manually in the newest-first list with local date dividers. Scheduled dates refer to the window start day, including overnight runs. Scheduled ZIP names include the group label and the first/last exported run dates. It produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](docs/SESSION-BUNDLE-SPEC.md), [Companion handoff](docs/COMPANION-HANDOFF.md), and [verification results](docs/SESSION-BUNDLE-VERIFICATION.md).
+
+### Discord sharing
+
+In **Settings → Discord Sharing**, follow the in-app guide to create, save and test a Discord webhook. Use **Share to Discord** in individual or batch session exports, leaderboard/TS Burstboard comparisons or historical ranking exports. Every Discord attachment is a ZIP; ordinary local downloads are unchanged. Choose a saved destination, preview the encounter/participant summary (or attachment only), optionally add a message and save a local ZIP. Confirmed clears are distinguished from attempts; no damage numbers or charts are posted. Private session summaries use observed Arcana labels, not masked character names. Private exports still retain original identities in embedded evidence.
+
+Configure credentials via localhost on the capture computer. Other devices on the trusted LAN can send to saved destination IDs; they cannot retrieve the URLs or modify destinations. Do not expose the Midir port to the internet. Treat `discord-webhooks.json` as a secret. Uploads are explicit, with no automatic retries; oversized or failed uploads can be downloaded locally and retried manually. See [Discord delivery contract](docs/SKILL-AND-EXPORT-REFERENCE.md#discord-delivery).
+
+### Temporary report links
+
+In **Settings → Share Links**, beside Discord Sharing, follow the browser-only dashboard instructions (or download the optional deployment package) to connect your own Cloudflare Worker and private R2 bucket. Create an expiring link for a standard session HTML or leaderboard comparison, copy it into a DM, and revoke it when needed. Active links load automatically at the top of Share Links settings; copy or open an existing link until expiry rather than upload again. Recipients view the report in their browser or download its original HTML from the slim viewer header. The link is accessible to anyone possessing it and includes embedded identities; hosted Private exports are not offered. See [setup, limits and privacy](docs/REPORT-SHARING-SETUP.md).
+
+### Automatic session saving
+
+In **Settings → Capture → Automatic session saving**, select encounter end (including wipes), individual clear, dungeon/final-gate clear, or timed session. Off by default; delay 0–120 seconds (default 30), timed duration 1–1440 minutes from the first recognized encounter. A new encounter postpones the save; allow sufficient time between fights. Applying the setting copies the current browser's naming and scheduler preferences to the host for unattended saves. Use Apply again after editing those preferences. Manual save/clear remain available; overlapping saves share one published recording. Automatic saving runs on the host even with the meter window closed. No Discord bot is included. See the [developer reference](docs/SKILL-AND-EXPORT-REFERENCE.md#automatic-session-saving) for supported recognition and limitations.
 
 ### Session naming and Group Run Scheduler
 
@@ -104,3 +120,7 @@ Project references and maintenance guides are under `docs/`. Keep only README an
 - [README-macOS.md](docs/README-macOS.md) — dedicated macOS capture and packaging.
 
 Community: [Discord](https://discord.gg/4SbwPEC8Hh).
+
+### Packet diagnostics
+
+For missing damage after a game update, use the opt-in [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) under Settings → Capture.

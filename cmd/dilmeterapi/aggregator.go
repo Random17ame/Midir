@@ -23,6 +23,8 @@ type Aggregator struct {
 	playerTalentColors map[uint64]string
 	// Damage Taken Data
 	damageTaken map[uint64]*PlayerDamageTakenStats
+	// Deduplicated second-level participation evidence, exposed only for live save naming.
+	namingActivity map[uint64]map[namingActivityKey]struct{}
 	// Timestamps for accurate, shared DPS calculation
 	targetTimestamps map[uint64]struct {
 		StartTime int64
@@ -558,10 +560,16 @@ func (a *Aggregator) processEffect(p *packet.GamePacket) {
 		tempHitPacket := &packet.CombatActionPacket{Hit: &packet.CombatActionPacketHitInfo{Damage: damage}}
 		a.updateBreakdown(&stats.OverallStats, tempHitPacket, skillId, true)
 		a.updatePerTargetBreakdown(stats, targetIdStr, tempHitPacket, skillId, true)
+		if damage > 0 {
+			a.recordNamingActivity(attackerId, targetId, p.At.Unix())
+		}
 	}
 
 	if targetInfo, isPlayerTarget := playerCache.Get(targetId); isPlayerTarget {
 		a.updateDamageTaken(targetInfo, attackerId, skillId, damage, 0)
+		if damage > 0 {
+			a.recordNamingActivity(targetId, attackerId, p.At.Unix())
+		}
 	}
 }
 
@@ -616,10 +624,16 @@ func (a *Aggregator) processEffectDelayed(p *packet.GamePacket) {
 		tempHitPacket := &packet.CombatActionPacket{Hit: &packet.CombatActionPacketHitInfo{Damage: damage}}
 		a.updateBreakdown(&stats.OverallStats, tempHitPacket, skillId, true)
 		a.updatePerTargetBreakdown(stats, targetIdStr, tempHitPacket, skillId, true)
+		if damage > 0 {
+			a.recordNamingActivity(attackerId, targetId, p.At.Unix())
+		}
 	}
 
 	if targetInfo, isPlayerTarget := playerCache.Get(targetId); isPlayerTarget {
 		a.updateDamageTaken(targetInfo, attackerId, skillId, damage, 0)
+		if damage > 0 {
+			a.recordNamingActivity(targetId, attackerId, p.At.Unix())
+		}
 	}
 }
 
@@ -758,6 +772,9 @@ func (a *Aggregator) observeVeilOfLife(p *packet.CharacterConditionPacket, at ti
 		state.DMR = dmr
 	}
 	a.veilStates[p.Id] = state
+	if delta > 0 {
+		a.recordNamingActivity(p.Id, 0, at.Unix())
+	}
 	if casterID == 0 {
 		return
 	}
@@ -859,7 +876,7 @@ func (a *Aggregator) processCharacterCondition(p *packet.CharacterConditionPacke
 }
 
 func (a *Aggregator) processCombatAction(p *packet.GamePacket) {
-	pack, err := packet.ParseCombatActionPackPacket(p)
+	pack, err := diagParseCombat(p)
 	if err != nil {
 		return
 	}
@@ -893,6 +910,7 @@ func (a *Aggregator) processCombatAction(p *packet.GamePacket) {
 	}
 
 	if attackerId == 0 {
+		diagCombat(p, "combat_no_attacker", func() map[string]any { return map[string]any{"subpackets": len(pack.SubPackets)} })
 		return
 	}
 
@@ -922,12 +940,21 @@ func (a *Aggregator) processCombatAction(p *packet.GamePacket) {
 
 		// Optimization Rule: Revert safety gate to let standard combat subpackets pass cleanly
 		if sub.Hit == nil || (sub.Hit.Damage <= 0 && sub.Hit.ManaDamage <= 0) {
+			if sub.Hit != nil {
+				diagCombat(p, "combat_zero_hit", func() map[string]any {
+					return map[string]any{"skill": attackSkillId, "target": fmt.Sprint(sub.EntityId)}
+				})
+			}
 			continue
 		}
 
 		// Update shared timers for the combat instance
 		a.updateTimestamps(sub.EntityId, p.At)
 
+		diagCombat(p, "combat_hit", func() map[string]any {
+			_, known := playerCache.Get(attackerId)
+			return map[string]any{"actor": fmt.Sprint(attackerId), "target": fmt.Sprint(sub.EntityId), "skill": attackSkillId, "damage": sub.Hit.Damage, "mana_damage": sub.Hit.ManaDamage, "options": sub.Hit.Options, "known_player": known}
+		})
 		// ROUTE B: Standard offensive damage dealt to a boss/enemy
 		if sub.Hit.Damage > 0 {
 			if playerInfo, isPlayer := playerCache.Get(attackerId); isPlayer {
@@ -940,6 +967,9 @@ func (a *Aggregator) processCombatAction(p *packet.GamePacket) {
 
 		// Keep tracking standard incoming damage statistics if the receiver is a player
 		if targetInfo, isPlayerTarget := playerCache.Get(sub.EntityId); isPlayerTarget {
+			if sub.Hit.Damage > 0 || sub.Hit.ManaDamage > 0 {
+				a.recordNamingActivity(sub.EntityId, attackerId, p.At.Unix())
+			}
 			if sub.Hit.Damage > 0 {
 				a.updateDamageTaken(targetInfo, attackerId, attackSkillId, sub.Hit.Damage, float32(sub.Hit.ManaDamage))
 			}
@@ -1206,6 +1236,7 @@ func (a *Aggregator) processDedicatedHealingPacket(p *packet.GamePacket) {
 		if float32(heal.Amount) > maximumHeal {
 			return
 		}
+		a.recordNamingActivity(heal.EntityID, 0, p.At.Unix())
 		// Prefer a resolved packet caster. A fallback to the sole known Harmonic
 		// Saint is allowed ONLY with a recent target-specific recognized skill
 		// hint, never for potions, regen, spawn packets, or unknown sources.
@@ -1434,16 +1465,21 @@ func (a *Aggregator) updateDamageTaken(target *PlayerInfo, attackerID uint64, sk
 
 // GetSummary now uses the shared timestamps to calculate all DPS values.
 func (a *Aggregator) GetSummary() FightSummary {
-	return a.getSummary(false, false)
+	return a.getSummary(false, false, false)
 }
 
 // Only the periodic live view may contain a reduced presentation payload.
 // Save and historical reconstruction never call this path.
 func (a *Aggregator) GetLiveSummary(compact bool) FightSummary {
-	return a.getSummary(true, compact)
+	return a.getSummary(true, compact, false)
 }
 
-func (a *Aggregator) getSummary(liveView, compact bool) FightSummary {
+// GetNamingSummary captures the same full live summary and activity under one lock.
+func (a *Aggregator) GetNamingSummary() FightSummary {
+	return a.getSummary(true, false, true)
+}
+
+func (a *Aggregator) getSummary(liveView, compact, forNaming bool) FightSummary {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 
@@ -1643,6 +1679,9 @@ func (a *Aggregator) getSummary(liveView, compact bool) FightSummary {
 
 	computePartyBuffs(&summary)
 
+	if forNaming {
+		summary.NamingActivity = a.namingActivitySnapshot()
+	}
 	return summary
 }
 
@@ -1907,6 +1946,7 @@ func (a *Aggregator) Clear() {
 	// We keep entityCache to know who people are if they are still here
 
 	a.damageTaken = make(map[uint64]*PlayerDamageTakenStats)
+	a.namingActivity = nil
 	a.targetNames = make(map[uint64]string)
 	a.targetRaceIDs = make(map[uint64]uint32)
 	a.targetTimestamps = make(map[uint64]struct {

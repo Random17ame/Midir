@@ -109,7 +109,7 @@ type SkillObservation struct {
 	ActionType    uint8    `json:"actionType,omitempty"`
 	ActorVerified bool     `json:"actorVerified,omitempty"`
 	Fields        []string `json:"fields,omitempty"`
-	FieldTypes    []uint8  `json:"fieldTypes,omitempty"`
+	FieldTypes    []int    `json:"fieldTypes,omitempty"`
 }
 
 type PreciseDamageEvent struct {
@@ -251,7 +251,10 @@ type EntityState struct {
 
 // FightSummary's EncounterDuration now represents the time from the first to last damage event.
 type FightSummary struct {
-	RecordingID string `json:"recordingId,omitempty"` // Saved recording identity; absent for live summaries.
+	// On-demand naming/share queries only; omitted from ordinary summaries and exports.
+	NamingActivity         map[string][]namingActivityPoint `json:"namingActivity,omitempty"`
+	NamingParticipantNames map[string]string                `json:"namingParticipantNames,omitempty"`
+	RecordingID            string                           `json:"recordingId,omitempty"` // Saved recording identity; absent for live summaries.
 	// Additive metadata; historical files without the flag retain legacy behavior.
 	HealingIncomplete bool `json:"healingIncomplete,omitempty"`
 	// Live presentation flags only. Never written as saved summary data.

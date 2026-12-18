@@ -10,10 +10,14 @@
         <v-tab value="history"><v-icon start>mdi-trending-up</v-icon> Personal Best</v-tab>
         <v-tab value="appearance"><v-icon start>mdi-palette</v-icon> Appearance</v-tab>
         <v-tab value="experimental"><v-icon start>mdi-flask-outline</v-icon> Experimental</v-tab>
+      <v-tab value="discord"><v-icon start>mdi-discord</v-icon> Discord Sharing</v-tab>
+      <v-tab value="share-links"><v-icon start>mdi-link-variant</v-icon> Share Links</v-tab>
       </v-tabs>
 
       <v-card-text>
         <v-window v-model="activeTab">
+          <v-window-item value="discord"><DiscordSettings/></v-window-item>
+          <v-window-item value="share-links"><ReportShareSettings v-if="activeTab==='share-links'"/></v-window-item>
           <!-- Healing UI visibility only: capture and recorded healing remain intact. -->
           <v-window-item value="experimental">
             <v-card variant="outlined" class="pa-4">
@@ -38,6 +42,7 @@
           </v-window-item>
           <!-- CAPTURE TAB -->
           <v-window-item value="capture">
+            <AutoSaveSettings/>
             <!-- CARD 1: CAPTURE CONFIGURATION -->
             <v-card variant="outlined" class="mb-4" style="border-color: rgba(140, 158, 255, 0.25) !important;">
               <v-card-item class="pb-1 pt-2">
@@ -215,6 +220,8 @@
               <p class="text-caption text-medium-emphasis mt-2">Healing Done and shield attribution are not recorded while enabled. Changing this mid-session marks healing data incomplete. No capture restart is required.</p>
               <v-alert v-if="minimalistError" type="warning" variant="tonal" density="compact" class="mt-3">{{ minimalistError }}</v-alert>
             </v-card>
+
+            <PacketDiagnostics v-if="activeTab === 'capture'" />
 
             <!-- CARD 3: SYSTEM DIAGNOSTICS & TELEMETRY -->
             <v-card variant="outlined" class="mb-4" style="border-color: rgba(140, 158, 255, 0.25) !important;">
@@ -602,7 +609,11 @@ import { defaultNameTemplate, formatSessionName, namingWeekdays, normalizeSessio
 import { pickPersonalBestHistoryFolder, getMinimalistMode, setMinimalistMode } from "@/apicall";
 import ColorSettings from "./ColorSettings.vue";
 import ClassColorSettings from "./ClassColorSettings.vue";
+import ReportShareSettings from "./ReportShareSettings.vue";
+import DiscordSettings from "./DiscordSettings.vue";
+import AutoSaveSettings from "./AutoSaveSettings.vue";
 import RunCountSettings from "./RunCountSettings.vue";
+import PacketDiagnostics from "./PacketDiagnostics.vue";
 
 export default defineComponent({
   name: "SettingsView",
@@ -610,6 +621,8 @@ export default defineComponent({
     ColorSettings,
     ClassColorSettings,
     RunCountSettings,
+    DiscordSettings, ReportShareSettings,
+    AutoSaveSettings, PacketDiagnostics,
   },
   setup() {
     const activeTab = ref("capture");

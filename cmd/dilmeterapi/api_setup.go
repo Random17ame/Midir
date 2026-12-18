@@ -20,6 +20,7 @@ import (
 var activeExitlag bool
 var activeMudfish bool
 var activePromiscuous bool
+var activeCaptureFilter string
 var autodetectCancel context.CancelFunc
 var autodetectMu sync.Mutex
 
@@ -338,6 +339,7 @@ func stopPacketCaptureSync() {
 	activeExitlag = false
 	activeMudfish = false
 	activePromiscuous = false
+ activeCaptureFilter = ""
 }
 
 func startPacketCapture(nicName string, fileName string, exitlagEnabled, mudfishEnabled bool, filter string, promiscuous bool, clearSession bool) error {
@@ -381,6 +383,7 @@ func startPacketCapture(nicName string, fileName string, exitlagEnabled, mudfish
 	activeExitlag = exitlagEnabled
 	activeMudfish = mudfishEnabled
 	activePromiscuous = promiscuous
+ activeCaptureFilter = filter
 
 	go func() {
 		defer close(captureDone) // Critical: Always signal done whenever goroutine exits!

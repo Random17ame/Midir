@@ -39,6 +39,29 @@ export function findGate1Attempts(targets: Record<string, TargetStats>): Gate1At
   });
 }
 
+// Separate selector scope: the two linked boss forms plus the other recorded
+// targets spawned within this attempt. Never extend into the next Bri gate or
+// another first form, and never absorb an unpaired replacement.
+export const GATE1_ALL_PREFIX = 'group_gate1_all_';
+export function gate1AllTargetIds(targets: Record<string, TargetStats>, firstId: string): string[] {
+  const first = targets[firstId];
+  if (!first || first.raceId !== 7600) return [];
+  const attempt = findGate1Attempts(targets).find(a => a.firstEntityId === firstId);
+  if (!attempt) return [firstId]; // no reliable time window
+  const bossIds = new Set(attempt.entityIds);
+  const otherGateRaces = new Set([7600, 7602, 7603, 7615]);
+  const next = Math.min(Infinity, ...Object.entries(targets)
+    .filter(([id,t]) => !bossIds.has(id) && otherGateRaces.has(Number(t.raceId)) && Number(t.startTime) > attempt.startUnixSeconds)
+    .map(([,t]) => Number(t.startTime)));
+  const end = attempt.endUnixSeconds ?? Infinity;
+  return Object.entries(targets).filter(([id,t]) => {
+    if (bossIds.has(id)) return true;
+    const start = Number(t.startTime);
+    return !otherGateRaces.has(Number(t.raceId)) && t.raceId !== 7601 &&
+      Number.isFinite(start) && start >= attempt.startUnixSeconds && start <= end && start < next;
+  }).map(([id]) => id);
+}
+
 // Display-only effective HP. Both entities expose a full maximum, but only
 // the top half of 7600 and the bottom half of 7601 are damageable.
 // Raw individual entity values and phase HP must remain unchanged.

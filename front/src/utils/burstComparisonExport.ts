@@ -1,7 +1,7 @@
 import type { FightSummary, PlayerStats } from '@/protocols';
 import { getSkillArcana, listArcanaIdentities } from './arcanaEncounter';
 import { bestPlayerBurstWindow, normalizeBurstPlayerName, burstDuration, BURST_INDEX_VERSION, MIXED_BURST_BOARD, EXCLUDED_BURST_SKILLS, isExcludedBurstSkill, type BurstRecord } from './burstLeaderboard';
-import { burstRangeFilename, type BurstDateRange } from './burstDateRange';
+import { burstExportFilename, type BurstDateRange } from './burstDateRange';
 import { burstContext, buildBurstAnalysis, type BurstContext } from './burstAnalysis';
 import { timeShiftLabel, timeShiftStatus, type TimeShiftCategory, type TimeShiftStatus } from './timeShiftEvidence';
 import { songOfTuanEvidence, type SongOfTuanEvidence } from './songOfTuanEvidence';
@@ -558,13 +558,15 @@ export async function loadBurstSkillIcons(players:ComparisonPlayer[], registry:R
   }));}finally{clearTimeout(timer);}return result;
 }
 
-export function downloadBurstComparisonHTML(arcanaName: string, players: ComparisonPlayer[], dateRange?: BurstDateRange, skillIcons:Record<number,string>={}, windows?: ComparisonWindows, personal?:PersonalComparison): void {
+export function downloadBurstComparisonHTML(arcanaName: string, players: ComparisonPlayer[], dateRange?: BurstDateRange, skillIcons:Record<number,string>={}, windows?: ComparisonWindows, personal?:PersonalComparison, selectedPlayerCount?: number): void {
   const html = buildBurstComparisonHTML(arcanaName, players, dateRange,skillIcons,windows,personal);
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `midir-burst-${arcanaName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${(players[0] || windows?.[10][0] || windows?.[60][0])?.timeShiftCategory || 'without-time-shift'}${dateRange ? '-' + burstRangeFilename(dateRange) : ''}${personal?'-personal':''}-comparison.html`;
+  const entries = windows ? [...windows[10], ...windows[30], ...windows[60]] : players;
+  const count = personal ? 1 : selectedPlayerCount ?? new Set(entries.map(p => normalizeBurstPlayerName(p.name))).size;
+  link.download = burstExportFilename(arcanaName, count, entries[0]?.timeShiftCategory || 'without-time-shift', 'html');
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Marcentus/Midir/util"
+ "github.com/Marcentus/Midir/internal/packetdiag"
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
 	"github.com/gopacket/gopacket/pcap"
@@ -446,6 +447,7 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 				if r := recover(); r != nil {
 					logger.Printf("!!!!!!!!!!!!!!!!!\n")
 					logger.Printf("FATAL: a panic was recovered in packetLoop: %v\n", r)
+ packetdiag.Live.Record("reader_panic",func()map[string]any{return map[string]any{"error":fmt.Sprint(r)}})
 					logger.Printf("Resetting packet assembler state and continuing...\n")
 					logger.Printf("!!!!!!!!!!!!!!!!\n")
 
@@ -559,6 +561,7 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 				if st.buffer.Len() > maxAssemblerBufferSize {
 					atomic.AddUint32(&t.parserErrors, 1)
 					logger.Printf("[Packet Assembler] discarded flow %s after buffered data exceeded %d bytes", st.flowKey, maxAssemblerBufferSize)
+ packetdiag.Live.Record("assembler_overflow",func()map[string]any{return map[string]any{"flow":string(st.flowKey),"bytes":st.buffer.Len()}})
 					st.buffer = bytes.NewBuffer(nil)
 					st.payloads = st.payloads[:0]
 				}
@@ -575,6 +578,13 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 						return
 					}
 					st = getAssembler(payloadData.flowKey)
+					// Capture reassembled game payloads before framing can discard them.
+					// Broad tunnel modes suppress raw bytes until the flow proves itself.
+					packetdiag.Live.Record("payload",func()map[string]any{
+						d:=map[string]any{"at":payloadData.at,"flow":string(payloadData.flowKey),"seq":payloadData.relSeq,"length":len(payloadData.data),"verified":st.verified,"rejected":st.rejected}
+						if (!t.exitlag && !t.mudfish) || st.verified { d["raw_base64"]=payloadData.data }
+						return d
+					})
 					if st.rejected {
 						continue
 					}
@@ -583,8 +593,26 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 
 			readerLoop:
 				for {
+					var beforeLen int
+					var header []byte
+					if packetdiag.Live.Enabled() {
+						beforeLen=st.buffer.Len()
+						if (!t.exitlag && !t.mudfish) || st.verified {
+							header=append([]byte(nil),st.buffer.Bytes()[:min(beforeLen,32)]...)
+						}
+					}
 					msg, err := ParseGamePacket(st.buffer, st.lastAt)
 					if err != nil {
+						// EOF can also be returned by NewMessage after the complete
+						// frame was consumed. That is a decoding failure, not an
+						// incomplete TCP frame. Preserve the distinction in diagnostics.
+						if err != io.EOF || beforeLen > st.buffer.Len() {
+							packetdiag.Live.Record("frame_error", func() map[string]any {
+								return map[string]any{"at": st.lastAt, "flow": string(st.flowKey), "seq": st.lastRelSeq, "error": err.Error(), "buffer_before": beforeLen, "buffer_after": st.buffer.Len(), "header_base64": header, "verified": st.verified}
+							})
+						} else {
+							packetdiag.Live.Count("frame_wait")
+						}
 						if err == io.EOF {
 							break readerLoop
 						}
@@ -595,6 +623,7 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 							st.parseFailures++
 							if st.parseFailures >= maxUnverifiedFlowParseFailures {
 								st.rejected = true
+ packetdiag.Live.Record("flow_rejected",func()map[string]any{return map[string]any{"flow":string(st.flowKey),"failures":st.parseFailures}})
 								st.buffer = bytes.NewBuffer(nil)
 								st.payloads = st.payloads[:0]
 								logger.Printf("[Mudfish] ignoring flow %s: no valid game packet after %d attempts", st.flowKey, st.parseFailures)
@@ -622,13 +651,20 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 							}
 						}
 						msg.PacketFlowKey = string(st.flowKey)
+						msg.PacketDedupeKey = gamePacketDedupeKey(msg)
+						packetdiag.Live.Opcode(msg.Op)
+						packetdiag.Live.Record("frame",func()map[string]any{
+							types:=make([]int,0,len(msg.Msg))
+							for _,el:=range msg.Msg {types=append(types,int(el.Type()))}
+							return map[string]any{"at":msg.At,"flow":msg.PacketFlowKey,"seq":st.lastRelSeq,"key":msg.PacketDedupeKey,"opcode":fmt.Sprintf("0x%X",msg.Op),"id":fmt.Sprintf("%d",msg.Id),"length":msg.Length,"flag":msg.Flag,"sign":msg.Sign,"short":msg.IsShortPacket,"types":types,"raw_base64":msg.RawPacket}
+						})
 						if t.exitlag && parsedPacketDedupe.IsDuplicate(msg, st.flowKey) {
-							skipPayload(st, len(msg.RawPacket))
+ packetdiag.Live.Count("deduplicated_frames")
+							skipPayload(st, int(msg.Length))
 							continue
 						}
-						msg.PacketDedupeKey = gamePacketDedupeKey(msg)
 						t.packetCh <- msg
-						skipPayload(st, len(msg.RawPacket))
+						skipPayload(st, int(msg.Length))
 					}
 				}
 			}
@@ -911,6 +947,7 @@ func (t *GameServerPacketReader) readPacketLoop(ch chan<- gamePacketPayload) {
 		}
 
 		key := flowKeyFor(ip, tcp)
+ packetdiag.Live.Count("inbound_tcp_segments")
 		for streamKey, st := range streams {
 			if !st.lastSeen.IsZero() && ci.Timestamp.Sub(st.lastSeen) > streamTTL {
 				delete(streams, streamKey)
@@ -955,6 +992,11 @@ func (t *GameServerPacketReader) readPacketLoop(ch chan<- gamePacketPayload) {
 		st.lastSeen = ci.Timestamp
 
 		if st.nextSeq != 0 && tcp.Seq != st.nextSeq {
+			packetdiag.Live.Record("tcp_sequence_mismatch",func()map[string]any{
+				d:=map[string]any{"at":ci.Timestamp,"flow":string(key),"seq":tcp.Seq,"expected":st.nextSeq,"length":len(tcp.Payload),"pending":len(st.pending)}
+				if !t.exitlag && !t.mudfish {d["raw_base64"]=tcp.Payload}
+				return d
+			})
 			if tcp.Seq < st.nextSeq {
 				if int32(tcp.Seq-st.nextSeq) > 0 {
 					logger.Printf("[TCP Recovery Anomaly] Packet on %s is in the future but treated as past. Seq: %d, NextSeq: %d, PayloadLen: %d (Potential Wrap-around Bug)", key, tcp.Seq, st.nextSeq, len(tcp.Payload))
@@ -986,6 +1028,7 @@ func (t *GameServerPacketReader) readPacketLoop(ch chan<- gamePacketPayload) {
 					skippedBytes := targetLayer.tcpLayer.Seq - st.nextSeq
 					warningMsg := fmt.Sprintf("Network packet loss detected on %s (Gap: %d bytes). Skipping to resume.", key, skippedBytes)
 					atomic.AddUint32(&t.networkLoss, 1)
+ packetdiag.Live.Record("tcp_recovery",func()map[string]any{return map[string]any{"flow":string(key),"skipped_bytes":skippedBytes,"pending":len(st.pending)}})
 
 					logger.Printf("[TCP Recovery] %s OldNext: %d, NewNext: %d (Active Streams: %d, Pending Count: %d)",
 						warningMsg, st.nextSeq, targetLayer.tcpLayer.Seq, len(streams), len(st.pending))
@@ -1067,11 +1110,13 @@ func (t *GameServerPacketReader) readPacketLoop(ch chan<- gamePacketPayload) {
 			continue
 		}
 
+		packetdiag.Live.Count("filtered_network_packets")
 		if t.sm != nil {
 			t.sm.WritePacketToLog(ci, b)
 		}
 
 		if !decodePacket(b) {
+ packetdiag.Live.Count("network_decode_failed")
 			continue
 		}
 
@@ -1160,7 +1205,8 @@ func ParseGamePacket(buffer *bytes.Buffer, at time.Time) (*GamePacket, error) {
 	isShortPacket := flag == 1 || flag == 2
 
 	if isShortPacket {
-		if len(b) < int(length)-6 {
+		if length < uint32(headerSize) { return nil, ErrTooShortPacket }
+		if len(b) < int(length) {
 			return nil, io.EOF
 		}
 		shortBody := b[6:int(length)]

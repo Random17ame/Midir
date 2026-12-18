@@ -55,6 +55,34 @@ function summary(recordingId, n=12, arcanaIndex=0, historical=false) {
 // synthetic NDJSON test events, not a captured gameplay recording.
 const legacyEvents=[JSON.stringify({EventId:3,At:start,Id:playerId,TargetId:targetId,SkillId:skills[0],Damage:100})+'\n',JSON.stringify({EventId:3,At:start+90,Id:playerId,TargetId:targetId,SkillId:skills[0],Damage:100})+'\n'].join('');
 const legacyId='legacy-sha256-'+sha(legacyEvents);
+// Gate 1 menu scopes must be distinct, including the selected-target export.
+{
+ const {getGroupMemberTargetIds}=load('targetGrouping');
+ const {GATE1_ALL_PREFIX}=load('gate1Encounter');
+ const {bossIdsForDpsComparison}=load('bossDpsDisplay');
+ const fixture=summary(id(71)); const player=fixture.players[playerId]; const skill=skills[0];
+ const mob=(race,from,to)=>({name:'Fixture enemy',raceId:race,startTime:start+from,endTime:start+to,hpHistory:[{time:0,maxHp:100,currentHp:100},{time:to-from,maxHp:100,currentHp:0}]});
+ fixture.targets={first:mob(7600,0,20),giant:mob(7610,12,18),second:mob(7601,22,50),misc:mob(123,30,40),unpaired:mob(7601,35,40),nextGate:mob(7602,51,65),nextAttempt:mob(7600,70,80),laterAdd:mob(123,71,75)};
+ const totals={first:100,giant:40,second:200,misc:60,unpaired:500,nextGate:600,nextAttempt:700,laterAdd:800};
+ player.damageByTarget=Object.fromEntries(Object.entries(totals).map(([key,damage])=>[key,{totalDamage:damage,skills:{[skill]:{totalDamage:damage,count:1,critCount:0,maxDamage:damage}}}]));
+ player.damageEvents=Object.entries(totals).map(([targetId,damage])=>({targetId,skillId:skill,atMs:(fixture.targets[targetId].startTime+1)*1000,damage,critical:false}));
+ player.skillUses=player.damageEvents.map(h=>({timestamp:h.atMs/1000-start,totalDmg:h.damage,skills:[{skillId:skill,damage:h.damage,hitCount:1,critCount:0,maxDamage:h.damage}],targets:[{targetId:h.targetId,skillId:skill,damage:h.damage,hitCount:1,critCount:0,maxDamage:h.damage}]}));
+ const all=GATE1_ALL_PREFIX+'first';
+ assert.deepEqual(Array.from(getGroupMemberTargetIds(all,fixture)),['first','giant','second','misc']);
+ assert.deepEqual(Array.from(getGroupMemberTargetIds('group_first',fixture)),['first','second']);
+ assert.deepEqual(Array.from(getGroupMemberTargetIds('second',fixture)),['second']);
+ assert.deepEqual(Array.from(bossIdsForDpsComparison(fixture,all)),['first','second']);
+ const payload=JSON.parse(buildPortableReportPayload(fixture,'Fixture Gate 1','all',names,all));
+ assert.equal(payload.views[0].id,'first:window');assert.equal(payload.views[0].players[0].damage,400);assert.equal(payload.views[1].players[0].damage,300);
+ assert.deepEqual(payload.selectedTargetIds,['first','giant','second','misc']);
+ assert.equal(payload.views[0].players[0].hits.reduce((sum,h)=>sum+h.y,0),400);
+ fixture.targets.second.endTime=start+90;
+ assert(!Array.from(getGroupMemberTargetIds(all,fixture)).includes('laterAdd'),'stale end cannot swallow next gate');
+ const ui=fs.readFileSync(path.join(root,'src/components/DamageMeterView.vue'),'utf8');
+ assert(ui.includes('selectGroupAll(expandedGroup.gate1AllScope || expandedGroup)')&&ui.includes('Gate 1 (all targets)'));
+ assert(ui.includes('item.gate1AllScope?.id === selectedTargetId.value'));
+ console.log('Gate 1: distinct all/boss/form scopes, attempt bounds, menu wiring, boss DPS and exact scoped report totals passed');
+}
 const A=summary(id(1)),B=summary(id(2),14,1),C=summary(legacyId,2,0,true), title='Bri Gate 2 — 例示';
 const entry=(s,storageId='session-123.ndjson',name=title,scope='all')=>prepareBundleReport(s,name,storageId,scope,names);
 const a=entry(A), b=entry(B), c=entry(C,'2026-01-01_20-00-00_Historical.ndjson','Historical summary');
@@ -84,7 +112,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'60.c');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.f');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -116,6 +144,48 @@ async function main(){
   assert.equal(entry(A,'renamed.ndjson','Renamed recording').metadata.id,a.metadata.id);
   assert.notEqual(entry(A,'renamed.ndjson','Renamed recording').payload,a.payload);
   assert.notEqual(a.metadata.id,b.metadata.id);
+  // Mixed historical/new observations retain their distinct wire opcodes,
+  // but map to the same skill identity without increasing explicit uses/hits.
+  const supportOnly=summary(id(84));
+  Object.assign(supportOnly.players[playerId],{overallStats:{totalDamage:0,skills:{}},damageByTarget:{},skillUses:[],damageEvents:[],skillActivations:[],skillObservations:[{opcode:0x7936,actionType:2,skillId:59001,atMs:start*1000,actorVerified:true}]});
+  const supportPayload=JSON.parse(buildPortableReportPayload(supportOnly,'Support','all',names));
+  assert.deepEqual(supportPayload.companion.players[0].arcanaEvidence.names,['Harmonic Saint']);
+  assert.equal(supportPayload.skillUseEvents.length,0);
+  const mixed=summary(id(82));
+  const observations=mixed.players[playerId].skillObservations;
+  observations[0].actionType=2;
+  observations.push({...observations[0],opcode:0x7936,atMs:start*1000+1270,fields:[],fieldTypes:[]});
+  observations.push({opcode:0x9093,subtype:419,atMs:start*1000+1280,fields:['419',String(skills[0])],fieldTypes:[3,3]});
+  const mixedEntry=entry(mixed), mixedPayload=JSON.parse(mixedEntry.payload);
+  assert.deepEqual(mixedPayload.skillObservations.map(o=>o.opcode),[0x7926,0x7936,0x9093]);
+  assert.deepEqual(mixedPayload.skillObservations.map(o=>o.candidateSkillId),[skills[0],skills[0],skills[0]]);
+  assert.deepEqual(mixedPayload.skillObservations.map(o=>o.actorVerified),[true,true,false]);
+  assert.equal(mixedPayload.skillObservations[1].skillName,names[skills[0]]);
+  assert.equal(mixedPayload.skillObservations[1].actionType,2);
+  assert.equal(mixedPayload.skillObservations[1].relativeMs,1270);
+  assert.equal(mixedPayload.skillUseEvents.length,2);
+  assert.equal(mixedPayload.damageHitEvents.length,12);
+  assert.equal(mixedPayload.skillObservationSchemaVersion,1);
+  await bundle([mixedEntry],'combat-formats.zip');
+  // Optional cross-language fixture from TestCombatCompatibilityLiveAndSaved.
+  const passivePath=fixtureDir && path.join(fixtureDir,'passive-summary.json');
+  if(passivePath && fs.existsSync(passivePath)){
+    const recording=JSON.parse(fs.readFileSync(passivePath,'utf8'));
+    const passiveReport=entry(recording);
+    const html=buildPortableReportHTML(recording,title,'all',names);
+    assert.equal(extract(html),passiveReport.payload);
+    const hits=JSON.parse(extract(html)).damageHitEvents;
+    assert.equal(hits.length,13);
+    const passiveSkills=[58100,58104,58102,58101,58009];
+    const passiveHits=hits.filter(h=>h.delayed);
+    assert.equal(passiveHits.length,10);
+    passiveHits.forEach((hit,index)=>{
+      assert.deepEqual([hit.playerId,hit.targetId,hit.skillId,hit.damage,hit.atMs,hit.critical],
+        ['101','202',passiveSkills[Math.floor(index/2)],50+index,1790000000123+(5+index)*1000,false]);
+    });
+    await bundle([passiveReport],'passive-effects.zip');
+    console.log('All five passive skills verified from Go session reconstruction through HTML and ZIP exports.');
+  }
   const single=await bundle([a],'single.zip');
   const multi=await bundle([a,b,c],'standard.zip');
   const store=Buffer.from(await (await makeReportZip([...multi.files].map(([name,html])=>({name,html:html.toString()})),false)).arrayBuffer());

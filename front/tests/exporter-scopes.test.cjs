@@ -16,7 +16,7 @@ function load(file, imports) {
   }}, {filename:full});
   return m.exports;
 }
-const grouping = load('mechanicGroups.ts', {'./gate1Encounter':{findGate1Attempts:()=>[]}});
+const grouping = load('mechanicGroups.ts', {'./gate1Encounter':load('gate1Encounter.ts',{})});
 const halo = load('gate3HaloReport.ts', {'./mechanicGroups':grouping});
 const targets={};
 function target(id,race,spawn,hp,zero=false) {
@@ -89,10 +89,11 @@ const portable=load('portableReport.ts', {
   './companionExport':{buildCompanionExport:()=>({format:'midir-companion'})},
   './arcanaEncounter':arcana,
   './targetGrouping':{getGroupMemberTargetIds:()=>[]},
+  './gate1Encounter':{GATE1_ALL_PREFIX:'group_gate1_all_'},
   './reportEncounters':{findReportEncounters:()=>encounterList},
   './enemyScatter':{identifyBossScatterSources:()=>new Map()},
   './scatterTargets':scatter,
-  './gate3HaloReport':halo,
+  './mechanicGroups':grouping, './gate3HaloReport':halo,
   './reportExportNaming':{getReportNaming:()=>({startTime:0,encounters:[]}),reportDownloadName:()=> 'Combat Report.html'}
 });
 function player(id,name,factor) {
@@ -174,3 +175,20 @@ new vm.Script(inlineScript,{filename:'portable-report-inline.js'});
 // A browser can exercise the same generated report without requiring game logs.
 if (process.env.MIDIR_EXPORTER_PREVIEW) fs.writeFileSync(process.env.MIDIR_EXPORTER_PREVIEW,html);
 console.log('Gate 3 evidence, target exclusions, skill hover, dual DPS, and portable report assertions passed');
+
+// Gate 1 defeated-giant markers reuse the halo presentation, without removing
+// giant damage from the normal all-target scope or borrowing the next attempt.
+const giantTargets={
+ first:{raceId:7600,name:'Vertrag',startTime:1001,endTime:1040,hpHistory:[{time:39,maxHp:100,currentHp:50}]},
+ second:{raceId:7601,name:'Vertrag',startTime:1045,endTime:1100,hpHistory:[{time:55,maxHp:100,currentHp:0}]},
+ a:{raceId:7611,name:'Giant A',startTime:1010,endTime:1015,hpHistory:[{time:5,maxHp:100,currentHp:0}]},
+ b:{raceId:7612,name:'Giant B',startTime:1011,endTime:1016,hpHistory:[{time:5,maxHp:100,currentHp:10}]},
+ c:{raceId:7611,name:'Giant C',startTime:1060,endTime:1070,hpHistory:[{time:10,maxHp:100,currentHp:0}]},
+ later:{raceId:7600,startTime:1200,endTime:1220},
+ other:{raceId:7611,startTime:1210,endTime:1215,hpHistory:[{time:5,maxHp:100,currentHp:0}]}};
+encounterList.splice(0,encounterList.length,{id:'first',label:'Gate 1 — Vertrag',entityIds:['first','second'],start:1,end:100,hp:[],phases:[],clear:'observed-zero-hp'});
+const giantPlayer=player('A','Alice',1);giantPlayer.damageByTarget.a={totalDamage:500,skills:{}};giantPlayer.damageByTarget.c={totalDamage:250,skills:{}};
+const giantSummary={startTime:1000,encounterDuration:250,targets:giantTargets,players:{A:giantPlayer}};
+const giantPayload=JSON.parse(portable.buildPortableReportPayload(giantSummary,'G1','all',names));
+const giantView=giantPayload.views.find(v=>v.id==='first:boss');assert.deepEqual(giantView.giantPhases.map(p=>p.phase),[70,25]);assert.deepEqual(giantView.giantPhases.flatMap(p=>p.halos.map(h=>h.id)),['a','c']);assert.equal(giantView.giantPhases[0].halos[0].total,500);assert(!giantView.haloPhases);
+assert.deepEqual(giantPayload.views.find(v=>v.id==='first:window').giantPhases,giantView.giantPhases);console.log('Gate 1 giants: defeated markers, two waves, separate attempt, contribution totals passed.');

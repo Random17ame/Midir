@@ -2,6 +2,23 @@
 
 A concise record of **what changed and why**. Features are grouped by purpose rather than by individual hotfix. Source references appear as numbered notes at the end. For current packet layouts, skill-observation rules, and HTML data contracts, see [Skill and Export Reference](docs/SKILL-AND-EXPORT-REFERENCE.md).
 
+## Saved skill evidence (64.f)
+
+- Restore support-only participants before attaching observations. Use verified combat-attacker skills for full-session Arcana classification. Export numeric effect type codes so the existing typed skill lookup resolves correctly. Re-export directly from saved NDJSON. [^76]
+
+## Live combat and historical recordings (64.e)
+
+- Live combat-action damage, healing hints and skill observations now use `0x7936` exclusively. Opening or exporting older recordings preserves their saved damage and `0x7926` observations. Regression fixtures exercise Blast, Veil, Blow, Flare and Redoubled Offensive alongside ordinary post-patch damage. [^76]
+
+## December 17 combat packet compatibility (64.d)
+
+- Decode legacy `0x7926` and new `0x7936` combat packs (clear or encrypted damage), with typed length, selector and nested-action validation. Route both through existing live damage, saved events and healing hints; no change to session database or damage schema. Retain the outer opcode in actor-verified skill observations and resolve both formats in portable HTML/ZIP exports. Diagnostics display both opcode counts; malformed modern packs are rejected without legacy fallback. Live validation remains pending. [^76]
+
+## Packet diagnostics (64.c)
+
+- Optional two-minute, 32 MiB local packet trace for missing damage after protocol changes. Records reassembled input, decoded and unknown opcodes, frame and nested combat parser outcomes, hit candidates, event gate and drop telemetry. Independent of normal session saving; disabled by default. See [Packet diagnostics](docs/PACKET-DIAGNOSTICS.md).
+- Correct malformed combat-field error indices and incomplete short-frame validation and byte accounting to avoid diagnostic-time panics; bound initial message allocation for corrupt element counts. No new damage format is assumed.
+
 ## Build and dependency maintenance
 
 - **Shared lossless icon atlas:** Reuse six verified Companion atlas pages for 1,089 exact skill, condition and redirected images. Serve native PNGs with original dimensions and RGBA pixels; retain unmatched and changed loose assets. Reduce extracted source files without introducing sprite clipping or external report dependencies. [^70]
@@ -28,10 +45,10 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 - **Persistent leaderboards:** Store per-recording winners in a dedicated SQLite database with indexed ranking/history queries, incremental transactions, verified browser-index migration, atomic rebuilds, isolated historical workspaces and explicit corruption recovery. Block indexing while encounter data is retained, retain browsing and cancellation, and revalidate exact winning windows, source signatures and revisions before exports. Queue mismatches for an explicit targeted rescan; never silently substitute a winner. [^35] [^34] [^62] [^63] [^64] [^65] [^66] [^67]
 - **Personal performance comparisons:** Export up to five distinct best recordings per duration when a single character is selected, using rank-labelled entries in the existing comparison viewer. Preserve original recording and character identities. [^68]
-- **Multi-duration rankings:** Independently rank 10-, 30- and 60-second boss damage; default to 30 seconds and allow sorting by any duration. Mixed alone permits different winning Arcana across durations. Export independent windows with duration tabs, provenance and context; invalidate outdated scoring indexes. [^61]
+- **Multi-duration rankings:** Independently rank 10-, 30- and 60-second boss damage; default to 30 seconds and allow sorting by any duration. Display ranking damage as rounded whole numbers with contrast-adjusted Arcana text colors on the dark table, without altering stored scores or original meter/chart colors. [^74] Mixed alone permits different winning Arcana across durations. Export independent windows with duration tabs, provenance and context; invalidate outdated scoring indexes. [^61]
 - **Time Shift boards:** Separate ordinary and TS Burstboard rankings by overlap with the derived Time Shift classification intervals. Preserve observed use and status evidence for Companion; distinguish recorded active duration from classification. [^49]
 - **Passive exclusion:** Exclude Redoubled Offensive, Flare, Blast and Veil before selecting winning windows. Retain excluded hits with grey/red exclusion markers and player/skill-colored centers; ordinary damage and evidence remain intact. [^48] [^51]
-- **Historical rankings:** Search inclusive local recording-start date ranges with open bounds, recompute missing/changed recordings, and rank the complete eligible scope independently of all-time results. Export date-labelled HTML or long-form ranking CSV. [^45] [^61] [^64]
+- **Historical rankings:** Search inclusive local recording-start date ranges with open bounds, recompute missing/changed recordings, and rank the complete eligible scope independently of all-time results. Export range-labelled HTML or long-form ranking CSV; filenames use Arcana initials, character count, board and local export date. [^45] [^61] [^64]
 - **Comparison navigation:** Open on a single row of compact player previews, pulse unselected cards and automatically select the top two after two untouched cycles. Preserve selection order, colors and Charts/Compare navigation across durations; show overlaid charts and full selected-player details. Display unsigned damage gaps in the leading player's color. Show recording start dates, common-scale scatter overlays and independent skill/hit highlights. [^37] [^51] [^56] [^63]
 - **Descriptive skill analysis:** Compare meaningful hit counts, damage, strength, order and shared sequences in either direction; leave activation/cooldown advice to Companion. Use a prominent skill icon/key, responsive labels, aligned and highest-damage ten-second tabs, and individual or view-all findings with local occurrence timelines. [^48] [^49] [^56] [^59]
 - **Mixed comparisons and category controls:** Show selective cross-skill hit timing/frequency and damage similarities rather than detailed rotation differences. Keep all eleven categories in one responsive row with full names, initials or icons. [^57] [^58]
@@ -61,7 +78,9 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 ## Recording and saved sessions
 
-- **Session naming and Group Run Scheduler:** Prefill editable names from recognized dungeon families, verified clear outcomes and observed participant counts. Use Settings → Appearance → Session Naming for date/time, optional run numbers, weekday labels, templates and prioritized recurring group schedules, including overnight windows and daily/weekly/rolling/group-period counts. Preserve legacy preferences and independent export naming. [^42] [^41] [^39]
+- **Automatic session saving:** Optional persistent host-side encounter end, individual clear, final-gate/standalone clear, or timed safe-boundary saving. Configurable 0–120-second delay; new combat defers pending saves. Reuse the existing atomic writer and naming scheduler snapshot; coordinate manual saves and clear requests with one rollover and queued-event flush. [^73]
+
+- **Session naming and Group Run Scheduler:** Prefill editable names from recognized dungeon families, verified clear outcomes and encounter-scoped participant counts; use positive damage dealt/taken or healing/shield received, with at most a two-minute grace for encounter-linked combat. Exclude unrelated pre/post-fight activity and skill-only users. Use Settings → Appearance → Session Naming for date/time, optional run numbers, weekday labels, templates and prioritized recurring group schedules, including overnight windows and daily/weekly/rolling/group-period counts. Preserve legacy preferences and independent export naming. [^42] [^41] [^39]
 - **Minimalist Mode:** Add a persistent default-off setting under Settings → Capture that suspends live graph rendering during combat, reduces repeated live hit-history transmission, and bypasses dedicated healing and shield attribution. Retain full saved damage evidence, skill observations, encounter analysis and export contracts; mark incomplete healing explicitly. Exclude healing from reconstructed damage clocks and DPS graphs. Keep scatter plots saved-session-only. [^40]
 
 - **Visible session saving:** Show a temporary **Saving Session…** entry and indeterminate progress indicator immediately after submission. Publish the completed session directly from the save response rather than scanning the entire history before and after saving. Keep the full NDJSON summary intact; send only compact sidebar metadata and preserve atomic temporary-file publication. [^27]
@@ -75,6 +94,12 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 - **Removed temporary diagnostics:** Retired the experimental healing diagnostic recorder and its UI. Historical diagnostic recordings remain independent files. [^2]
 
 ## Portable HTML export and Companion data
+
+- **Temporary share links:** Optional independently deployed Cloudflare Worker/private R2 service, with browser-only dashboard setup, code copying, random upload-key generation, optional CLI package and management beside Discord Sharing. Explicit uploads, an automatically loaded searchable active-link list with original filenames for new local uploads, copying/reopening without re-upload, timed expiry, revocation, compact Open Graph clear/participant previews and original HTML downloads from a slim hosted viewer header. Private session uploads blocked because display masking is not anonymization. No scoring or evidence changes. [^75]
+- **Gate 1 giant field:** Reuse the Gate 3 halo presentation for the observed 70% and 25% giant waves; zero-HP-confirmed targets receive contributor tags and popovers within their own attempt. Keep all-target damage and existing Gate 3 behavior intact. [^75]
+- **Discord sharing:** Send ZIP-only session, batch, comparison and historical ranking exports through saved webhooks. Optional confirmed-clear and participant summaries honor split and private session selections, with no chart or damage values. Configure and test destinations locally, send from trusted LAN browsers, preserve local downloads on failure and never embed webhook credentials in reports. [^72]
+
+- **Batch export quick selection:** Select saved recordings by inclusive local date range or current Group Run Scheduler rules, including individual overnight run windows. Preview the match count, replace the selection and refine manually in a newest-first list with subtle local-date dividers, with schedule-aware ZIP filenames using group labels and exported run dates, without changing report evidence. [^71]
 
 - **Per-player Time Shift overlay:** Show an optional checkbox only when the current encounter contains recorded Time Shift evidence for that player. Shade the recorded active interval in their scoped Arcana color, show use timestamps separately, and retain the existing Time Shift evidence and scoring contracts. Respect chart filters, encounter bounds and Private names. [^50]
 - **Player music timelines:** Add an optional music timeline above the expanded player skill breakdown in standalone HTML reports. Align recorded Battlefield Overture, Vivace, March Song and Enduring Melody intervals with the scatter chart, dynamically allocating lanes for simultaneous songs and retaining replacement values. Split active music intervals when new metadata is observed during live aggregation or NDJSON reconstruction. Preserve existing Companion v1 condition fields, private display names, and single/bulk export compatibility. [^47]
@@ -97,7 +122,7 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 ## Dungeon encounters and target grouping
 
-- **Bri Leith — Gate 1:** Associated Vertrag's two forms (`7600` → `7601`) within each attempt, displaying a continuous 100%→50%→0 HP progression. The combined Vertrag row and each form are selectable; Ancient Giants and other mechanics stay outside boss-only HP. [^6]
+- **Bri Leith — Gate 1:** Associated Vertrag's two forms (`7600` → `7601`) within each attempt, displaying a continuous 100%→50%→0 HP progression. Select all recorded targets within a Gate 1 attempt, both Vertrag forms together, or either form individually. Ancient Giants and other mechanics stay outside boss-only HP and scoring. [^6]
 - **Bri Leith — Gate 3:** Grouped Shards of Solace using observed HP families and timing near boss thresholds, keeping ambiguous entities outside named wave groups. [^7]
 - **Glenn Bearna:** Separated Unfinished Reverie (`7585`, 100%→10%) from the shared 100%→0% boss encounter comprising Reverie (`7586`, 100%→60%) and The Winter Tyrant (`7587`, 60%→0%). Kept all-boss and individual views. Cailleach (`7575`, 100%→90%) and her entrance barriers belong to the opening encounter; Icicle Sprites belong with minor enemies. [^8]
 - **Crom Bas:** Grouped Irusan (`193364`) with the recorded Glas variant—Completed (`193358`) or Giga (`193359`). Merch Diafol and all colored Disciples are selectable mechanics, excluded from boss HP. [^9]
@@ -185,7 +210,7 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 [^38]: Portable report download naming and halo presentation: [`reportExportNaming.ts`](front/src/utils/reportExportNaming.ts), [`SessionPanel.vue`](front/src/components/SessionPanel.vue), [`portableReport.ts`](front/src/utils/portableReport.ts), [`report-export-naming.test.cjs`](front/tests/report-export-naming.test.cjs), and [`exporter-scopes.test.cjs`](front/tests/exporter-scopes.test.cjs).
 
-[^39]: Live session naming: [`sessionSaveNaming.ts`](front/src/utils/sessionSaveNaming.ts), [`App.vue`](front/src/App.vue), [`session-save-naming.test.cjs`](front/tests/session-save-naming.test.cjs), and the existing [`reportEncounters.ts`](front/src/utils/reportEncounters.ts) clear classifier.
+[^39]: Live session naming: [`sessionSaveNaming.ts`](front/src/utils/sessionSaveNaming.ts), [`App.vue`](front/src/App.vue), [`session-save-naming.test.cjs`](front/tests/session-save-naming.test.cjs), the existing [`reportEncounters.ts`](front/src/utils/reportEncounters.ts) clear classifier, and [`namingActivity.go`](cmd/dilmeterapi/namingActivity.go) with [`namingActivity_test.go`](cmd/dilmeterapi/namingActivity_test.go).
 
 [^40]: Minimalist Mode: [`minimalist.go`](cmd/dilmeterapi/minimalist.go), [`aggregator.go`](cmd/dilmeterapi/aggregator.go), [`eventPublisher.go`](cmd/dilmeterapi/eventPublisher.go), [`sessionManager.go`](cmd/dilmeterapi/sessionManager.go), [`httpHandlerState.go`](cmd/dilmeterapi/httpHandlerState.go), [`httpHandlerSession.go`](cmd/dilmeterapi/httpHandlerSession.go), [`SettingsView.vue`](front/src/components/SettingsView.vue), [`DamageMeterView.vue`](front/src/components/DamageMeterView.vue), [`DamageGraph.vue`](front/src/components/DamageGraph.vue), [`minimalistMode.ts`](front/src/utils/minimalistMode.ts), [`minimalist_test.go`](cmd/dilmeterapi/minimalist_test.go), [`minimalist_integration_test.go`](cmd/dilmeterapi/minimalist_integration_test.go), and [`minimalist-mode.test.cjs`](front/tests/minimalist-mode.test.cjs).
 
@@ -248,3 +273,15 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 [^69]: [`DATABASE-REFERENCE.md`](docs/DATABASE-REFERENCE.md#session-library-and-database-layout), [`internal/sessionsdb/`](internal/sessionsdb/), [`internal/databaselayout/`](internal/databaselayout/), [`session_library.go`](cmd/dilmeterapi/session_library.go), [`sessionManager.go`](cmd/dilmeterapi/sessionManager.go), [`SessionPanel.vue`](front/src/components/SessionPanel.vue), [`session_library_runtime_test.go`](cmd/dilmeterapi/session_library_runtime_test.go).
 
 [^70]: [`ICON-ATLAS.md`](docs/ICON-ATLAS.md), [`internal/iconatlas/`](internal/iconatlas/), [`game_images.go`](cmd/dilmeterapi/game_images.go), [`game_images_test.go`](cmd/dilmeterapi/game_images_test.go), [`tools/icon-atlas/`](tools/icon-atlas/), and [`burst-comparison.test.cjs`](front/tests/burst-comparison.test.cjs).
+
+[^71]: [`SessionPanel.vue`](front/src/components/SessionPanel.vue), [`batchSessionSelection.ts`](front/src/utils/batchSessionSelection.ts), [`localDateRange.ts`](front/src/utils/localDateRange.ts), [`sessionNameFormat.ts`](front/src/utils/sessionNameFormat.ts), [`reportExportNaming.ts`](front/src/utils/reportExportNaming.ts), [`report-export-naming.test.cjs`](front/tests/report-export-naming.test.cjs), and [`batch-session-selection.test.cjs`](front/tests/batch-session-selection.test.cjs).
+
+[^72]: [`DiscordSettings.vue`](front/src/components/DiscordSettings.vue), [`DiscordShareDialog.vue`](front/src/components/DiscordShareDialog.vue), [`discordShare.ts`](front/src/utils/discordShare.ts), [`discordSummary.ts`](front/src/utils/discordSummary.ts), [`share.go`](internal/discordshare/share.go), [`share_test.go`](internal/discordshare/share_test.go), and [`discord-sharing.test.cjs`](front/tests/discord-sharing.test.cjs).
+
+[^73]: [`autosave.go`](cmd/dilmeterapi/autosave.go), [`internal/autosave/`](internal/autosave/), [`AutoSaveSettings.vue`](front/src/components/AutoSaveSettings.vue), [`App.vue`](front/src/App.vue), and [`httpHandlerSession.go`](cmd/dilmeterapi/httpHandlerSession.go).
+
+[^74]: [`leaderboardTextColor.ts`](front/src/utils/leaderboardTextColor.ts), [`PersonalBestsView.vue`](front/src/components/PersonalBestsView.vue), and [`leaderboard-runtime.test.cjs`](front/tests/leaderboard-runtime.test.cjs).
+
+[^75]: [`REPORT-SHARING-SETUP.md`](docs/REPORT-SHARING-SETUP.md), [`tools/report-sharing/`](tools/report-sharing/), [`internal/reportshare/`](internal/reportshare/), [`ReportShareSettings.vue`](front/src/components/ReportShareSettings.vue), [`ReportShareDialog.vue`](front/src/components/ReportShareDialog.vue), [`reportShare.ts`](front/src/utils/reportShare.ts), [`portableReport.ts`](front/src/utils/portableReport.ts), and [`exporter-scopes.test.cjs`](front/tests/exporter-scopes.test.cjs).
+
+[^76]: [Upstream Root50199/Midir combat decoder fix](https://github.com/Root50199/Midir/commit/7d5a8e73e9c848f520939d9f4485980a2451cff6) (MIT, original license retained), [parser regression](packet/combatCompatibility_test.go), [live/saved regression](cmd/dilmeterapi/combat_compatibility_test.go), [Companion handoff](docs/COMPANION-HANDOFF.md).

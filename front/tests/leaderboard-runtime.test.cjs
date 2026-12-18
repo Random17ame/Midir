@@ -7,9 +7,27 @@ const vm=require('node:vm');
 const ts=require('typescript');
 const source=fs.readFileSync(path.join(__dirname,'../src/components/PersonalBestsView.vue'),'utf8');
 const code=source.split('<script setup lang="ts">')[1].split('</script>')[0];
-const apiNames='scanNewSessions,rebuildIndex,searchDateRange,returnToAllTime,refreshStatus,refreshRankings,cancelOperation,recoverDatabase,updateReason,primaryUpdateReason,recoveryReason,recordsByDuration,ranked,sortDuration,changeSortDuration,selectedIndex,timeShiftCategory,activeRange,rangeToken,rangeFailures,fromDate,throughDate,snapshot,errorMessage,statusMessage,databaseStatus,scanning,exportComparison,toggleCompared,exporting';
+const apiNames='scanNewSessions,rebuildIndex,searchDateRange,returnToAllTime,refreshStatus,refreshRankings,cancelOperation,recoverDatabase,updateReason,primaryUpdateReason,recoveryReason,recordsByDuration,ranked,sortDuration,changeSortDuration,selectedIndex,timeShiftCategory,activeRange,rangeToken,rangeFailures,fromDate,throughDate,snapshot,errorMessage,statusMessage,databaseStatus,scanning,exportComparison,toggleCompared,exporting,formatNumber';
 const compiled=ts.transpileModule(code+'\nexport {'+apiNames+'};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
 assert(!compiled.diagnostics.some(d=>d.category===ts.DiagnosticCategory.Error));
+const paletteModule={exports:{}};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/utils/leaderboardTextColor.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:paletteModule,exports:paletteModule.exports});
+const {leaderboardTextColor}=paletteModule.exports;
+const registry=require('../../cmd/dilmeterapi/static_data/talents.json');
+// Independent WCAG relative luminance check against normal and conservative hover backgrounds.
+const luminance=hex=>[.2126,.7152,.0722].reduce((sum,w,i)=>{const v=parseInt(hex.slice(1+2*i,3+2*i),16)/255;return sum+w*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)},0);
+const contrast=(fg,bg)=>(luminance(fg)+.05)/(luminance(bg)+.05);
+for(const a of Object.values(registry.arcanas)){
+ const result=leaderboardTextColor(a.color);
+ assert.match(result,/^#[0-9a-f]{6}$/);
+ for(const bg of ['#181f2a','#303a48'])assert(contrast(result,bg)>=4.5,a.arcana_name);
+ if(contrast(a.color,'#303a48')>=4.5)assert.equal(result,a.color.toLowerCase());
+}
+for(const custom of ['#000','#1234','#00000000','#ffffff','#ff0000','#0000ff','#808080','invalid'])assert(contrast(leaderboardTextColor(custom),'#303a48')>=4.5,custom);
+assert.equal(leaderboardTextColor('#fff'),'#ffffff');
+assert.equal(leaderboardTextColor('#e5d036'),'#e5d036');
+assert.match(source,/color: scoreColors.get\(recordFor\(record.playerKey, duration\)\?\.arcanaName/);
+assert.match(source,/'--arcana-accent': arcana.color/);
 const arcana=['Alchemic Sharpshooter','Dark Diviner'];
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function setup({legacy='legacy-v7',blocked='',revision=0,broken=false,exportFixture=false}={}){
@@ -22,9 +40,12 @@ function setup({legacy='legacy-v7',blocked='',revision=0,broken=false,exportFixt
  const module={exports:{}};
  const deps={
  vue:{ref,shallowRef:ref,computed:f=>({get value(){return f()}}),watch:(source,cb)=>watchers.push({source,cb}),onMounted:cb=>mounted=cb,onUnmounted:cb=>unmounted=cb},
+ '@/utils/leaderboardTextColor':{leaderboardTextColor},
  '@/utils/arcanaEncounter':{listArcanaIdentities:()=>arcana.map(name=>({name,icon:'',color:'#fff'}))},
  '@/apicall':{getSessions:async()=>{calls.push(['sessions']);return[]},getSessionSummary:async id=>{calls.push(['summary',id]);return{recordingId:'legacy-'+id}}},
  '@/store':{skillNameMap:ref({}),condNameMap:ref({})},
+ '@/utils/reportShare':{openReportLink:()=>{}},'@/utils/discordShare':{shareReportFile:async()=>{}},
+ '@/utils/discordSummary':{boardShareSummary:()=>({title:'Board',description:'Player A'})},
  '@/utils/burstComparisonExport':{prepareBurstComparison:(r,summary,names,rank)=>({name:r.playerName,rank,windowSeconds:(r.endMs-r.startMs)/1000,sessionId:r.sessionId,songOfTuan:{recordingId:summary.recordingId}}),loadBurstSkillIcons:async()=>({}),downloadBurstComparisonHTML:(...args)=>{downloaded=args;calls.push(['download']);}},
  '@/utils/burstLeaderboard':{BURST_INDEX_KEY:'index',BURST_INDEX_VERSION:7,BURST_DURATIONS:[10000,30000,60000],MIXED_BURST_BOARD:'Mixed',burstDuration:r=>r.endMs-r.startMs},
  '@/utils/burstDateRange':{resolveBurstDateRange:(from,through)=>({from,through,startMs:1,endExclusiveMs:Infinity,timeZone:'UTC'})},
@@ -35,6 +56,7 @@ function setup({legacy='legacy-v7',blocked='',revision=0,broken=false,exportFixt
 }
 (async()=>{
  const f=setup({blocked:'Save or clear the current live session.'}); const v=f.view;
+ assert.equal(v.formatNumber(12345678.49),(12345678).toLocaleString());assert.equal(v.formatNumber(12345678.5),(12345679).toLocaleString());
  f.mount();await turn();assert.deepEqual(f.calls.map(c=>c[0]),['status','rankings']);assert.match(v.primaryUpdateReason.value,/Save or clear/);
  await v.scanNewSessions();await v.rebuildIndex();assert(!f.calls.some(c=>c[0]==='operation'));
  f.block('');await v.refreshStatus();await v.scanNewSessions();assert.equal(f.removed,1);assert.equal(f.raw,null);assert.equal(v.ranked.value.length,1);assert(f.calls.some(c=>c[0]==='operation'&&c[1]==='import'));
@@ -48,7 +70,7 @@ function setup({legacy='legacy-v7',blocked='',revision=0,broken=false,exportFixt
  const r=setup({legacy:null,broken:true,blocked:'Combat active'});await r.view.refreshStatus();assert.match(r.view.recoveryReason.value,/Combat active/);await r.view.recoverDatabase();assert(!r.calls.some(c=>c[0]==='recover'));r.block('');await r.view.refreshStatus();await r.view.recoverDatabase();assert(r.calls.some(c=>c[0]==='recover'));assert.equal(r.view.databaseStatus.value.storageAvailable,true);r.unmount();
  const race=setup({revision:1});const pending=[];race.setDelayedRank(scope=>new Promise(resolve=>pending.push(()=>resolve(race.snapshot(scope)))));const first=race.view.refreshRankings();race.view.selectedIndex.value=1;const second=race.view.refreshRankings();pending[1]();await second;pending[0]();await first;assert.equal(race.view.ranked.value[0].arcanaName,'Dark Diviner');race.unmount();
  const personal=setup({revision:1,exportFixture:true,blocked:'Combat active'});await personal.view.refreshStatus();
- await personal.view.exportComparison();assert.equal(personal.downloaded[5].playerName,'Player A');assert.equal(personal.downloaded[4][30].length,2);assert.equal(personal.downloaded[4][30][1].rank,2);assert.equal(personal.downloaded[4][30][1].name,'Player A');assert.equal(personal.downloaded[4][30][1].recordingId,'legacy-session-b.ndjson');assert.equal(personal.calls.filter(c=>c[0]==='personalHistory').length,1);assert(!personal.calls.some(c=>c[0]==='operation'));
+ await personal.view.exportComparison();assert.equal(personal.downloaded[5].playerName,'Player A');assert.equal(personal.downloaded[6],1,'export counts selected characters, not personal history rows');assert.equal(personal.downloaded[4][30].length,2);assert.equal(personal.downloaded[4][30][1].rank,2);assert.equal(personal.downloaded[4][30][1].name,'Player A');assert.equal(personal.downloaded[4][30][1].recordingId,'legacy-session-b.ndjson');assert.equal(personal.calls.filter(c=>c[0]==='personalHistory').length,1);assert(!personal.calls.some(c=>c[0]==='operation'));
  personal.setFailure('verify');const downloaded=personal.downloaded;await personal.view.exportComparison();assert.equal(personal.downloaded,downloaded);assert.match(personal.view.errorMessage.value,/Saved recordings changed/);
  personal.setFailure('history');await personal.view.exportComparison();assert.equal(personal.downloaded,downloaded);assert.match(personal.view.errorMessage.value,/Revision changed/);assert.equal(personal.view.exporting.value,false);personal.unmount();
  console.log('SQLite Vue export script: single-character history routing, rank labels, read-only combat export, original name/recording IDs, stale revision and signature refusal passed.');

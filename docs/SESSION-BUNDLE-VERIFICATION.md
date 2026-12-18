@@ -32,9 +32,42 @@ Not a compression CPU or real-library performance benchmark.
 
 See [Leaderboard database](DATABASE-REFERENCE.md#persistent-leaderboard), [Session database](DATABASE-REFERENCE.md#session-library-and-database-layout) and [Icon atlas](ICON-ATLAS.md) for specific contracts, test coverage, measured catalog allocation and complete image parity procedure. The supported Windows production build and selected actual-driver/runtime tests passed on Midir-59 Stage 2; non-live installation and relocation passed, and faster loading was reported. The atlas was verified against every matched source pixel and in offline browser fixtures, not yet in the installed compiled application. The earlier build reported a DEP0190 warning; its dependency origin was not traced.
 
-## Current documentation release
+## Current regression status
 
-Midir-60.c: all thirteen frontend regression suites passed using Node 22.16.0 and TypeScript 5.8.3. The release organizes documentation under `docs/`, consolidates the database references, checks documentation layout/links, and synchronizes exporter/macOS release metadata; scoring and schemas are unchanged. This is a frontend test run, not a supported-toolchain production build or new installed/live/Companion verification.
+**64.f, real post-patch session:** the supplied 64.e export matched the NDJSON for all 460 positive hits and 204 explicit uses. Replay with 64.f recovered 12 support-player observations and resolved five typed effect candidates. All 1,596 player observations now match the source by actor, time, opcode, skill, action, verification flag, subtype, fields and normalized type codes. The remaining source observation addressed a monster. All ten cataloged Arcana were represented across players. Blast and Veil were disabled. See the [Companion handoff](COMPANION-HANDOFF.md) for importer acceptance criteria.
+
+**Midir-64.e:** The dispatch regression sends legacy combat traffic during an active recording and verifies the meter, event queue and healing hints. A separate pre-patch NDJSON fixture exercises opening historical damage and skill observations. Portable HTML and ZIP fixtures cover historical and current observation opcodes. The passive fixtures exercise Blast (58100), Veil (58104), Blow (58102), Flare (58101) and Redoubled Offensive (58009) on both typed effect routes, with checks for damage and attribution in the meter, recording, reopened session and portable exports. Live gameplay confirmation remains pending.
+
+**Midir-64.d (December 18, 2026):** full Go suite on Go 1.24.4/Linux with
+libpcap 1.10.5, full frontend regression suite, Vue typecheck and Vite production
+build on Node 24.24.0 passed. Linux backend compilation and an amd64 Windows cross-build also passed (VCS stamping disabled for this extracted source archive). The frontend lockfile was synchronized with the already-declared patched dependency ranges by the normal build install; the package manifest was unchanged. Synthetic packet fixtures exercise legacy, new
+plaintext and independently encrypted damage, optional position/multi-hit
+metadata, malformed lengths/opcodes/selectors/amounts, truncation, and atomic
+rejection of corrupt modern packs. The live aggregator/event logger test
+feeds both formats and separate passive damage through real dispatch, checks
+actor/target/skill/timestamp/critical/mana attribution, event counts, support
+hints, original skill-evidence opcodes, and NDJSON reconstruction. The mixed
+HTML/ZIP fixture checks normalized skill candidates while preserving raw
+opcodes, evidence schema v1, unmodified explicit-use and hit counts, and
+manifest integrity. The Windows executable must still be run on the capture
+host; no actual post-patch game traffic, live NPCap operation, or Companion
+import has been tested.
+
+**Live acceptance:** select an intact session from before December 17 at
+11:00 a.m. EST (16:00 UTC), load/re-export it, and check previous ordinary
+damage and legacy observations. In a fresh post-patch run, record several
+active skills from multiple players, at least one passive damage source, and
+a support cast. Compare live damage and player/target/skill attribution with
+in-game values; save, reload and export individual HTML and bulk ZIP.
+Confirm nonduplicated hit totals, `0x7936` actor observations, and unchanged
+explicit use/effect evidence. Only use this cutoff to select test recordings,
+never to infer packet layout. Incomplete saved sessions after the patch
+cannot recover absent damage from processed NDJSON alone. Use the bounded
+[packet diagnostic recorder](PACKET-DIAGNOSTICS.md) privately if missing
+damage persists. Final real-session Companion handoff follows capture and
+export verification.
+
+Midir-64.b (historical): fifteen frontend regression suites and documentation layout/link checks passed on Node 22.16.0 with TypeScript 5.8.3. Batch selection covers inclusive/open local dates, overnight windows, DST, first-match priority, successful-report naming, filtered date dividers and stale-inventory guards. Leaderboard text contrast checks cover all registry colors and custom hex values against normal and conservative hover backgrounds; actual mounted visual testing remains unverified. Leaderboard filenames cover both boards, historical dates, personal history counts and Mixed. Session naming tests cover encounter-linked two-minute boundaries, received support, separated gates and exclusion of unrelated activity; the private recorded-event projection returned five expected participants. Gate 1 scope tests verify distinct all-target, combined boss and form selections, next-gate boundaries, scoped report totals and unchanged scoring. Discord tests cover confirmed clears, duplicate participants, private and split scopes, received-only actors, ZIP packaging, and pending-dialog protection. Isolated standard-library Go webhook tests on Go 1.23.2 exercise URL restrictions, local/LAN authorization, credential redaction, ZIP multipart delivery and size rejection using a mocked Discord transport. Saved naming recipient reconstruction has an added Go regression fixture. The supported Go 1.24.4 toolchain and Vue dependencies were unavailable here; full production compilation, mounted UI, saved reconstruction integration and live Discord delivery were not verified. No database or portable evidence schema changes.
 
 ## Reproduce checks
 
@@ -47,6 +80,8 @@ npm run build
 MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures npm test
 ```
 
+To include the passive end-to-end fixture, first run `MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures go test -count=1 -run TestCombatCompatibilityLiveAndSaved ./cmd/dilmeterapi` from the project root with the built UI embedded. Then run the last frontend command above with the same directory. The Go test writes the reconstructed synthetic session and the frontend verifies each passive hit in the HTML and ZIP.
+
 The last command generates fictional report/ZIP fixtures. Use shell-appropriate environment-variable syntax on Windows. `MIDIR_BASELINE_FRONT` can point at a compatible prior frontend source for supported parity checks. Python Playwright/Chromium browser scripts under `front/tests/` include `report-touch-browser.py`, `report-private-browser.py`, `report-music-browser.py`, `report-time-shift-browser.py`, `report-burst-analysis-browser.py`, `report-burst-mixed-browser.py`, `report-burst-duration-browser.py`, `report-burst-personal-browser.py`, `report-burst-selection-pulse-browser.py` and `arcana-selector-browser.py`. Inspect arguments at each script entry point; `CHROMIUM_PATH` can override the executable. Use generated synthetic HTML, not private real recordings, for distributed fixtures.
 
 After the frontend build creates the embedded assets, from the root:
@@ -55,4 +90,8 @@ After the frontend build creates the embedded assets, from the root:
 go test ./...
 ```
 
-Relevant identity/header lifecycle tests are `recordingIdentity_test.go`, `sessionHeader_test.go` and `recording_identity_integration_test.go`. The entire integrated Go suite, full Vue template typecheck, installed personal exports and actual Companion ingestion have not been independently confirmed for the current source. Live encounter/save/clear interruption and capture performance still need gameplay verification. Isolated Go/SQL and targeted strict TypeScript checks are not substitutes for these. Do not bypass toolchain/security gates. Keep verification statements tied to the revision and test actually executed.
+Relevant identity/header lifecycle tests are `recordingIdentity_test.go`, `sessionHeader_test.go` and `recording_identity_integration_test.go`. The entire integrated Go suite and full Vue template typecheck passed in 64.d; installed personal exports and actual Companion ingestion remain unverified. Live encounter/save/clear interruption and capture performance still need gameplay verification. Isolated Go/SQL and targeted strict TypeScript checks are not substitutes for these. Do not bypass toolchain/security gates. Keep verification statements tied to the revision and test actually executed.
+
+Auto-save: standalone Go policy, encounter grouping and naming tests passed with the race detector on Go 1.23.2, including optional local projections of three raw Bri runs (no real recordings included in source). Each projection qualified for final-clear saving at G3 zero HP plus 30 seconds, not before. Synthetic Glenn and Shineseeker fixtures passed. Changed frontend scripts passed TypeScript syntax transpilation; production Vue compilation, the new production writer/rollover integration fixture, actual packet capture and live auto-save remain unverified because the supported Go 1.24.4 toolchain and Vue dependencies are unavailable.
+
+Midir-64.b additionally covers active-link retrieval, expiration and filename persistence across host restart, older links without local metadata, revocation and host-only listing, browser-only setup, embedded Worker code delivery and defeated Gate 1 giant waves, attempt isolation and contributor totals, mocked Worker upload/authentication/preview/byte-exact download/expiry/revocation, and isolated standard-library Go proxy authorization, setup ZIP and upload forwarding. Full production compilation, actual Cloudflare deployment, browser-rendered hosted reports and Discord link unfurl remain unverified.

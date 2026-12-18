@@ -8,7 +8,9 @@
       <v-spacer />
       <v-btn size="small" color="primary" variant="tonal" prepend-icon="mdi-file-export-outline"
         :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !comparedRecords.length" :loading="exporting"
-        @click="exportComparison">{{ comparedRecords.length === 1 ? 'Export Personal Bests' : `Export Comparison (${comparedRecords.length})` }}</v-btn>
+        @click="exportComparison()">{{ comparedRecords.length === 1 ? 'Export Personal Bests' : `Export Comparison (${comparedRecords.length})` }}</v-btn>
+      <v-btn size="small" variant="tonal" :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !comparedRecords.length" @click="exportComparison(true)">Share to Discord</v-btn>
+      <v-btn size="small" variant="tonal" :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !comparedRecords.length" @click="exportComparison(false,true)">Create Share Link</v-btn>
       <span class="operation-tooltip" :title="primaryUpdateReason" :tabindex="primaryUpdateReason ? 0 : undefined">
         <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" :disabled="!!primaryUpdateReason" :loading="scanning && !rangeScanning"
           @click="scanNewSessions">Update Leaderboards</v-btn>
@@ -38,7 +40,8 @@
         <span class="operation-tooltip" :title="updateReason" :tabindex="updateReason ? 0 : undefined">
           <v-btn size="small" color="secondary" variant="tonal" :loading="rangeScanning" :disabled="!!updateReason || (!fromDate && !throughDate)" @click="searchDateRange">Search / Update Range</v-btn>
         </span>
-        <v-btn v-if="activeRange" size="small" variant="tonal" :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !ranked.length" @click="exportRangeCsv">Export Ranking CSV</v-btn>
+        <v-btn v-if="activeRange" size="small" variant="tonal" :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !ranked.length" @click="exportRangeCsv()">Export Ranking CSV</v-btn>
+        <v-btn v-if="activeRange" size="small" variant="tonal" :disabled="scanning || exporting || rankingLoading || !snapshot || rangeFailures > 0 || !ranked.length" @click="exportRangeCsv(true)">Share Ranking ZIP</v-btn>
       </div>
       <div v-if="activeRange" class="text-caption mt-2">Applied: {{ burstRangeLabel(activeRange) }}<span v-if="rangeDirty"> · Dates edited; search to apply changes.</span></div>
       <div v-if="rangeFailures" class="text-caption text-warning mt-1">Range is incomplete or no longer current. Search again before exporting.</div>
@@ -106,7 +109,7 @@
             <td class="font-weight-medium">{{ record.playerName }}
               <div v-if="recordFor(record.playerKey, sortDuration)" class="text-caption text-medium-emphasis d-sm-none">{{ formatSessionDate(record) }}</div>
             </td>
-            <td v-for="duration in BURST_DURATIONS" :key="duration" class="text-right font-weight-bold duration-col" :style="{ color: arcanaByName.get(recordFor(record.playerKey, duration)?.arcanaName || '')?.color }"
+            <td v-for="duration in BURST_DURATIONS" :key="duration" class="text-right font-weight-bold duration-col" :style="{ color: scoreColors.get(recordFor(record.playerKey, duration)?.arcanaName || '') }"
               :title="durationTitle(record.playerKey, duration)">
               {{ recordFor(record.playerKey, duration) ? formatNumber(recordFor(record.playerKey, duration)!.damage) : '—' }}
               <div v-if="selectedArcana.name === MIXED_BURST_BOARD && recordFor(record.playerKey, duration)" class="text-caption duration-arcana" :title="recordFor(record.playerKey, duration)!.arcanaName">
@@ -138,15 +141,20 @@ import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import type { TimeShiftCategory } from '@/utils/timeShiftEvidence';
 import { getSessions, getSessionSummary } from '@/apicall';
 import { listArcanaIdentities } from '@/utils/arcanaEncounter';
+import { leaderboardTextColor } from '@/utils/leaderboardTextColor';
 import { skillNameMap, condNameMap } from '@/store';
-import { prepareBurstComparison, downloadBurstComparisonHTML, loadBurstSkillIcons, BurstRecordMismatchError, type ComparisonPlayer, type ComparisonWindows } from '@/utils/burstComparisonExport';
+import { openReportLink } from "@/utils/reportShare";
+import { shareReportFile } from "@/utils/discordShare";
+import { boardShareSummary } from "@/utils/discordSummary";
+import { buildBurstComparisonHTML, prepareBurstComparison, downloadBurstComparisonHTML, loadBurstSkillIcons, BurstRecordMismatchError, type ComparisonPlayer, type ComparisonWindows } from '@/utils/burstComparisonExport';
 import { BURST_INDEX_KEY, BURST_INDEX_VERSION, BURST_DURATIONS, burstDuration, MIXED_BURST_BOARD, computeSessionBursts, type BurstRecord, type BurstDuration } from '@/utils/burstLeaderboard';
-import { resolveBurstDateRange, burstRangeLabel, burstRangeFilename, buildBurstRangeCsv, rangeSongOfTuanEvidence, type ResolvedBurstDateRange } from '@/utils/burstDateRange';
+import { resolveBurstDateRange, burstRangeLabel, burstExportFilename, buildBurstRangeCsv, rangeSongOfTuanEvidence, type ResolvedBurstDateRange } from '@/utils/burstDateRange';
 import { BurstDatabaseClient, databaseUpdateReason, runDatabaseUpdate, verifyDatabaseExportSources, personalComparisonHistory, type DatabaseStatus, type DatabaseRankings, type DatabaseWinner, type DatabaseMode } from '@/utils/burstDatabaseClient';
 
 const arcanaIdentities = listArcanaIdentities();
 const arcanas = [...arcanaIdentities, { name: MIXED_BURST_BOARD, color: '#a8bdd6', icon: '' }];
 const arcanaByName = new Map(arcanaIdentities.map(a => [a.name, a]));
+const scoreColors = new Map(arcanaIdentities.map(a => [a.name, leaderboardTextColor(a.color)]));
 const selectedIndex = ref(0);
 const timeShiftCategory = ref<TimeShiftCategory>('without-time-shift');
 const selectedArcana = computed(() => arcanas[selectedIndex.value] || arcanas[0]);
@@ -226,7 +234,7 @@ const primaryRejectedIds = new Set<string>();
 function readBrowserIndex(): string | null {
   try { return localStorage.getItem(BURST_INDEX_KEY); } catch { return null; }
 }
-function formatNumber(n: number): string { return n.toLocaleString(); }
+function formatNumber(n: number): string { return Math.round(n).toLocaleString(); }
 function formatTimestamp(n: number): string { return new Date(n).toLocaleString(); }
 function recordedSessionMs(record: DatabaseWinner): number | null {
   return Number.isFinite(record.recordingStartMs) && record.recordingStartMs > 0 ? record.recordingStartMs : record.sessionStartMs ?? null;
@@ -336,7 +344,7 @@ async function performOperation(mode:DatabaseMode, range?:ResolvedBurstDateRange
   }
 }
 
-async function exportComparison(): Promise<void> {
+async function exportComparison(share = false, link = false): Promise<void> {
   if (scanning.value || exporting.value || rankingLoading.value || !snapshot.value || rangeFailures.value || !selectedArcana.value || !comparedRecords.value.length) return;
   const exportSnapshot = snapshot.value;
   const chosen = comparedRecords.value.map(r=>r.playerKey);
@@ -452,7 +460,9 @@ async function exportComparison(): Promise<void> {
     const icons = await loadBurstSkillIcons(prepared,skillNameMap.value);
     await verify();
     if (isUnmounted) return;
-    downloadBurstComparisonHTML(arcanaName, windows[30], exportRange ? { from: exportRange.from, through: exportRange.through, timeZone: exportRange.timeZone } : undefined,icons,windows,personal);
+    const dateRange=exportRange ? { from: exportRange.from, through: exportRange.through, timeZone: exportRange.timeZone } : undefined;
+    if(share||link){const entries=[...windows[10],...windows[30],...windows[60]];const category=entries[0]?.timeShiftCategory||'without-time-shift';const filename=burstExportFilename(arcanaName,chosen.length,category,'html'),html=buildBurstComparisonHTML(arcanaName,windows[30],dateRange,icons,windows,personal),preview=boardShareSummary(arcanaName,category,entries);if(link)openReportLink(filename,html,preview);else await shareReportFile(filename,html,preview);}
+    else downloadBurstComparisonHTML(arcanaName, windows[30], dateRange,icons,windows,personal,chosen.length);
     statusMessage.value = personal ? `Exported personal bests for ${personal.playerName} · ${arcanaName}.` : `Exported ${chosen.length} players for ${arcanaName}.`;
   } catch (error) {
     if(exportRange)rangeFailures.value=1;
@@ -473,7 +483,7 @@ function returnToAllTime(): void {
   const token=rangeToken.value;activeRange.value=null;rangeToken.value='';rangeCount.value=0;rangeFailures.value=0;rangeRejectedIds.clear();
   statusMessage.value='';errorMessage.value='';invalidateRankings();void releaseRange(token);void refreshStatus(true);
 }
-async function exportRangeCsv(): Promise<void> {
+async function exportRangeCsv(share = false): Promise<void> {
   if (!activeRange.value || !snapshot.value || rankingLoading.value || !selectedArcana.value || scanning.value || exporting.value || rangeFailures.value || !ranked.value.length) return;
   const exportSnapshot=snapshot.value;
   const range = activeRange.value, arcana = selectedArcana.value.name, category = timeShiftCategory.value;
@@ -500,10 +510,11 @@ async function exportRangeCsv(): Promise<void> {
     await verify();
     if (isUnmounted) return;
     const content = buildBurstRangeCsv(records.map(r=>({...r,sessionStartMs:r.recordingStartMs})), arcana, range, evidence);
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+    if(share){await shareReportFile(burstExportFilename(arcana,new Set(records.map(r=>r.playerKey)).size,category,'csv'),content,boardShareSummary(arcana,category,records.map(r=>({name:r.playerName,arcanaName:r.arcanaName}))));}
+    else {const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a'); link.href = url;
-    link.download = `midir-${arcana.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${category}-${burstRangeFilename(range)}.csv`;
-    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    link.download = burstExportFilename(arcana, new Set(records.map(r => r.playerKey)).size, category, 'csv');
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);}
     statusMessage.value = `Exported ${records.length} ranking records.`;
   } catch (error) {
     rangeFailures.value=1;

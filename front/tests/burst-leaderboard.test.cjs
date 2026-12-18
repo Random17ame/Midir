@@ -165,6 +165,11 @@ console.log('Midir 46.b: encounter-wide Arcana evidence, exact boss-only hits, l
 // Historical boards re-rank all per-session winners, never filter the all-time winners.
 const dateTools = load('burstDateRange');
 const { resolveBurstDateRange, inBurstDateRange, buildBurstRangeIndex, buildBurstRangeCsv, rangeSongOfTuanEvidence } = dateTools;
+const exportDate = new Date(2026, 11, 9, 0, 1);
+assert.equal(dateTools.burstExportFilename('Alchemic Sharpshooter',5,'without-time-shift','html',exportDate),'AS 5 Leader 12 9 26.html');
+assert.equal(dateTools.burstExportFilename('Dark Diviner',1,'with-time-shift','html',exportDate),'DD 1 TSBurst 12 9 26.html');
+assert.equal(dateTools.burstExportFilename('Mixed',7,'with-time-shift','csv',exportDate),'Mix 7 TSBurst 12 9 26.csv');
+assert.equal(dateTools.burstExportFilename('Sacred Guardian',2,'without-time-shift','html',new Date(2005,0,2)),'SG 2 Leader 1 2 05.html');
 const day = (y,m,d,h=12) => new Date(y,m-1,d,h).getTime()/1000;
 const old = { id:'old.ndjson', name:'Old patch', startTime:day(2026,11,20), fileSize:100, modifiedMs:100 };
 const newer = { id:'new.ndjson', name:'New patch', startTime:day(2026,11,26), fileSize:100, modifiedMs:100 };

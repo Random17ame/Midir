@@ -1,10 +1,10 @@
 # Midir session bundle — interoperability specification v1
 
-**Producer:** Midir 60.c (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion ZIP importing (developed separately; originally planned for 0.3.13). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+**Producer:** Midir 64.f (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion ZIP importing (developed separately; originally planned for 0.3.13). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
 
 ## 1. Archive and payload formats
 
-Open **Batch Export Sessions** in the saved-session sidebar, select recordings, and download one universal HTML ZIP. There is no format selector. Each included HTML report is self-contained and can be extracted and opened independently, or imported into Companion directly from the ZIP. The complete HTML bytes (including CSS, JavaScript and embedded evidence) must be retained by Companion for its existing report viewer. Bulk export loads the full saved-session summary independently of the live meter, including Minimalist recordings. Optional character selection supports one or multiple players; all bulk reports include all combat targets for their selected scope. Export is read-only. Individual HTML export and its selected-player / selected-target options remain available.
+Open **Batch Export Sessions** in the saved-session sidebar, select recordings manually, by inclusive local recording-start dates, or by current scheduled group/run windows (dates refer to the run window start day), and download one universal HTML ZIP. Quick selection replaces the selected IDs; manual adjustments are allowed. Scheduled selections name the outer ZIP using the configured group labels and actual exported scheduled start dates (a range for multiple days), plus the recognized encounter family. If a successful report is outside the applied schedule scope, ordinary download naming is used. The filename is presentation only. There is no format selector. Each included HTML report is self-contained and can be extracted and opened independently, or imported into Companion directly from the ZIP. The complete HTML bytes (including CSS, JavaScript and embedded evidence) must be retained by Companion for its existing report viewer. Bulk export loads the full saved-session summary independently of the live meter, including Minimalist recordings. Optional character selection supports one or multiple players; all bulk reports include all combat targets for their selected scope. Export is read-only. Individual HTML export and its selected-player / selected-target options remain available.
 
 | Format | ZIP layout | Consumer behavior |
 |---|---|---|
@@ -26,7 +26,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 {
   "format": "midir-session-bundle",
   "schemaVersion": 1,
-  "exporterVersion": "60.c",
+  "exporterVersion": "64.f",
   "createdAt": "2026-12-01T00:00:00.000Z",
   "sessionCount": 1,
   "sessions": [
@@ -50,7 +50,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 |---|---|
 | `format` | Exact string `midir-session-bundle`. |
 | `schemaVersion` | Integer `1`, manifest format version independent of application version. |
-| `exporterVersion` | Midir release string; `60.c` in this release. Do not interpret as a combat schema version. |
+| `exporterVersion` | Midir release string; `64.f` in this release. Do not interpret as a combat schema version. |
 | `createdAt` | ISO 8601 UTC archive creation instant, with milliseconds. Not recording time. |
 | `sessionCount` | Integer number of successfully included session entries (not necessarily distinct recording IDs). Equals `sessions.length`. |
 | `sessions` | Ordered array of entries; paths are exact case-sensitive ZIP names. |
@@ -79,7 +79,7 @@ A saved report produced by Midir 49 or later includes the following top-level fi
 "exportMetadata": {
   "schemaVersion": 1,
   "id": "recording-00000000000000000000000000000001",
-  "exporterVersion": "60.c",
+  "exporterVersion": "64.f",
   "startAt": "2026-11-24T00:00:00.000Z",
   "endAt": "2026-11-24T00:01:30.000Z",
   "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},

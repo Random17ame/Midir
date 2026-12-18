@@ -33,7 +33,13 @@ func NewMessage(r io.Reader) (Message, error) {
 		return nil, err
 	}
 
-	l := make(Message, 0, elemCount)
+	// A malformed count from a new packet format must not trigger an enormous
+	// allocation before its first element can be validated.
+	capacity := elemCount
+	if capacity > 4096 {
+		capacity = 4096
+	}
+	l := make(Message, 0, capacity)
 
 	b := make([]byte, 1)
 	// unused field
@@ -349,6 +355,9 @@ func NewMessageElemLong(v uint64) IMessageElem {
 
 type MessageElemFloat struct {
 	value float32
+	// Keep the existing sanitized Data() for legacy consumers, but let the
+	// strict V2 decoder distinguish an actual zero from a nonfinite wire value.
+	nonfiniteWireValue bool
 }
 
 func (t *MessageElemFloat) Type() MessageElemType {
@@ -382,12 +391,14 @@ func newMessageElemFloat(r io.Reader) (IMessageElem, error) {
 	}
 
 	val := math.Float32frombits(le.Uint32(b))
-	if math.IsNaN(float64(val)) || math.IsInf(float64(val), 0) {
+	nonfinite := math.IsNaN(float64(val)) || math.IsInf(float64(val), 0)
+	if nonfinite {
 		val = 0
 	}
 
 	return &MessageElemFloat{
-		value: val,
+		value:              val,
+		nonfiniteWireValue: nonfinite,
 	}, nil
 }
 

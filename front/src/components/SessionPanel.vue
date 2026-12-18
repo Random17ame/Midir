@@ -205,13 +205,50 @@
         <v-btn v-if="exportDialog.privacy" size="small" variant="tonal" :disabled="exportDialog.running" @click="openPlayerSelection('single','privacy')">Edit private selection ({{ exportDialog.privateAll ? 'All' : exportDialog.privateNames.length }})</v-btn>
       </div>
       <v-checkbox v-model="exportDialog.targetOnly" label="Only damage to selected Combat Target" density="compact" hide-details></v-checkbox><p class="text-caption" v-if="exportDialog.targetOnly && !selectedTargetId">Select a Combat Target in the damage panel before exporting.</p><p class="text-caption">Single-file report with interactive scatter points, skill details and no visible application branding. </p>
-    </v-card-text><v-card-actions><v-spacer/><v-btn variant="text" :disabled="exportDialog.running" @click="exportDialog.visible = false">Cancel</v-btn><v-btn color="primary" :loading="exportDialog.running" :disabled="exportDialog.running" @click="saveExport">Save HTML</v-btn></v-card-actions></v-card>
+    </v-card-text><v-card-actions><v-spacer/><v-btn variant="text" :disabled="exportDialog.running" @click="exportDialog.visible = false">Cancel</v-btn><v-btn variant="tonal" :disabled="exportDialog.running" @click="saveExport(true)">Share to Discord</v-btn><v-btn variant="tonal" :disabled="exportDialog.running || exportDialog.privacy" title="Public report links are unavailable for Private exports" @click="saveExport(false,true)">Create Share Link</v-btn><v-btn color="primary" :loading="exportDialog.running" :disabled="exportDialog.running" @click="saveExport()">Save HTML</v-btn></v-card-actions></v-card>
   </v-dialog>
-  <v-dialog v-model="batchDialog.visible" :persistent="batchDialog.running" max-width="600px"><v-card>
+  <v-dialog v-model="batchDialog.visible" :persistent="batchDialog.running" max-width="680px"><v-card>
     <v-card-title>Batch Export Sessions</v-card-title>
     <v-card-text>
       <p class="text-body-2 mb-3">Choose saved sessions to export in one ZIP. Each HTML report can be opened independently or imported directly from the ZIP into Companion. The currently loaded session will not change.</p>
-      <v-select v-model="batchDialog.ids" :disabled="batchDialog.running" label="Sessions" :items="batchChoices" item-title="title" item-value="value" multiple chips closable-chips density="comfortable"></v-select>
+      <v-sheet rounded="lg" border class="pa-3 mb-3">
+        <div class="d-flex align-center justify-space-between mb-2">
+          <span class="text-subtitle-2">Quick selection</span>
+          <v-btn icon="mdi-refresh" size="small" variant="text" title="Refresh saved sessions" aria-label="Refresh saved sessions" :loading="batchLoading" :disabled="batchDialog.running" @click="refreshBatchInventory" />
+        </div>
+        <v-btn-toggle v-model="batchFilter.kind" mandatory density="compact" color="primary" :disabled="batchDialog.running" class="mb-3">
+          <v-btn value="dates">Date range</v-btn><v-btn value="scheduled">Scheduled runs</v-btn>
+        </v-btn-toggle>
+        <div class="d-flex flex-wrap ga-2">
+          <v-text-field v-model="batchFilter.from" type="date" label="From" density="compact" variant="outlined" hide-details :disabled="batchDialog.running" style="flex:1 1 140px;min-width:0" />
+          <v-text-field v-model="batchFilter.through" type="date" label="Through" density="compact" variant="outlined" hide-details :disabled="batchDialog.running" style="flex:1 1 140px;min-width:0" />
+        </div>
+        <template v-if="batchFilter.kind === 'scheduled'">
+          <v-select v-model="batchFilter.group" :items="batchGroups" label="Group schedule" density="compact" variant="outlined" hide-details class="mt-3" :disabled="batchDialog.running" />
+          <v-autocomplete v-model="batchFilter.occurrence" :items="batchOccurrences" label="Run window" density="compact" variant="outlined" hide-details class="mt-2" :disabled="batchDialog.running" />
+          <p class="text-caption text-medium-emphasis mt-2">Dates refer to the scheduled window's starting day, including overnight runs. Leave dates blank for all runs. Uses your current Group Run Scheduler rules.</p>
+          <p v-if="batchGroups.length === 1" class="text-caption mt-1">No enabled valid schedules. Add one in Settings → Appearance → Session Naming.</p>
+        </template>
+        <p v-else class="text-caption text-medium-emphasis mt-2">Inclusive local recording-start dates. Leave either bound blank for an open range.</p>
+        <p v-if="batchInventoryMessage" class="text-caption mt-2" role="status">{{ batchInventoryMessage }}</p>
+        <p v-if="batchFilterError && (batchFilter.from || batchFilter.through)" class="text-caption text-error mt-2" role="alert">{{ batchFilterError }}</p>
+        <div class="d-flex align-center flex-wrap ga-2 mt-3">
+          <v-btn color="primary" variant="tonal" size="small" :disabled="batchDialog.running || batchLoading || !batchInventoryCurrent || !batchMatch.ids.length" @click="applyBatchSelection">Select {{ batchMatch.ids.length }} matching</v-btn>
+          <span class="text-caption text-medium-emphasis">Replaces selection; adjust below.</span>
+        </div>
+      </v-sheet>
+      <v-autocomplete v-model="batchDialog.ids" v-model:search="batchSearch" :disabled="batchDialog.running || batchLoading" label="Sessions (search or adjust selection)" :items="batchExportChoices" :custom-filter="batchChoiceMatchesSearch" :filter-keys="['title']" item-title="title" item-value="value" multiple clearable density="comfortable">
+        <template #selection="{ index }"><span v-if="index === 0">{{ batchDialog.ids.length }} selected</span></template>
+        <template #item="{ props, index }">
+          <v-list-item v-bind="props" role="option">
+            <template #prepend="{ isSelected }"><v-checkbox-btn :model-value="isSelected" :ripple="false" tabindex="-1" aria-hidden="true" /></template>
+            <template #title>
+              <span v-if="batchDateDivider(props.value,index)" class="batch-date-divider" aria-hidden="true"><span>{{ batchDateDivider(props.value,index) }}</span></span>
+              <span>{{ props.title }}</span>
+            </template>
+          </v-list-item>
+        </template>
+      </v-autocomplete>
       <div class="d-flex flex-wrap align-center ga-4">
         <v-checkbox :model-value="batchDialog.split" :disabled="batchDialog.running || !batchDialog.ids.length" label="Split Report" density="compact" hide-details @update:model-value="toggleReportOption('batch','split',$event)"></v-checkbox>
         <v-checkbox :model-value="batchDialog.privacy" :disabled="batchDialog.running || !batchDialog.ids.length" label="Private" density="compact" hide-details @update:model-value="toggleReportOption('batch','privacy',$event)"></v-checkbox>
@@ -224,7 +261,7 @@
       <v-progress-linear v-if="batchDialog.running" indeterminate class="mt-2"></v-progress-linear>
       <p v-if="batchDialog.progress" class="text-caption">{{ batchDialog.progress }}</p>
     </v-card-text>
-    <v-card-actions><v-spacer/><v-btn variant="text" :disabled="batchDialog.running" @click="batchDialog.visible=false">Cancel</v-btn><v-btn color="primary" :loading="batchDialog.running" :disabled="!batchDialog.ids.length || batchDialog.running" @click="saveBatchExport">Download ZIP</v-btn></v-card-actions>
+    <v-card-actions><v-spacer/><v-btn variant="text" :disabled="batchDialog.running" @click="batchDialog.visible=false">Cancel</v-btn><v-btn variant="tonal" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading" @click="saveBatchExport(true)">Share to Discord</v-btn><v-btn color="primary" :loading="batchDialog.running" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading" @click="saveBatchExport()">Download ZIP</v-btn></v-card-actions>
   </v-card></v-dialog>
   <v-dialog v-model="playerSelection.visible" persistent max-width="520px"><v-card>
     <v-card-title>{{ playerSelection.kind === 'split' ? 'Split Report' : 'Private' }}</v-card-title>
@@ -302,11 +339,15 @@ import { sessions, activeSessionId, isNavDrawerOpen, pendingSessionSave, fightSu
 import { Session } from "@/types";
 import { EntityState, ActiveCondition } from "@/protocols";
 import { computed } from "vue";
-import { skillNameMap, selectedTargetId } from "@/store";
+import { skillNameMap, selectedTargetId, sessionNamePreferences } from "@/store";
+import { batchScheduleChoices, selectBatchSessions, buildBatchSessionChoices, batchChoiceMatchesSearch, batchChoiceDateDivider, captureBatchNaming, type ScheduledBatchNaming, type BatchSelectionFilter } from "@/utils/batchSessionSelection";
 import { eligibleReportPlayers, playerNameKey, resolveReportSelection } from "@/utils/reportPlayers";
-import { exportPortableReport } from "@/utils/portableReport";
+import { openReportLink } from "@/utils/reportShare";
+import { shareReportFile, openDiscordShare } from "@/utils/discordShare";
+import { sessionShareEvidence, sessionShareSummary, type SessionShareEvidence } from "@/utils/discordSummary";
+import { exportPortableReport, buildPortableReportHTML } from "@/utils/portableReport";
 import { prepareBundleReport, makeSessionBundle, type BundleReport } from "@/utils/sessionBundle";
-import { getReportNaming, reportDownloadName, type ReportNaming } from "@/utils/reportExportNaming";
+import { getReportNaming, reportDownloadName, batchReportDownloadName, type ReportNaming } from "@/utils/reportExportNaming";
 
 
 export default defineComponent({
@@ -335,22 +376,83 @@ export default defineComponent({
     const freshOptions = () => ({split:false, privacy:false, included:[] as string[], privateAll:false, privateNames:[] as string[]});
     const exportDialog = reactive({visible:false, running:false, ...freshOptions(), targetOnly:false, session:null as Session | null});
     const openExport = (session:Session) => {exportDialog.session=session;Object.assign(exportDialog,freshOptions());exportDialog.targetOnly=Boolean(selectedTargetId.value);exportDialog.visible=true;};
-    const saveExport = async () => {
+    const saveExport = async (share = false, link = false) => {
       if (exportDialog.running) return;
       exportDialog.running = true;
       try {if(!exportDialog.session || activeSessionId.value !== exportDialog.session.id)throw new Error('Select and load the saved session first.');
         const session = exportDialog.session;
         const target = exportDialog.targetOnly ? selectedTargetId.value : '';
-        const fullSummary = await getSessionSummary(session.id);
+        if(link && exportDialog.privacy)throw new Error('Private reports cannot be hosted; embedded evidence may identify players.');
+        const fullSummary = (share || link) ? await getSessionSummary(session.id,true) : await getSessionSummary(session.id);
         const nameMap:Record<number,string>={};for(const [id,value] of Object.entries(skillNameMap.value))nameMap[Number(id)]=value.name;
         const {scope,privateIds}=resolveReportSelection(fullSummary,exportDialog.split,exportDialog.included,exportDialog.privacy,exportDialog.privateAll,exportDialog.privateNames);
-        exportPortableReport(fullSummary, session.name, scope, nameMap, target, session.startTime, privateIds);
+        if (share || link) {
+          const filename=reportDownloadName([getReportNaming(fullSummary,target,session.startTime)],'html');
+          const html=buildPortableReportHTML(fullSummary,session.name,scope,nameMap,target,privateIds);
+          const preview=sessionShareSummary([sessionShareEvidence(fullSummary,scope,privateIds,target,exportDialog.privacy&&exportDialog.privateAll,exportDialog.privacy?exportDialog.privateNames:[])]);
+          if(link)openReportLink(filename,html,preview);else await shareReportFile(filename,html,preview);
+        } else exportPortableReport(fullSummary, session.name, scope, nameMap, target, session.startTime, privateIds);
         exportDialog.visible=false;
       }catch(e){alert(e instanceof Error?e.message:'Unable to export report.');}finally{exportDialog.running=false;}
     };
     const batchDialog = reactive({ visible:false, ids:[] as string[], running:false, progress:'', ...freshOptions() });
     const batchChoices = computed(() => sessions.value.filter(s=>s.id !== 'live').map(s=>({title:s.name + ' ('+new Date(s.startTime*1000).toLocaleString()+')',value:s.id})));
-    const openBatchExport = () => {batchDialog.ids=[];batchDialog.progress='';Object.assign(batchDialog,freshOptions());batchDialog.visible=true;};
+    // A fresh metadata-only inventory per dialog. Never scan full combat data
+    // for selection, and do not silently claim a stale drawer is complete.
+    const batchInventory = ref<Session[]>([]);
+    const batchLoading = ref(false), batchInventoryCurrent = ref(false), batchInventoryMessage = ref('');
+    const batchFilter = reactive<BatchSelectionFilter>({kind:'dates',from:'',through:'',group:'',occurrence:''});
+    let batchInventoryRequest = 0;
+    let batchNaming: ScheduledBatchNaming | undefined;
+    const batchSearch = ref('');
+    const batchExportChoices = computed(() => buildBatchSessionChoices(batchInventory.value));
+    const batchVisibleChoices = computed(() => batchSearch.value ? batchExportChoices.value.filter(c=>batchChoiceMatchesSearch(c.title,batchSearch.value)>=0) : batchExportChoices.value);
+    // Vuetify exposes item-slot values as unknown; only saved string IDs are valid.
+    const batchDateDivider = (value:unknown,index:number): string =>
+      typeof value === 'string' ? batchChoiceDateDivider(batchExportChoices.value,batchVisibleChoices.value,value,index) : '';
+    const batchGroups = computed(() => batchScheduleChoices(sessionNamePreferences.value));
+    const batchResult = computed(() => {
+      try { return { ...selectBatchSessions(batchInventory.value,sessionNamePreferences.value,batchFilter), error:'' }; }
+      catch(error) { return {ids:[] as string[],occurrences:[],error:error instanceof Error?error.message:'Invalid dates.'}; }
+    });
+    const batchMatch = computed(()=>batchResult.value);
+    const batchFilterError = computed(()=>batchResult.value.error);
+    const batchOccurrences = computed(()=>[{value:'',title:'All matching run windows'},...batchResult.value.occurrences.map(o=>({value:o.value,title:`${o.title} (${o.count})`}))]);
+    watch(()=>[batchFilter.kind,batchFilter.from,batchFilter.through,batchFilter.group],()=>{batchFilter.occurrence='';},{flush:'sync'});
+    watch(batchGroups, groups=>{if(!groups.some(g=>g.value===batchFilter.group))batchFilter.group='';});
+    watch(batchOccurrences, choices=>{if(!choices.some(c=>c.value===batchFilter.occurrence))batchFilter.occurrence='';});
+    const refreshBatchInventory = async () => {
+      if(batchDialog.running)return;
+      const request=++batchInventoryRequest;
+      batchLoading.value=true;batchInventoryCurrent.value=false;batchInventoryMessage.value='Refreshing saved session metadata…';
+      try {
+        const result=await getSessionCatalog();
+        if(request!==batchInventoryRequest || !batchDialog.visible)return;
+        if(result.state==='stale') {
+          // The existing local list can be newer than a stale catalog snapshot.
+          if(!batchInventory.value.length)batchInventory.value=result.sessions || [];
+          batchInventoryMessage.value=(result.message || 'Session list is stale.')+' Refresh before using automatic selection.';
+          return;
+        }
+        batchInventory.value=result.sessions || [];
+        batchInventoryCurrent.value=true;batchInventoryMessage.value=result.message || '';
+        const available=new Set(batchInventory.value.map(s=>s.id));
+        const retained=batchDialog.ids.filter(id=>available.has(id));
+        if(retained.length!==batchDialog.ids.length)batchDialog.ids=retained;
+      } catch(error) {
+        if(request===batchInventoryRequest && batchDialog.visible)batchInventoryMessage.value='Could not refresh sessions. Retry before using automatic selection.';
+      } finally {if(request===batchInventoryRequest)batchLoading.value=false;}
+    };
+    const applyBatchSelection = () => {
+      if(batchDialog.running || batchLoading.value || !batchInventoryCurrent.value || !batchMatch.value.ids.length)return;
+      const ids=batchMatch.value.ids;
+      batchNaming=captureBatchNaming(sessionNamePreferences.value,batchFilter);
+      if(ids.length!==batchDialog.ids.length || ids.some(id=>!batchDialog.ids.includes(id)))batchDialog.ids=[...ids];
+    };
+    const openBatchExport = () => {
+      batchNaming=undefined;batchDialog.ids=[];batchDialog.progress='';batchSearch.value='';Object.assign(batchDialog,freshOptions());
+      batchInventory.value=sessions.value.slice();batchDialog.visible=true;void refreshBatchInventory();
+    };
     type DialogKind = 'single' | 'batch';
     type SelectionKind = 'split' | 'privacy';
     const playerSelection=reactive({visible:false,loading:false,error:'',dialog:'single' as DialogKind,kind:'split' as SelectionKind,all:false,choices:[] as string[],selected:[] as string[]});
@@ -400,28 +502,34 @@ export default defineComponent({
       }
       playerSelection.visible=false;
     };
-    const saveBatchExport = async () => {
-      if (batchDialog.running || !batchDialog.ids.length) return;
+    const saveBatchExport = async (share = false) => {
+      if (batchDialog.running || batchLoading.value || !batchDialog.ids.length) return;
       batchDialog.running=true; batchDialog.progress='';
-      const skipped: string[]=[]; const reports: (BundleReport & {naming:ReportNaming})[]=[];
+      const skipped: string[]=[]; const reports: (BundleReport & {sourceId:string; naming:ReportNaming})[]=[];
+      const scheduledNaming=batchNaming;
+      const shareEvidence: SessionShareEvidence[]=[];
       const ids=[...new Set(batchDialog.ids)], {split,privacy,privateAll}=batchDialog, included=[...batchDialog.included], privateNames=[...batchDialog.privateNames];
       const nameMap:Record<number,string>={};
       for(const [id,value] of Object.entries(skillNameMap.value)) nameMap[Number(id)]=value.name;
       try {
         for(const id of ids) {
-          const session=sessions.value.find(s=>s.id===id);
+          const session=batchInventory.value.find(s=>s.id===id);
           if(!session) {skipped.push(id+': missing session');continue;}
           batchDialog.progress=`Generating ${reports.length + skipped.length + 1} of ${ids.length}: ${session.name}`;
           try {
-            const summary=await getSessionSummary(id);
+            const summary=share?await getSessionSummary(id,true):await getSessionSummary(id);
             const {scope,privateIds}=resolveReportSelection(summary,split,included,privacy,privateAll,privateNames);
-            reports.push({...prepareBundleReport(summary,session.name,id,scope,nameMap,privateIds,privacy),naming:getReportNaming(summary,'',session.startTime)});
+            const evidence=share?sessionShareEvidence(summary,scope,privateIds,'',privacy&&privateAll,privacy?privateNames:[]):undefined;
+            reports.push({...prepareBundleReport(summary,session.name,id,scope,nameMap,privateIds,privacy),sourceId:id,naming:getReportNaming(summary,'',session.startTime)});
+            if(evidence)shareEvidence.push(evidence);
           }catch(error){skipped.push(`${session.name}: ${error instanceof Error?error.message:'cannot read saved session'}`);}
         }
         if(!reports.length)throw new Error('No reports generated. '+skipped.join('; '));
         batchDialog.progress='Packaging and validating bundle…';
-        const {blob}=await makeSessionBundle(reports);const url=URL.createObjectURL(blob);
-        const link=document.createElement('a');link.href=url;link.download=reportDownloadName(reports.map(r=>r.naming),'zip');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        const {blob}=await makeSessionBundle(reports);
+        const filename=batchReportDownloadName(reports.map(r=>({id:r.sourceId,naming:r.naming})),scheduledNaming);
+        if(share)openDiscordShare({blob,filename:privacy?reportDownloadName(reports.map(r=>r.naming),'zip'):filename,summary:sessionShareSummary(shareEvidence,!!scheduledNaming)});
+        else {const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
         batchDialog.visible=false;
         if(skipped.length)alert(`${reports.length} reports exported; ${skipped.length} skipped:\n${skipped.join('\n')}`);
       } catch(error) {alert(error instanceof Error?error.message:'Batch export failed');}
@@ -679,6 +787,7 @@ export default defineComponent({
 
     appEvent.value.addEventListener("refresh-sessions", fetchSessions);
     onUnmounted(() => {
+      ++batchInventoryRequest;
       catalogDisposed = true; ++catalogRequest; clearTimeout(catalogRetry);
       appEvent.value.removeEventListener("refresh-sessions", fetchSessions);
     });
@@ -716,7 +825,7 @@ export default defineComponent({
       sessions, catalogLoading, catalogMessage, fetchSessions,
       pendingSessionSave,
       selectedTargetId,
-      exportDialog, openExport, saveExport, batchDialog, batchChoices, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,
+      exportDialog, openExport, saveExport, batchDialog, batchChoices, batchExportChoices, batchSearch, batchChoiceMatchesSearch, batchDateDivider, batchFilter, batchGroups, batchOccurrences, batchMatch, batchFilterError, batchLoading, batchInventoryCurrent, batchInventoryMessage, refreshBatchInventory, applyBatchSelection, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,
       searchQuery,
       batchDelete, openBatchDelete, confirmBatchDelete, showFile,
       filteredSessions,
@@ -745,6 +854,26 @@ export default defineComponent({
 });
 </script>
 <style scoped>
+.batch-date-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: rgba(var(--v-theme-on-surface), 0.66);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.batch-date-divider::before,
+.batch-date-divider::after {
+  content: "";
+  flex: 1;
+  min-width: 0;
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.18);
+}
+
 .modern-drawer {
   background: rgba(23, 27, 36, 0.75) !important;
   backdrop-filter: blur(16px);
