@@ -1,10 +1,20 @@
-# Companion integration — Midir-64.f
+# Companion integration — Midir-64.h
 
 ## Objective
 
-Import Midir bulk ZIPs directly, eliminating the manual unzip step while preserving the exact original HTML reports for Companion's existing embedded viewer and its existing analytics. Midir 49.a produces one universal ZIP containing root `manifest.json` and standalone HTML reports. There is no JSON-only export choice. The manifest and all evidence schemas remain v1; current exporterVersion is `64.f`. No network or Midir installation is required. Companion is developed separately.
+Import Midir bulk ZIPs directly, eliminating the manual unzip step while preserving the exact original HTML reports for Companion's existing embedded viewer and its existing analytics. Midir 49.a produces one universal ZIP containing root `manifest.json` and standalone HTML reports. There is no JSON-only export choice. The manifest and all evidence schemas remain v1; current exporterVersion is `64.h`. No network or Midir installation is required. Companion is developed separately.
 
 Read `SESSION-BUNDLE-SPEC.md`, `SESSION-BUNDLE-MANIFEST.schema.json` and `SKILL-AND-EXPORT-REFERENCE.md`. The universal 49.a+ specification supersedes the original 49 handoff. The schema retains `report-json` solely for historical 49 archives; support is optional and those archives cannot provide original HTML.
+
+## Player header bars (64.h)
+
+- Presentation-only change in the standalone HTML viewer: player-name bars are filled by the ratio of their current view damage to the highest player damage in that view. Original HTML must be preserved as before. No importer, schema, or packet interpretation changes; regenerated reports carry exporterVersion `64.h`.
+
+## Crom Abyss run scopes (64.g)
+
+- No schema or packet-evidence migration. The existing `exporterVersion` is now `64.g`; the 64.f skill observation contract below still applies.
+- Room-only Abyss runs are inferred from a recorded Abyssal Barrier (193814) or known Folamh (193810), with contextual ownership of room enemies. Full HTML reports have per-run views; selected run/minor reports carry exact entity IDs in the existing scope fields. Barrier evidence never adds a synthetic boss to `encounters` and never establishes a clear.
+- Continue consuming original target IDs and skill evidence; do not promote a barrier or a shared Disciple race to a boss. The embedded `companion.encounters` and boss-clear semantics remain unchanged.
 
 ## December 17 combat action evidence (64.f)
 
@@ -66,7 +76,7 @@ run. Companion-side import and gameplay outside this recording are separate chec
 - `exporterVersion: "64.f"` identifies the producer, not a schema migration.
   Existing manifest v1, data schemas v1, session IDs/scopes and original HTML
   import rules are unchanged. Do not reclassify historical partial sessions
-  as complete merely because they were re-exported in 64.f.
+  as complete merely because they were re-exported in 64.f or later.
 - QA: the producer's existing session-bundle test generates
   `combat-formats.zip` when `MIDIR_BUNDLE_FIXTURES` is set. It includes
   both combat-action opcodes plus a recipient effect, exact hit/use streams,

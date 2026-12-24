@@ -1,4 +1,5 @@
 import type { TargetStats } from '@/protocols';
+import { findAbyssRuns } from './abyssEncounter';
 import { findPhantasmRuns } from './phantasmEncounter';
 import { findFahmesStages } from './fahmesRuin';
 import { findCromAttempts, findCromMechanics, CROM_MINOR_RACES, CROM_DISCIPLE_RACES, CROM_MINOR_GROUP_ID } from './cromEncounter';
@@ -16,14 +17,11 @@ export interface DungeonRunFolder {
   startTime: number;
 }
 
-/** UI grouping only: retain the original boss and minor target scopes.
- * Do not equate an inferred grouping boundary with a confirmed instance ID.
- */
-export function findDungeonRunFolders(targets: Record<string, TargetStats>): DungeonRunFolder[] {
-  const folders: DungeonRunFolder[] = [];
+export function findCromMinorRuns(targets: Record<string, TargetStats>) {
   const claimedByOtherDungeons = new Set([
     ...findPhantasmRuns(targets).flatMap(run => run.entityIds),
     ...findFahmesStages(targets).flatMap(stage => stage.entityIds),
+    ...findAbyssRuns(targets).flatMap(run => run.entityIds),
   ]);
   const crom = findCromAttempts(targets);
   const cromClaimed = new Set(crom.flatMap(a => {
@@ -34,7 +32,16 @@ export function findDungeonRunFolders(targets: Record<string, TargetStats>): Dun
     .filter(([id, t]) => !claimedByOtherDungeons.has(id) && (CROM_MINOR_RACES.has(Number(t.raceId)) ||
       (CROM_DISCIPLE_RACES.has(Number(t.raceId)) && !cromClaimed.has(id))))
     .map(([id, t]) => ({id, startTime: t.startTime}));
-  const cromSegments = partitionMinorRuns(cromMinors, crom);
+  return {crom, cromMinors, cromSegments:partitionMinorRuns(cromMinors, crom)};
+
+}
+
+/** UI grouping only: retain the original boss and minor target scopes.
+ * Do not equate an inferred grouping boundary with a confirmed instance ID.
+ */
+export function findDungeonRunFolders(targets: Record<string, TargetStats>): DungeonRunFolder[] {
+  const folders: DungeonRunFolder[] = [];
+  const {crom,cromSegments} = findCromMinorRuns(targets);
   const cromFolders = crom.map((a, i) => ({
     id: `${DUNGEON_RUN_PREFIX}crom_${i+1}`,
     name: `Crom Bas ${i+1}`,

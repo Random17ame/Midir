@@ -70,7 +70,7 @@ func (r *Recorder) Start(meta map[string]any) error {
 	now := time.Now()
 	r.status = Status{Active: true, File: filepath.Base(r.path), StartedAt: now, EndsAt: now.Add(r.duration), Counts: map[string]uint64{}, Opcodes: map[string]uint64{}}
 	r.active.Store(true)
-	r.writeLocked("start", map[string]any{"format": 1, "build": "64.f", "durationSeconds": r.duration.Seconds(), "maxBytes": r.limit, "capture": meta})
+	r.writeLocked("start", map[string]any{"format": 1, "build": "64.h", "durationSeconds": r.duration.Seconds(), "maxBytes": r.limit, "capture": meta})
 	if !r.active.Load() {
 		return errors.New("could not write diagnostic header")
 	}

@@ -469,7 +469,7 @@ import {
   GROUPED_ENCOUNTERS,
 } from "@/utils/targetGrouping";
 import { findGate1Attempts, gate1EffectiveHp, GATE1_ALL_PREFIX, gate1AllTargetIds } from "@/utils/gate1Encounter";
-import { findDungeonRunFolders } from '@/utils/dungeonRunFolders';
+import { findDungeonRunFolders, findCromMinorRuns } from '@/utils/dungeonRunFolders';
 import { findFahmesStages, FAHMES_STAGE_PREFIX, FAHMES_LEVEL_PREFIX } from '@/utils/fahmesRuin';
 import { findPhantasmRuns, PHANTASM_RUN_PREFIX, PHANTASM_MINOR_PREFIX, PHANTASM_MECHANICS_PREFIX, PHANTASM_BOSS_ROOM_PREFIX } from '@/utils/phantasmEncounter';
 import { findGlennOpenings, GLENN_OPENING_PREFIX, GLENN_OPENING_BARRIER_PREFIX } from '@/utils/glennOpening';
@@ -729,12 +729,14 @@ export default defineComponent({
         }
       );
 
+      const highTierRuns = findHighTierRuns(fightSummary.targets || {});
+      const abyssOwnedIds = new Set(highTierRuns.filter(r=>r.encounter==='abyss').flatMap(r=>r.entityIds));
       // Check if parse contains any entity deaths (seenDead)
       const hasAnyEntityDeath = targets.some(t => t.seenDead);
 
-      if (!hasAnyEntityDeath && !targets.some(t => GROUPED_ENCOUNTERS.some(g => g.bossRaceId === t.raceId)) &&
+      if (!hasAnyEntityDeath && !abyssOwnedIds.size && !targets.some(t => GROUPED_ENCOUNTERS.some(g => g.bossRaceId === t.raceId)) &&
           !targets.some(t => isGlennMinorRace(t.raceId)) &&
-          !targets.some(t => CROM_MINOR_RACES.has(Number(t.raceId))) &&
+          !targets.some(t => CROM_MINOR_RACES.has(Number(t.raceId)) || CROM_DISCIPLE_RACES.has(Number(t.raceId))) &&
           !targets.some(t => ALBY_RACES.has(Number(t.raceId))) &&
           !targets.some(t => Number(t.raceId)>=121001 && Number(t.raceId)<127000) &&
           !targets.some(t => Number(t.raceId)===7575)) {
@@ -772,10 +774,6 @@ export default defineComponent({
       const groupedTargetIds = new Set<string>();
 
       const phantasmRuns = findPhantasmRuns(fightSummary.targets || {});
-      const otherDungeonOwnedIds = new Set([
-        ...phantasmRuns.flatMap(run => run.entityIds),
-        ...findFahmesStages(fightSummary.targets || {}).flatMap(stage => stage.entityIds),
-      ]);
       const additionalQueenDefs = phantasmRuns.filter(r => ![191681,195012].includes(Number(fightSummary.targets?.[r.queenId]?.raceId)))
         .map(r=>({bossRaceId:Number(fightSummary.targets[r.queenId].raceId),groupName:'Rabbie Phantasm: Queen (variant unverified)'}));
       const bossDefinitions: Array<{ bossRaceId: number; groupName: string; partnerRaceId?: number }> = [
@@ -840,7 +838,7 @@ export default defineComponent({
           // Find all targets that appeared during the boss's lifetime
           const members = targets.filter(t => {
             const tStartTime = t.startTime || 0;
-            return tStartTime >= bossStartTime && (bossEndTime === Infinity || tStartTime <= bossEndTime);
+            return (!abyssOwnedIds.has(t.id) || t.id === bossTarget.id) && tStartTime >= bossStartTime && (bossEndTime === Infinity || tStartTime <= bossEndTime);
           });
           if (bossDef.bossRaceId === 7600) {
             const allIds = new Set(gate1AllTargetIds(fightSummary.targets || {}, bossTarget.id));
@@ -1156,15 +1154,10 @@ export default defineComponent({
       }
 
       // Crom Bas minor enemies (pre-boss trash) stay separate from boss HP.
-      const cromMobs = targets.filter(t=>CROM_MINOR_RACES.has(Number(t.raceId)) && !groupedTargetIds.has(t.id) && !otherDungeonOwnedIds.has(t.id))
-        .sort((a,b)=>Number(a.startTime||0)-Number(b.startTime||0));
-      // Disciples before Glas are not Glas mechanics. Put them in the minor
-      // folder unless a boss mechanic scope has already claimed them.
-      const prepDisciples = targets.filter(t=>CROM_DISCIPLE_RACES.has(Number(t.raceId)) && Number(t.raceId)!==193816 && !groupedTargetIds.has(t.id) && !otherDungeonOwnedIds.has(t.id));
-      const cromMinorTargets = [...cromMobs,...prepDisciples];
-      for (const [segmentIndex, run] of partitionMinorRuns(cromMinorTargets,findCromAttempts(fightSummary.targets || {})).entries()) {
-        const segmentMobs=run.members;
-        const byName = new Map<string,typeof cromMinorTargets>();
+      const targetById = new Map(targets.map(t=>[t.id,t]));
+      for (const [segmentIndex, run] of findCromMinorRuns(fightSummary.targets || {}).cromSegments.entries()) {
+        const segmentMobs=run.members.flatMap(m=>{const target=targetById.get(m.id); return target ? [target] : [];});
+        const byName = new Map<string,typeof segmentMobs>();
         for(const mob of segmentMobs){
           const name=(mob.rawName||mob.name||'Crom enemy').trim();
           if(!byName.has(name))byName.set(name,[]);
@@ -1252,7 +1245,7 @@ export default defineComponent({
       // Provisional high-tier run folders. Race membership is known, but the
       // relationship to boss HP thresholds/mechanics is not; keep boss-only
       // damage separate and group each observed minor segment by enemy name.
-      for (const run of findHighTierRuns(fightSummary.targets || {})) {
+      for (const run of highTierRuns) {
         const mobs = targets.filter(t => run.minorIds.includes(t.id));
         if (!mobs.length) continue;
         const byName = new Map<string, typeof mobs>();
@@ -1272,18 +1265,18 @@ export default defineComponent({
           })), miscellaneous:[],
         };
         const bossGroup=run.bossId ? groupedList.find(g=>g.id==='group_'+run.bossId) : null;
-        if (bossGroup) {
+        if (bossGroup || run.encounter === 'abyss') {
           const ids=new Set(run.entityIds);
           const runTargets=targets.filter(t=>ids.has(t.id));
           const total=runTargets.reduce((sum,t)=>sum+t.damage,0);
           groupedList.push({
             id:run.runGroupId,name:run.name,rawName:run.name,isGroup:true,isDungeonRunGroup:true,
-            runChildren:[bossGroup,minorGroup],targets:runTargets,bossMembers:[],
+            runChildren:[...(bossGroup?[bossGroup]:[]),minorGroup],targets:runTargets,bossMembers:[],
             damage:total,damagePercent:grandTotalDamage>0?total/grandTotalDamage*100:0,
             currentHp:0,maxHp:0,hpPercent:0,hasHpUpdates:false,
             startTime:run.startTime,phaseSections:[],miscellaneous:[],
           });
-          groupedList.splice(groupedList.indexOf(bossGroup),1);
+          if (bossGroup) groupedList.splice(groupedList.indexOf(bossGroup),1);
         } else {
           minorGroup.name=minorGroup.rawName=run.name+' · Minor Enemies';
           groupedList.push(minorGroup);

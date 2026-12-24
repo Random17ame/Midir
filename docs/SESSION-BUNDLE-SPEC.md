@@ -1,6 +1,6 @@
 # Midir session bundle — interoperability specification v1
 
-**Producer:** Midir 64.f (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion ZIP importing (developed separately; originally planned for 0.3.13). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+**Producer:** Midir 64.h (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion ZIP importing (developed separately; originally planned for 0.3.13). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
 
 ## 1. Archive and payload formats
 
@@ -26,7 +26,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 {
   "format": "midir-session-bundle",
   "schemaVersion": 1,
-  "exporterVersion": "64.f",
+  "exporterVersion": "64.h",
   "createdAt": "2026-12-01T00:00:00.000Z",
   "sessionCount": 1,
   "sessions": [
@@ -50,7 +50,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 |---|---|
 | `format` | Exact string `midir-session-bundle`. |
 | `schemaVersion` | Integer `1`, manifest format version independent of application version. |
-| `exporterVersion` | Midir release string; `64.f` in this release. Do not interpret as a combat schema version. |
+| `exporterVersion` | Midir release string; `64.h` in this release. Do not interpret as a combat schema version. |
 | `createdAt` | ISO 8601 UTC archive creation instant, with milliseconds. Not recording time. |
 | `sessionCount` | Integer number of successfully included session entries (not necessarily distinct recording IDs). Equals `sessions.length`. |
 | `sessions` | Ordered array of entries; paths are exact case-sensitive ZIP names. |
@@ -79,7 +79,7 @@ A saved report produced by Midir 49 or later includes the following top-level fi
 "exportMetadata": {
   "schemaVersion": 1,
   "id": "recording-00000000000000000000000000000001",
-  "exporterVersion": "64.f",
+  "exporterVersion": "64.h",
   "startAt": "2026-11-24T00:00:00.000Z",
   "endAt": "2026-11-24T00:01:30.000Z",
   "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},

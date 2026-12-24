@@ -1,15 +1,15 @@
 import { findHighTierRuns, HIGH_TIER_MINOR_PREFIX, HIGH_TIER_RUN_PREFIX } from './highTierMinorGrouping';
 import { findFahmesStages, FAHMES_STAGE_PREFIX, FAHMES_LEVEL_PREFIX } from './fahmesRuin';
 import { findPhantasmRuns, PHANTASM_RUN_PREFIX, PHANTASM_MINOR_PREFIX, PHANTASM_MECHANICS_PREFIX, PHANTASM_BOSS_ROOM_PREFIX } from './phantasmEncounter';
-import { findDungeonRunFolders, DUNGEON_RUN_PREFIX } from './dungeonRunFolders';
+import { findDungeonRunFolders, findCromMinorRuns, DUNGEON_RUN_PREFIX } from './dungeonRunFolders';
 import { findGlennOpenings, GLENN_OPENING_PREFIX, GLENN_OPENING_BARRIER_PREFIX } from './glennOpening';
 import { findAlbyRuns, ALBY_GROUP_PREFIX, ALBY_WAVE_PREFIX } from './albyShineseeker';
 import { partitionMinorRuns } from "./instanceMinorGrouping";
 import { GLENN_MINOR_GROUP_ID, isGlennMinorRace } from './glennMinorEnemies';
-import { findCromAttempts, findCromMechanics, CROM_IRUSAN, CROM_GLAS, CROM_GLAS_VARIANTS, CROM_DISCIPLE_RACES, CROM_MINOR_GROUP_ID, CROM_MINOR_RACES, CROM_IRUSAN_GROUP_PREFIX, CROM_GLAS_GROUP_PREFIX, CROM_MERCH_GROUP_PREFIX, CROM_DISCIPLES_GROUP_PREFIX } from './cromEncounter';
+import { findCromAttempts, findCromMechanics, CROM_IRUSAN, CROM_GLAS_VARIANTS, CROM_MINOR_GROUP_ID, CROM_IRUSAN_GROUP_PREFIX, CROM_GLAS_GROUP_PREFIX, CROM_MERCH_GROUP_PREFIX, CROM_DISCIPLES_GROUP_PREFIX } from './cromEncounter';
 import { findGate1Attempts, GATE1_ALL_PREFIX, gate1AllTargetIds } from './gate1Encounter';
 import { findGlennAttempts } from './glennEncounter';
-import {
+import type {
   PlayerStats,
   DamageBreakdown,
   SkillStats,
@@ -158,21 +158,10 @@ export function getGroupMemberTargetIds(
   if (targetId.startsWith(CROM_MINOR_GROUP_ID+'_')) {
     const segment = Number(targetId.slice(CROM_MINOR_GROUP_ID.length+1));
     if (!Number.isInteger(segment) || segment<0) return [];
-    const otherDungeonIds = new Set([...findPhantasmRuns(fightSummary.targets || {}).flatMap(run => run.entityIds), ...findFahmesStages(fightSummary.targets || {}).flatMap(stage => stage.entityIds)]);
-    const claimed = new Set(findCromAttempts(fightSummary.targets || {})
-      .flatMap(attempt => { const m=findCromMechanics(fightSummary.targets || {},attempt); return [...m.discipleIds,...m.merchIds]; }));
-    const members = Object.entries(fightSummary.targets || {})
-      .filter(([id,t]) => !otherDungeonIds.has(id) && (CROM_MINOR_RACES.has(Number(t.raceId)) ||
-        (CROM_DISCIPLE_RACES.has(Number(t.raceId)) && !claimed.has(id))))
-      .map(([id,t])=>({id,startTime:t.startTime}));
-    return partitionMinorRuns(members,findCromAttempts(fightSummary.targets || {}))[segment]?.members.map(m=>m.id)||[];
+    return findCromMinorRuns(fightSummary.targets || {}).cromSegments[segment]?.members.map(m=>m.id)||[];
   }
   if (targetId === CROM_MINOR_GROUP_ID) {
-    const otherDungeonIds = new Set([...findPhantasmRuns(fightSummary.targets || {}).flatMap(run => run.entityIds), ...findFahmesStages(fightSummary.targets || {}).flatMap(stage => stage.entityIds)]);
-    const claimed = new Set(findCromAttempts(fightSummary.targets || {})
-      .flatMap(attempt => { const m=findCromMechanics(fightSummary.targets || {},attempt); return [...m.discipleIds,...m.merchIds]; }));
-    return Object.entries(fightSummary.targets || {}).filter(([id,t])=>
-      !otherDungeonIds.has(id) && (CROM_MINOR_RACES.has(Number(t.raceId)) || (CROM_DISCIPLE_RACES.has(Number(t.raceId))&&!claimed.has(id)))).map(([id])=>id);
+    return findCromMinorRuns(fightSummary.targets || {}).cromMinors.map(m=>m.id);
   }
   for (const [prefix, kind] of [
     [CROM_IRUSAN_GROUP_PREFIX, 'irusan'], [CROM_GLAS_GROUP_PREFIX, 'glas'],
@@ -285,10 +274,11 @@ export function getGroupMemberTargetIds(
     if (nextAttemptStart !== undefined) bossEndTime = Math.min(bossEndTime, nextAttemptStart - 0.001);
   }
 
+  const abyssOwned = new Set(findHighTierRuns(targetsMap).filter(r=>r.encounter==='abyss').flatMap(r=>r.entityIds));
   const members = allTargets.filter((t) => {
     const tStartTime = t.startTime || 0;
     return (
-      tStartTime >= bossStartTime &&
+      (!abyssOwned.has(t.id) || t.id===bossTargetId) && tStartTime >= bossStartTime &&
       (bossEndTime === Infinity || tStartTime <= bossEndTime)
     );
   });

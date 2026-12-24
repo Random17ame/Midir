@@ -2,6 +2,16 @@
 
 A concise record of **what changed and why**. Features are grouped by purpose rather than by individual hotfix. Source references appear as numbered notes at the end. For current packet layouts, skill-observation rules, and HTML data contracts, see [Skill and Export Reference](docs/SKILL-AND-EXPORT-REFERENCE.md).
 
+## Portable report player damage bars (64.h)
+
+- Player-name headers in standalone HTML and session ZIP reports fill proportionally to the highest total-damage player in the current view, matching the Damage Dealt full-row meter. The fill retains the existing Arcana colors and mixed gradients, and minimizing or reordering player panels does not rescale it. Zero damage leaves the header unfilled.
+- Recalculates for each encounter/target and player scope; no changes to recorded damage, packet handling, or evidence schemas. Re-export existing recordings to update their standalone viewers.
+
+## Crom Abyss room-only attempts (64.g)
+
+- Recognize the unique Abyssal Barrier (193814) or confirmed Folamh (193810) as local difficulty evidence. Group associated room enemies and shared Disciples into numbered Abyss folders even without boss damage; preserve normal/basic Crom classification outside the anchored context. Separate inactivity-delimited attempts.
+- Reuse the same target membership for the live/saved target picker and selected HTML/ZIP exports. Portable reports expose exact run scopes without inventing boss HP, a defeat, or a clear. Existing raw events, packet interpretation and Companion v1 evidence schemas are unchanged.
+
 ## Saved skill evidence (64.f)
 
 - Restore support-only participants before attaching observations. Use verified combat-attacker skills for full-session Arcana classification. Export numeric effect type codes so the existing typed skill lookup resolves correctly. Re-export directly from saved NDJSON. [^76]

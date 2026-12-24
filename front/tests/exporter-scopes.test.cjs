@@ -91,6 +91,7 @@ const portable=load('portableReport.ts', {
   './targetGrouping':{getGroupMemberTargetIds:()=>[]},
   './gate1Encounter':{GATE1_ALL_PREFIX:'group_gate1_all_'},
   './reportEncounters':{findReportEncounters:()=>encounterList},
+  './highTierMinorGrouping':{findHighTierRuns:()=>[]},
   './enemyScatter':{identifyBossScatterSources:()=>new Map()},
   './scatterTargets':scatter,
   './mechanicGroups':grouping, './gate3HaloReport':halo,
@@ -172,6 +173,37 @@ assert.equal(sparsePayload.views[0].players[0].skills[0].topHits.length,0);
 assert(sparseHtml.includes('skill-scatter-bucket'), 'use available aggregate scatter evidence when exact hit events are absent');
 const inlineScript=html.match(/<script>\s*([\s\S]*?)<\/script><\/body>/)[1];
 new vm.Script(inlineScript,{filename:'portable-report-inline.js'});
+// Execute the actual generated renderer with stubbed surrounding controls; check
+// the style on each player header rather than reimplementing its calculation.
+assert(html.includes('summary::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--damage-fill,0%)'));
+const panelCode=inlineScript.slice(inlineScript.indexOf('  function renderPanels(){'),inlineScript.indexOf('  renderPanels();'));
+assert(panelCode.includes('const damageFill'));
+const elems=new Map();
+const elements=id=>{if(!elems.has(id))elems.set(id,{style:{},innerHTML:'',textContent:''});return elems.get(id);};
+const noop=()=>{}, blank=()=>'';
+const barContext=vm.createContext({
+  d:{encounters:[],targets:[]},current:{id:'session',encounter:'Session'},completed:new Map(),dur:90,
+  ps:[],playerOrder:[],hiddenPlayers:new Set(),manuallyOrdered:true,
+  $:elements,n:String,esc:String,arcanaHeader:p=>p.color,skillBarPaint:blank,detailButton:blank,
+  pallControl:blank,musicControl:blank,timeShiftControl:blank,renderHaloPanel:noop,markSelectedSkill:noop
+});
+function renderBars(players,order=[],hidden=[]){
+  barContext.ps=players;barContext.playerOrder=order;barContext.hiddenPlayers=new Set(hidden);
+  vm.runInContext(panelCode+'\nrenderPanels();',barContext);
+  const rendered=elements('players').innerHTML;
+  return Object.fromEntries([...rendered.matchAll(/<details data-player-id="([^"]+)"[^>]*--damage-fill:([\d.e+-]+)%/g)].map(m=>[m[1],Number(m[2])]));
+}
+const barPlayer=(id,damage,dps=damage)=>({id,name:id,damage,dps,deaths:0,color:'#445566',skills:[]});
+// Unequal damage, manual order, non-damage ranking and a hidden leader.
+const bars=[barPlayer('A',100,10),barPlayer('B',60,30),barPlayer('C',25),barPlayer('D',5),barPlayer('E',0)];
+assert.deepEqual(renderBars(bars,['C','B','A','D','E']),{C:25,B:60,A:100,D:5,E:0});
+assert.deepEqual(renderBars(bars,['A','B','C','D','E'],['A']),{B:60,C:25,D:5,E:0});
+assert.deepEqual(renderBars([barPlayer('B',20),barPlayer('A',5)]),{B:100,A:25},'new encounter recomputes the scale');
+assert.deepEqual(renderBars([barPlayer('C',0),barPlayer('D',0)]),{C:0,D:0},'all-zero damage is safe');
+assert.deepEqual(renderBars([barPlayer('C',4)]),{C:100},'single-player export fills its only damaging header');
+assert.deepEqual(renderBars([barPlayer('A',10),barPlayer('B',10)]),{A:100,B:100},'equal leaders both fill their bars');
+console.log('Player header damage bars: proportional width, order, minimized leader, scoped views, zero, solo and tied damage passed');
+
 // A browser can exercise the same generated report without requiring game logs.
 if (process.env.MIDIR_EXPORTER_PREVIEW) fs.writeFileSync(process.env.MIDIR_EXPORTER_PREVIEW,html);
 console.log('Gate 3 evidence, target exclusions, skill hover, dual DPS, and portable report assertions passed');

@@ -4,6 +4,7 @@ import { findGate1Attempts } from './gate1Encounter';
 import { findGlennAttempts } from './glennEncounter';
 import { findCromAttempts, CROM_GLAS_NAMES } from './cromEncounter';
 import { getGroupMemberTargetIds } from './targetGrouping';
+import { findHighTierRuns } from './highTierMinorGrouping';
 
 export type BossReportEncounter = {
   id: string; label: string; entityIds: string[]; start: number; end: number;
@@ -88,6 +89,9 @@ export function findReportEncounters(summary: FightSummary, selectedTargetId = '
     const ids=getGroupMemberTargetIds(selectedTargetId,summary);
     const matching=entries.filter(e=>e.entityIds.some(id=>ids.includes(id)));
     if(matching.length) return matching;
+    // A selected Abyss minor/run folder is not a boss or a clear.
+    if (findHighTierRuns(targets).some(r=>r.encounter==='abyss' &&
+      (r.runGroupId===selectedTargetId || r.minorGroupId===selectedTargetId || r.minorIds.includes(selectedTargetId)))) return [];
     // Target selected in the app may be outside the supported boss registry.
     const target=targets[ids[0]];
     if(target && seconds(target.startTime)>0) {
