@@ -266,6 +266,7 @@ export default defineComponent({
       summary.players = summary.players || {};
       summary.targets = summary.targets || {};
       summary.damageTaken = summary.damageTaken || {};
+      summary.damageTakenEventsAvailable = summary.damageTakenEventsAvailable === true;
       summary.graphData = summary.graphData || {};
       summary.currentEntities = summary.currentEntities || [];
       normalizeLiveFlags(summary);
@@ -304,6 +305,7 @@ export default defineComponent({
         players: {},
         targets: {},
         damageTaken: {},
+        damageTakenEventsAvailable: false,
         graphData: {},
       });
       console.log("Backend state cleared.");

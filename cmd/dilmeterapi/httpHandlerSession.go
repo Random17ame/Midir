@@ -494,6 +494,15 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 		}
 	}
 
+	// Recipients with no outgoing attacks are still real report participants.
+	for id, taken := range damageTaken {
+		if _, exists := playerStats[id]; !exists {
+			playerStats[id] = &PlayerStats{ID: id, Name: taken.PlayerName,
+				OverallStats: newDamageBreakdown(), OverallHealing: newDamageBreakdown(),
+				DamageByTarget: make(map[string]DamageBreakdown), HealingByTarget: make(map[string]DamageBreakdown)}
+		}
+	}
+
 	// STEP 3: Finalize the summary object, attaching conditions and skill uses
 	summary := finalizeSummaryFromLog(
 		playerStats,
@@ -518,6 +527,7 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 		playerRevives,
 	)
 	summary.GraphData = graphDataByTarget
+	summary.DamageTakenEventsAvailable = true
 
 	// Older session logs do not contain SkillUse events. Rebuild the scatter
 	// chart from the durable damage events when loading a saved session.
@@ -1160,10 +1170,10 @@ func updateDamageTakenFromLog(damageEvent *eventDamage, damageTakenInLog map[str
 	details, exists := stats.Breakdown[breakdownKey]
 	if !exists {
 		attackerName := "Unknown"
-		if entity, ok := entitiesInLog[damageEvent.Id]; ok {
-			attackerName = getRaceName(entity.RaceId)
-		} else if player, ok := playerCache.Get(parseUint64(damageEvent.Id)); ok {
+		if player, ok := playerCache.Get(parseUint64(damageEvent.Id)); ok {
 			attackerName = player.Name
+		} else if entity, ok := entitiesInLog[damageEvent.Id]; ok {
+			attackerName = getRaceName(entity.RaceId)
 		}
 		details = DamageTakenDetails{
 			AttackerID:   parseUint64(damageEvent.Id),
@@ -1182,6 +1192,26 @@ func updateDamageTakenFromLog(damageEvent *eventDamage, damageTakenInLog map[str
 		details.MinDamage = damage
 	}
 	stats.Breakdown[breakdownKey] = details
+	// Do not treat healing or a missing/zero timestamp as a recorded incoming hit.
+	if hit, ok := preciseDamageTakenEvent(*damageEvent, details.AttackerName); ok {
+		stats.Events = append(stats.Events, hit)
+	}
+}
+
+func preciseDamageTakenEvent(event eventDamage, attackerName string) (PreciseDamageTakenEvent, bool) {
+	at, precision := event.AtMs, "millisecond"
+	if at <= 0 {
+		at, precision = event.At*1000, "second"
+	}
+	if at <= 0 || !(event.Damage >= 0 && event.ManaDamage >= 0) {
+		return PreciseDamageTakenEvent{}, false
+	}
+	return PreciseDamageTakenEvent{
+		AttackerID: event.Id, AttackerName: attackerName, SkillID: event.SkillId,
+		AtMs: at, TimestampPrecision: precision, Damage: event.Damage,
+		ManaDamage: event.ManaDamage, Critical: event.IsCritical, Delayed: event.IsDelayed,
+		PetRaceID: event.PetRaceID, PetName: event.PetName,
+	}, true
 }
 
 func finalizeSummaryFromLog(

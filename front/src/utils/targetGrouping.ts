@@ -1,4 +1,4 @@
-import { findHighTierRuns, HIGH_TIER_MINOR_PREFIX, HIGH_TIER_RUN_PREFIX } from './highTierMinorGrouping';
+import { findHighTierRuns, ABYSS_MECHANIC_PREFIX, ABYSS_ATTEMPT_PREFIX, HIGH_TIER_MINOR_PREFIX, HIGH_TIER_RUN_PREFIX } from './highTierMinorGrouping';
 import { findFahmesStages, FAHMES_STAGE_PREFIX, FAHMES_LEVEL_PREFIX } from './fahmesRuin';
 import { findPhantasmRuns, PHANTASM_RUN_PREFIX, PHANTASM_MINOR_PREFIX, PHANTASM_MECHANICS_PREFIX, PHANTASM_BOSS_ROOM_PREFIX } from './phantasmEncounter';
 import { findDungeonRunFolders, findCromMinorRuns, DUNGEON_RUN_PREFIX } from './dungeonRunFolders';
@@ -106,6 +106,15 @@ export function getGroupMemberTargetIds(
     return run?.bossAddIds || [];
   }
 
+  if(targetId.startsWith(ABYSS_MECHANIC_PREFIX)||targetId.startsWith(ABYSS_ATTEMPT_PREFIX)){
+    for(const run of findHighTierRuns(fightSummary.targets||{})){
+      if(run.encounter!=='abyss')continue;
+      if(targetId===run.mechanicGroupId)return run.mechanicIds;
+      const attempt=run.attempts.find(a=>ABYSS_ATTEMPT_PREFIX+a.bossId===targetId);
+      if(attempt)return [attempt.bossId,...attempt.mechanicIds];
+    }
+    return [];
+  }
   if (targetId.startsWith(HIGH_TIER_MINOR_PREFIX) || targetId.startsWith(HIGH_TIER_RUN_PREFIX)) {
     const run = findHighTierRuns(fightSummary.targets || {}).find(r =>
       r.minorGroupId === targetId || r.runGroupId === targetId);

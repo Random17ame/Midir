@@ -1440,12 +1440,13 @@ func (a *Aggregator) updateDamageTaken(target *PlayerInfo, attackerID uint64, sk
 		attackerName = player.Name
 	}
 
-	// Group by Attacker Name and Skill ID
-	breakdownKey := fmt.Sprintf("%s-%d", attackerName, skillID)
+	// Group by exact entity instance and skill, matching saved-session replay.
+	// Entity IDs can exceed JavaScript's safe integer range; the composite key is lossless.
+	breakdownKey := fmt.Sprintf("%d-%d", attackerID, skillID)
 	details, exists := stats.Breakdown[breakdownKey]
 	if !exists {
 		details = DamageTakenDetails{
-			AttackerID:   attackerID, // Just use the first one seen as representative
+			AttackerID:   attackerID,
 			AttackerName: attackerName,
 			SkillID:      skillID,
 		}

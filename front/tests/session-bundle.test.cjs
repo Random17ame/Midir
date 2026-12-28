@@ -112,7 +112,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.h');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.l');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -124,7 +124,7 @@ async function bundle(items,filename,createdAt=fixed){
     assert.equal(e.payloadSha256,sha(payload));assert.equal(e.fileSha256,sha(file));assert.equal(payload,items[i].payload);
     const p=JSON.parse(payload);assert.equal(e.id,p.exportMetadata.id);assert.equal(e.id,items[i].metadata.id);assert.equal(e.startAt,p.exportMetadata.startAt);assert.equal(e.endAt,p.exportMetadata.endAt);
     assert.deepEqual(e.scope,p.exportMetadata.scope);assert.equal(e.healingIncomplete,p.exportMetadata.healingIncomplete);
-    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);
+    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);assert.equal(e.dataSchemas.damageTaken,p.damageTakenSchemaVersion);
   }
   if(fixtureDir&&filename)fs.writeFileSync(path.join(fixtureDir,filename),bytes);
   return {manifest,files,size:bytes.length,bytes};

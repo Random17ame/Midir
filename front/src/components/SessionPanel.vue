@@ -16,7 +16,7 @@
         </v-list-item>
 
         <div v-if="catalogMessage" class="px-3 pb-2 text-caption text-medium-emphasis" role="status">{{ catalogMessage }}</div>
-        <div class="px-3 pb-2">
+        <div class="px-3 pb-2 d-flex align-center ga-1">
           <v-text-field
             v-model="searchQuery"
             density="compact"
@@ -27,6 +27,12 @@
             clearable
             class="text-caption"
           ></v-text-field>
+          <v-btn :color="activeFilterCount ? 'primary' : undefined" variant="tonal" size="small" icon="mdi-filter-variant"
+            :title="'Filters (' + activeFilterCount + ')'" aria-label="Filter sessions" @click="filtersOpen=true" />
+        </div>
+        <div v-if="activeFilterCount" class="px-3 pb-1 d-flex align-center justify-space-between">
+          <span class="text-caption">{{ activeFilterCount }} active filters</span>
+          <v-btn size="x-small" variant="text" @click="clearFilters">Clear</v-btn>
         </div>
 
         <div class="px-3 pb-2 pt-2">
@@ -72,6 +78,44 @@
         </v-list>
         
         <v-divider></v-divider>
+        <div class="px-3 py-2">
+          <div class="d-flex align-center ga-1">
+            <v-btn icon="mdi-arrow-up" size="x-small" variant="text" title="Parent folder" aria-label="Parent folder" :disabled="allFolders || !currentFolder" @click="goParent" />
+            <v-btn icon="mdi-home-outline" size="x-small" variant="text" title="Root folder" aria-label="Root folder" @click="navigateFolder('')" />
+            <v-spacer />
+            <v-btn icon="mdi-folder-plus-outline" size="x-small" variant="text" title="New folder" aria-label="New folder" :disabled="organizationBlocked" @click="openNewFolder" />
+            <v-btn icon="mdi-folder-move-outline" size="x-small" variant="text" title="Move sessions" aria-label="Move sessions" :disabled="organizationBlocked" @click="openMoveSessions()" />
+            <v-btn :color="allFolders ? 'primary' : undefined" icon="mdi-format-list-bulleted" size="x-small" variant="text" title="All sessions" aria-label="All sessions" @click="showAllSessions" />
+          </div>
+          <div class="folder-breadcrumb d-flex flex-wrap align-center ga-1 text-caption" aria-label="Current folder">
+            <span v-if="allFolders" class="font-weight-bold">All sessions</span>
+            <template v-else>
+              <button type="button" class="folder-crumb" @click="navigateFolder('')">Sessions</button>
+              <template v-for="f in currentPath" :key="f.id">
+                <v-icon size="12">mdi-chevron-right</v-icon><button type="button" class="folder-crumb text-truncate" :title="f.name" @click="navigateFolder(f.id)">{{ f.name }}</button>
+              </template>
+            </template>
+          </div>
+          <div v-if="organizationError" role="alert" class="text-caption text-warning">{{ organizationError }}</div>
+          <div v-if="!allFolders && visibleFolders.length" class="session-folder-list">
+            <div v-for="f in visibleFolders" :key="f.id" class="d-flex align-center ga-1 folder-row">
+              <button type="button" class="folder-open d-flex align-center ga-2 flex-grow-1" :title="f.name" @click="navigateFolder(f.id)">
+                <v-icon color="amber-lighten-2" size="20">mdi-folder</v-icon><span class="text-truncate">{{ f.name }}</span>
+                <span class="text-caption text-medium-emphasis ml-auto" title="Total saved sessions in folder and subfolders">{{ folderCounts.get(f.id) || 0 }}</span>
+              </button>
+              <v-menu location="bottom end">
+                <template #activator="{props}"><v-btn v-bind="props" icon="mdi-dots-vertical" size="x-small" variant="text" :aria-label="'Folder actions for '+f.name" :disabled="organizationBlocked" /></template>
+                <v-list density="compact">
+                  <v-list-item prepend-icon="mdi-pencil" title="Rename / move folder" @click="openEditFolder(f)" />
+                  <v-list-item prepend-icon="mdi-folder-plus-outline" title="New subfolder" @click="openNewFolder(f.id)" />
+                  <v-list-item prepend-icon="mdi-folder-remove-outline" title="Remove folder" @click="openRemoveFolder(f)" />
+                </v-list>
+              </v-menu>
+            </div>
+          </div>
+          <div class="text-caption text-medium-emphasis">{{ filteredSessions.length }} saved sessions<span v-if="(searchQuery || activeFilterCount) && !allFolders"> · including subfolders</span></div>
+        </div>
+        <v-divider />
         <div v-if="pendingSessionSave" class="px-3 py-3" role="status" aria-live="polite">
           <div class="d-flex align-center ga-2">
             <v-progress-circular indeterminate size="18" width="2" color="primary" />
@@ -85,10 +129,11 @@
       </div>
 
       <div class="d-flex flex-column" style="flex: 1 1 auto; overflow: hidden;">
-          <v-list density="compact" nav class="fill-height pa-0 overflow-hidden">
+          <div v-if="!filteredSessions.length" class="px-3 py-4 text-caption text-medium-emphasis">No saved sessions match this view.</div>
+          <v-list v-else density="compact" nav class="fill-height pa-0 overflow-hidden">
             <v-virtual-scroll
               :items="filteredSessions"
-              item-height="95"
+              :item-height="allFolders || searchQuery || activeFilterCount ? 135 : 115"
               height="100%"
             >
               <template v-slot="{ item }">
@@ -98,7 +143,7 @@
                   @click="selectSession(item.id)"
                   class="session-item py-2 align-start"
                   :class="{ 'can-migrate': !item.summary && item.id !== 'live' }"
-                  style="height: 115px;"
+                  :style="{height: allFolders || searchQuery || activeFilterCount ? '135px' : '115px'}"
                 >
                   <div class="d-flex flex-column w-100 justify-start">
                     <!-- Top Row: Name | Datetime -->
@@ -116,6 +161,7 @@
                       </div>
                     </div>
                     
+                    <div v-if="(allFolders || searchQuery || activeFilterCount) && sessionLocation(item)" class="text-caption text-medium-emphasis text-truncate mb-1" :title="sessionLocation(item)"><v-icon size="12">mdi-folder-outline</v-icon> {{ sessionLocation(item) }}</div>
                     <!-- Middle Row: Players & Enemies -->
                     <div v-if="item.summary" class="d-flex" style="gap: 16px;">
                       <!-- Players Column -->
@@ -169,6 +215,7 @@
                           ></v-list-item>
                           
                           <v-list-item v-if="item.id === activeSessionId && item.id !== 'live'" prepend-icon="mdi-export-variant" title="Export HTML report" @click="openExport(item)"></v-list-item>
+                          <v-list-item prepend-icon="mdi-folder-move-outline" title="Move to folder" :disabled="organizationBlocked" @click="openMoveSessions(item)"></v-list-item>
                           <v-list-item prepend-icon="mdi-folder-open" title="Show session file in Explorer" @click="showFile(item)"></v-list-item>
                           <v-list-item 
                             prepend-icon="mdi-pencil" 
@@ -194,6 +241,37 @@
       </div>
     </div>
   </v-navigation-drawer>
+  <v-dialog v-model="filtersOpen" max-width="480">
+    <v-card><v-card-title>Filter saved sessions</v-card-title><v-card-text>
+      <v-select v-model="sessionFilters.content" :items="contentChoices" label="Content type" multiple chips closable-chips clearable density="comfortable" />
+      <v-select v-model="sessionFilters.party" :items="partyChoices" label="Recorded party count" multiple chips closable-chips clearable density="comfortable" />
+      <v-select v-model="sessionFilters.schedule" :items="scheduleChoices" label="Schedule" multiple chips closable-chips clearable density="comfortable" />
+      <div class="text-caption text-medium-emphasis">Matches any selected value within each filter and all selected filter categories. Uses the recorded players and current enabled schedules; content is identified from saved enemy race IDs.</div>
+      <div class="text-caption mt-2">{{ filteredSessions.length }} matching saved sessions</div>
+    </v-card-text><v-card-actions><v-btn variant="text" @click="clearFilters">Clear all</v-btn><v-spacer/><v-btn color="primary" @click="filtersOpen=false">Done</v-btn></v-card-actions></v-card>
+  </v-dialog>
+  <v-dialog v-model="folderDialog.visible" max-width="440">
+    <v-card><v-card-title>{{ folderDialog.id ? 'Rename / move folder' : 'New folder' }}</v-card-title><v-card-text>
+      <v-text-field v-model="folderDialog.name" label="Folder name" maxlength="80" counter autofocus @keydown.enter.prevent="saveFolder" />
+      <v-select v-model="folderDialog.parentId" :items="folderDestinations" label="Parent folder" />
+      <div v-if="folderDialog.error" role="alert" class="text-error text-caption">{{ folderDialog.error }}</div>
+    </v-card-text><v-card-actions><v-spacer/><v-btn variant="text" @click="folderDialog.visible=false">Cancel</v-btn><v-btn color="primary" :disabled="!folderDialog.name.trim()" @click="saveFolder">Save</v-btn></v-card-actions></v-card>
+  </v-dialog>
+  <v-dialog v-model="removeFolderDialog.visible" max-width="440">
+    <v-card><v-card-title>Remove folder?</v-card-title><v-card-text>
+      “{{ removeFolderDialog.folder?.name }}” will be removed. Its sessions and subfolders will move to the parent folder. No recordings will be deleted.
+      <div v-if="removeFolderDialog.error" role="alert" class="text-error text-caption mt-2">{{ removeFolderDialog.error }}</div>
+    </v-card-text><v-card-actions><v-spacer/><v-btn variant="text" @click="removeFolderDialog.visible=false">Cancel</v-btn><v-btn color="primary" @click="confirmRemoveFolder">Remove folder</v-btn></v-card-actions></v-card>
+  </v-dialog>
+  <v-dialog v-model="moveDialog.visible" max-width="560">
+    <v-card><v-card-title>Move saved sessions</v-card-title><v-card-text>
+      <v-autocomplete v-model="moveDialog.ids" :items="moveChoices" label="Sessions" multiple chips closable-chips clearable density="comfortable" />
+      <div class="d-flex ga-2 mb-3"><v-btn size="small" variant="tonal" @click="selectVisibleForMove">Select all in current view ({{ filteredSessions.length }})</v-btn></div>
+      <v-select v-model="moveDialog.folderId" :items="allFolderDestinations" label="Destination" />
+      <div class="text-caption text-medium-emphasis">Only the organization changes; recording files stay in place.</div>
+      <div v-if="moveDialog.error" role="alert" class="text-error text-caption">{{ moveDialog.error }}</div>
+    </v-card-text><v-card-actions><v-spacer/><v-btn variant="text" @click="moveDialog.visible=false">Cancel</v-btn><v-btn color="primary" :disabled="!moveDialog.ids.length" @click="confirmMoveSessions">Move {{ moveDialog.ids.length || '' }}</v-btn></v-card-actions></v-card>
+  </v-dialog>
   <v-dialog v-model="exportDialog.visible" :persistent="exportDialog.running" max-width="480px"><v-card>
     <v-card-title>Export offline HTML report</v-card-title><v-card-text>
       <div class="d-flex flex-wrap align-center ga-4">
@@ -341,6 +419,8 @@ import { EntityState, ActiveCondition } from "@/protocols";
 import { computed } from "vue";
 import { skillNameMap, selectedTargetId, sessionNamePreferences } from "@/store";
 import { batchScheduleChoices, selectBatchSessions, buildBatchSessionChoices, batchChoiceMatchesSearch, batchChoiceDateDivider, captureBatchNaming, type ScheduledBatchNaming, type BatchSelectionFilter } from "@/utils/batchSessionSelection";
+import { v4 as uuidv4 } from 'uuid';
+import { SESSION_ORGANIZATION_KEY, emptyOrganization, decodeOrganization, folderPath, folderLabel, childFolders, withinFolder, sessionFolder, createFolder, editFolder, removeFolder, moveSessions, renameMembership, isPastSession, CONTENT_CHOICES, partyCount, emptySessionFilters, filterCount, browseSessions, type SessionOrganization, type SessionFolder } from "@/utils/sessionOrganization";
 import { eligibleReportPlayers, playerNameKey, resolveReportSelection } from "@/utils/reportPlayers";
 import { openReportLink } from "@/utils/reportShare";
 import { shareReportFile, openDiscordShare } from "@/utils/discordShare";
@@ -360,18 +440,80 @@ export default defineComponent({
     const migrationProgress = ref(0);
     const totalToMigrate = ref(0);
 
-    const filteredSessions = computed(() => {
-      if (!searchQuery.value) return sessions.value;
-      const q = searchQuery.value.toLowerCase();
-      return sessions.value.filter(s => {
-        if (s.name.toLowerCase().includes(q)) return true;
-        if (s.summary) {
-          if (s.summary.players?.some(p => p.name.toLowerCase().includes(q) || (p.arcanaName && p.arcanaName.toLowerCase().includes(q)))) return true;
-          if (s.summary.enemies?.some(e => e.name.toLowerCase().includes(q))) return true;
-        }
-        return false;
-      });
+    const organizationError=ref(''), organizationBlocked=ref(false);
+    const organization=ref<SessionOrganization>(emptyOrganization());
+    try { organization.value=decodeOrganization(localStorage.getItem(SESSION_ORGANIZATION_KEY)); }
+    catch { organizationError.value='Saved folders could not be read. Folder editing is disabled to preserve the original data.';organizationBlocked.value=true; }
+    const commitOrganization=(next:SessionOrganization)=>{
+      if(organizationBlocked.value)throw new Error(organizationError.value);
+      // Publish only after persistence succeeds; never silently lose changes.
+      try {localStorage.setItem(SESSION_ORGANIZATION_KEY,JSON.stringify(next));}
+      catch {throw new Error('Unable to save folders. Local storage may be full or disabled.');}
+      organization.value=next;organizationError.value='';
+    };
+    const currentFolder=ref(''), allFolders=ref(false);
+    const currentPath=computed(()=>folderPath(organization.value,currentFolder.value));
+    const visibleFolders=computed(()=>childFolders(organization.value,currentFolder.value));
+    const navigateFolder=(id:string)=>{currentFolder.value=id;allFolders.value=false;};
+    const goParent=()=>navigateFolder(currentPath.value.at(-1)?.parentId||'');
+    const showAllSessions=()=>{allFolders.value=true;};
+    const sessionLocation=(s:Session)=>{const id=sessionFolder(organization.value,s);return id?folderLabel(organization.value,id):'';};
+    const filtersOpen=ref(false),sessionFilters=reactive(emptySessionFilters());
+    const clearFilters=()=>Object.assign(sessionFilters,emptySessionFilters());
+    const activeFilterCount=computed(()=>filterCount(sessionFilters));
+    const contentChoices=CONTENT_CHOICES.map(x=>({...x}));
+    const partyChoices=computed(()=>[...new Set(sessions.value.filter(isPastSession).map(partyCount).filter((n):n is number=>n!==null))].sort((a,b)=>a-b).map(n=>({value:String(n),title:n===1?'1 (Solo)':n+' players'})).concat({value:'unknown',title:'Unknown count'}));
+    const scheduleChoices=computed(()=>[{value:'scheduled',title:'Any enabled schedule'},...batchScheduleChoices(sessionNamePreferences.value).filter(c=>c.value!==''),{value:'unscheduled',title:'Outside enabled schedules'},{value:'unknown',title:'Unknown recording time'}]);
+    watch(scheduleChoices,choices=>{sessionFilters.schedule=sessionFilters.schedule.filter(id=>choices.some(c=>c.value===id));});
+    const filteredSessions=computed(()=>browseSessions(sessions.value,organization.value,currentFolder.value,allFolders.value,searchQuery.value||'',sessionFilters,sessionNamePreferences.value));
+    const folderCounts=computed(()=>{
+      const counts=new Map<string,number>();
+      for(const s of sessions.value.filter(isPastSession))for(const f of folderPath(organization.value,sessionFolder(organization.value,s)))counts.set(f.id,(counts.get(f.id)||0)+1);
+      return counts;
     });
+    const allFolderDestinations=computed(()=>[{value:'',title:'Sessions (root)'},...organization.value.folders.map(f=>({value:f.id,title:folderLabel(organization.value,f.id)})).sort((a,b)=>a.title.localeCompare(b.title))]);
+    const folderDialog=reactive({visible:false,id:'',name:'',parentId:'',error:''});
+    const folderDestinations=computed(()=>allFolderDestinations.value.filter(c=>!folderDialog.id||!withinFolder(organization.value,c.value,folderDialog.id)));
+    const openNewFolder=(parentId?:string)=>Object.assign(folderDialog,{visible:true,id:'',name:'',parentId:parentId??(allFolders.value?'':currentFolder.value),error:''});
+    const openEditFolder=(f:SessionFolder)=>Object.assign(folderDialog,{visible:true,id:f.id,name:f.name,parentId:f.parentId,error:''});
+    const saveFolder=()=>{
+      try{
+        const id=folderDialog.id||uuidv4();
+        commitOrganization(folderDialog.id?editFolder(organization.value,id,folderDialog.name,folderDialog.parentId):createFolder(organization.value,id,folderDialog.parentId,folderDialog.name));
+        folderDialog.visible=false;
+        if(!folderDialog.id)navigateFolder(id);
+      }catch(e){folderDialog.error=e instanceof Error?e.message:'Could not save folder.';}
+    };
+    const removeFolderDialog=reactive({visible:false,folder:null as SessionFolder|null,error:''});
+    const openRemoveFolder=(f:SessionFolder)=>Object.assign(removeFolderDialog,{visible:true,folder:f,error:''});
+    const confirmRemoveFolder=()=>{
+      if(!removeFolderDialog.folder)return;
+      const f=removeFolderDialog.folder;
+      try {commitOrganization(removeFolder(organization.value,f.id));if(currentFolder.value===f.id)navigateFolder(f.parentId);removeFolderDialog.visible=false;}
+      catch(e){removeFolderDialog.error=e instanceof Error?e.message:'Could not remove folder.';}
+    };
+    const moveDialog=reactive({visible:false,ids:[] as string[],folderId:'',error:''});
+    const moveChoices=computed(()=>sessions.value.filter(isPastSession).map(s=>({value:s.id,title:s.name+' · '+new Date(s.startTime*1000).toLocaleString()+(sessionLocation(s)?' · '+sessionLocation(s):'')})));
+    const openMoveSessions=(s?:Session)=>Object.assign(moveDialog,{visible:true,ids:s?[s.id]:[],folderId:s?sessionFolder(organization.value,s):allFolders.value?'':currentFolder.value,error:''});
+    const selectVisibleForMove=()=>{moveDialog.ids=filteredSessions.value.map(s=>s.id);};
+    const confirmMoveSessions=()=>{
+      const wanted=new Set(moveDialog.ids),rows=sessions.value.filter(s=>wanted.has(s.id)&&isPastSession(s));
+      if(rows.length!==wanted.size){moveDialog.error='Some selected sessions are no longer in the catalog. Refresh and select again.';return;}
+      try {commitOrganization(moveSessions(organization.value,rows,moveDialog.folderId));moveDialog.visible=false;}
+      catch(e){moveDialog.error=e instanceof Error?e.message:'Could not move sessions.';}
+    };
+    // Renames of legacy filename-only recordings can change the catalog ID.
+    const maintainRenamedFolder=(before:Session,after:Session)=>{
+      try {const next=renameMembership(organization.value,before,after);if(next!==organization.value)commitOrganization(next);}
+      catch(e){organizationError.value='Session renamed, but its folder membership could not be updated: '+(e instanceof Error?e.message:String(e));}
+    };
+    const forgetDeletedFolder=(id:string)=>{
+      const row=sessions.value.find(s=>s.id===id);
+      if(!row||!sessionFolder(organization.value,row))return;
+      if(row.summary?.recordingId && sessions.value.some(s=>s.id!==id&&s.summary?.recordingId===row.summary?.recordingId))return;
+      try {commitOrganization(moveSessions(organization.value,[row],''));}
+      catch(e){organizationError.value='Recording deleted, but its former folder membership could not be cleared.';}
+    };
 
     const freshOptions = () => ({split:false, privacy:false, included:[] as string[], privateAll:false, privateNames:[] as string[]});
     const exportDialog = reactive({visible:false, running:false, ...freshOptions(), targetOnly:false, session:null as Session | null});
@@ -547,7 +689,7 @@ export default defineComponent({
       const selected=[...batchDelete.ids];
       for(let i=0;i<selected.length;i++){
         const id=selected[i];batchDelete.progress=`Deleting ${i+1}/${selected.length}`;
-        try {await deleteSession(id);if(activeSessionId.value===id)activeSessionId.value='live';}
+        try {await deleteSession(id);forgetDeletedFolder(id);if(activeSessionId.value===id)activeSessionId.value='live';}
         catch(e){failed.push(id+': '+(e instanceof Error?e.message:String(e)));}
       }
       await fetchSessions();
@@ -684,10 +826,10 @@ export default defineComponent({
     const saveRename = async () => {
       if (!renameDialog.session || !renameDialog.newName.trim()) return;
       try {
-        await renameSession(
-          renameDialog.session.id,
-          renameDialog.newName.trim()
-        );
+        const before=renameDialog.session;
+        const renamed=await renameSession(before.id,renameDialog.newName.trim());
+        maintainRenamedFolder(before,renamed);
+        if(activeSessionId.value===before.id && renamed.id!==before.id)activeSessionId.value=renamed.id;
         await fetchSessions(); // Refresh the list
       } catch (e) {
         console.error("Failed to rename session:", e);
@@ -702,6 +844,7 @@ export default defineComponent({
       if (!deleteDialog.session) return;
       try {
         await deleteSession(deleteDialog.session.id);
+        forgetDeletedFolder(deleteDialog.session.id);
         // If we deleted the currently viewed session, switch back to live
         if (activeSessionId.value === deleteDialog.session.id) {
           activeSessionId.value = "live";
@@ -828,7 +971,10 @@ export default defineComponent({
       exportDialog, openExport, saveExport, batchDialog, batchChoices, batchExportChoices, batchSearch, batchChoiceMatchesSearch, batchDateDivider, batchFilter, batchGroups, batchOccurrences, batchMatch, batchFilterError, batchLoading, batchInventoryCurrent, batchInventoryMessage, refreshBatchInventory, applyBatchSelection, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,
       searchQuery,
       batchDelete, openBatchDelete, confirmBatchDelete, showFile,
-      filteredSessions,
+      filteredSessions, currentFolder, allFolders, currentPath, visibleFolders, navigateFolder, goParent, showAllSessions,
+      folderCounts, sessionLocation, organizationBlocked, organizationError, filtersOpen, sessionFilters, clearFilters, activeFilterCount, contentChoices, partyChoices, scheduleChoices,
+      folderDialog, folderDestinations, allFolderDestinations, openNewFolder, openEditFolder, saveFolder, removeFolderDialog, openRemoveFolder, confirmRemoveFolder,
+      moveDialog, moveChoices, openMoveSessions, selectVisibleForMove, confirmMoveSessions,
       activeSessionId,
       isNavDrawerOpen,
       selectSession,
@@ -854,6 +1000,15 @@ export default defineComponent({
 });
 </script>
 <style scoped>
+.folder-breadcrumb { min-height: 26px; }
+.folder-crumb { color: inherit; text-align: left; max-width: 135px; }
+.folder-crumb:hover { text-decoration: underline; }
+.session-folder-list { max-height: 136px; overflow-y: auto; }
+.folder-row { border-radius: 6px; }
+.folder-row:hover { background: rgba(var(--v-theme-on-surface), .07); }
+.folder-open { min-width: 0; text-align: left; padding: 6px 3px; }
+.folder-open .text-truncate { min-width: 0; }
+
 .batch-date-divider {
   display: flex;
   align-items: center;

@@ -185,7 +185,7 @@ const barContext=vm.createContext({
   d:{encounters:[],targets:[]},current:{id:'session',encounter:'Session'},completed:new Map(),dur:90,
   ps:[],playerOrder:[],hiddenPlayers:new Set(),manuallyOrdered:true,
   $:elements,n:String,esc:String,arcanaHeader:p=>p.color,skillBarPaint:blank,detailButton:blank,
-  pallControl:blank,musicControl:blank,timeShiftControl:blank,renderHaloPanel:noop,markSelectedSkill:noop
+  pallControl:blank,musicControl:blank,timeShiftControl:blank,renderHaloPanel:noop,renderAbyssPanel:noop,markSelectedSkill:noop
 });
 function renderBars(players,order=[],hidden=[]){
   barContext.ps=players;barContext.playerOrder=order;barContext.hiddenPlayers=new Set(hidden);

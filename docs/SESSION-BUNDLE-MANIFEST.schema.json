@@ -98,6 +98,9 @@
               },
               "timeShift": {
                 "const": 1
+              },
+              "damageTaken": {
+                "const": 1
               }
             }
           },

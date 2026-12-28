@@ -1,10 +1,10 @@
-# Skill Recording & Portable Export — Developer Reference (Midir-64.h)
+# Skill Recording & Portable Export — Developer Reference (Midir-64.l)
 
 **Purpose:** Current data contract and best-supported packet interpretations for the Companion. This document describes **what the source does now**, rather than every experiment that led here. Superseded hypotheses are omitted, and unverified dungeon/packet interpretations are marked explicitly. Build success alone does not validate inferred gameplay mechanics.
 
 **Session library:** Saved-session listing transfers compact metadata using a separate derived catalog. The full saved-summary/log endpoints remain authoritative for damage, condition, observation and export evidence. Do not use catalog summaries for replay or scoring. See [Session database](DATABASE-REFERENCE.md#session-library-and-database-layout).
 
-**Current release identifiers:** ordinary session/bundle exporter `64.h`, leaderboard scoring v7, database and existing evidence schemas v1. A release-number change alone is not a scoring or schema migration.
+**Current release identifiers:** ordinary session/bundle exporter `64.l`, leaderboard scoring v7, database and existing evidence schemas v1. A release-number change alone is not a scoring or schema migration.
 
 ## 1. Pipeline and source map
 
@@ -603,3 +603,27 @@ The backend stores named destinations in `discord-webhooks.json` beside its work
 ## Temporary report links
 
 See [setup and privacy](REPORT-SHARING-SETUP.md). The optional Go proxy stores local service configuration and best-effort filename metadata in `share-links.json.history.json`, never shares the upload secret with browsers, and allows host management and opt-in trusted LAN uploads. The host settings fetch the authoritative active list on entry and refresh, filter expired entries, and support search, copy, open and revoke. Local filename metadata enriches only the corresponding service and ID; older/bot-created links still appear from the Worker without it. No new public listing or deduplication. The standalone Worker exposes authenticated management and random-ID, expiring read-only landing/view/download routes; the downloaded HTML and iframe body are the original exported bytes. The landing page alone supplies the header, escaped Open Graph summary and expiry. Report iframes use a sandbox and a restrictive content security policy, with inline JavaScript/styles and embedded data images enabled but no same-origin privileges. Only standard HTML exports are supported; local/Discord formats and Companion payload are unchanged. Private session exports are blocked from hosting because display masking retains identities.
+
+
+### Crom Abyss intermediate enemies (64.i)
+
+Optional `views[].abyssEnemies` is presentation data, not a new evidence schema. It carries individual string target IDs, instance labels, session-relative engagement start/duration in seconds, selected-player damage, DPS and skill totals; scatter resolves exact hit events by target ID from `damageHitEvents`. No exact hits means the scatter explicitly says unavailable. The boss-only views retain Folamh-only damage; run totals include all associated enemies. Barrier and Glas are assigned once to the first attempt; apparition instances are associated to the most recently started Folamh. New pre-boss anchors and competing difficulty evidence split runs. Run boundaries are inferred without an instance token. Race 193818 remains unverified.
+
+
+### Saved session organization and Harmonic Saint (64.j)
+
+The Go and frontend Arcana registries share `static_data/talents.json`. Resonant Litany is `59009` (from `skills.json`); it is now Harmonic Saint evidence for recorded hits, explicit uses, and verified actor-attributed action observations under the existing full-session evidence rules. Healing and overshield rules are unchanged. Existing exported HTML and compact saved header labels are not rewritten; reopen/re-export or regenerate old summaries when appropriate. Manual leaderboard rescans can refresh cached attribution; scoring and DB schema versions are unchanged.
+
+The saved-session drawer reads only catalog metadata. `sessionOrganization.ts` uses local-profile key `midir-session-organization-v1` with version 1, nested folder IDs, parent IDs, and session membership keyed by recording identity where available, with a filename fallback rekeyed on application rename. No physical file moves or catalog replay. Delete-folder promotes direct children and memberships to the parent, with name-conflict and cycle guards; a failed local-storage write leaves the prior state visible. Search/filters include descendants of the current folder; All sessions ignores folder membership.
+
+The content filter uses exact observed catalog races, without attempt boundaries or clear claims. Abyss requires Barrier, Giga Glas or Folamh evidence (shared disciples alone retain the existing normal/basic fallback); Primeval Winter requires confirmed `7585–7587` boss evidence, Gate 4 uses its own boss/mechanic races. Mixed recordings can match several content filters. Shared Wraith and Glenn-Fahmes race evidence alone is insufficient to disambiguate. Party count is the recorded-player count, not an inferred roster. Schedule matching follows the current enabled naming schedule priority and local timestamp, including overnight windows. Existing batch export/delete remain independently selected.
+
+
+### Incoming damage evidence (64.k)
+
+The saved-session replay retains individual incoming damage records under each recipient's damage-taken statistics and exports the additive top-level `damageTakenEvents` stream (schema 1). See [Companion integration](COMPANION-HANDOFF.md#incoming-damage-evidence-64k) for precise fields, timing, scope and interpretation. Recorded HP and mana amounts remain separate; the report visual combines them while the breakdown displays both. No live meter, capture, or raw log schema changes. A fully prevented hit may not be present, and older second-only records cannot support millisecond-level certainty.
+
+
+### Damage Taken target scoping (64.l)
+
+The app uses the selected target/group's exact member IDs to filter incoming attacker/skill aggregate keys, recomputing totals independently of the outgoing damage denominator. Live and saved replay use decimal entity ID plus skill ID keys (not rounded numeric IDs or attacker names). Portable exact-instance views apply the same identity scope and intersect explicit export selections; all-source attempt views retain time-window filtering. No raw capture or evidence schema changes.

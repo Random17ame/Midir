@@ -7,7 +7,7 @@ import { resolvePlayerArcana, resolvePlayerArcanaForIds, resolvePlayerArcanaWind
 import { getGroupMemberTargetIds } from './targetGrouping';
 import { GATE1_ALL_PREFIX } from './gate1Encounter';
 import { findReportEncounters } from './reportEncounters';
-import { findHighTierRuns } from './highTierMinorGrouping';
+import { ABYSS_ATTEMPT_PREFIX, findHighTierRuns } from './highTierMinorGrouping';
 import { identifyBossScatterSources } from './enemyScatter';
 import { scopeScatterGroups, filterScatterGroup, type ScatterGroup } from './scatterTargets';
 import { findMechanicGroups } from './mechanicGroups';
@@ -23,7 +23,7 @@ type ReportEnemy = {name:string;color:string;kind:'enemy';hits:ScatterHit[]};
 // Session is the container; encounters are individually selectable, with
 // timestamps expressed relative to the currently displayed fight window.
 // Existing companion JSON remains embedded unmodified for v1 importers.
-export const SESSION_EXPORTER_VERSION = '64.h';
+export const SESSION_EXPORTER_VERSION = '64.l';
 export type SessionExportMetadata = {
   schemaVersion: 1; id: string; exporterVersion: string;
   startAt: string | null; endAt: string | null;
@@ -165,7 +165,24 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
         (Number(u.atMs)/1000-Number(summary.startTime||0))<=end)));
   };
   type HaloPanel = {phase:number;halos:{id:string;label?:string;round:number;contributions:{id:string;name:string;damage:number}[];total:number}[]};
-  const views:{id:string;label:string;encounter:string;start:number;duration:number;players:ReportPlayer[];enemies:ReportEnemy[];haloPhases?:HaloPanel[];giantPhases?:HaloPanel[];
+  type AbyssEnemy={id:string;label:string;start:number;duration:number;total:number;contributions:{id:string;name:string;color:string;damage:number;dps:number;skills:{id:number;name:string;total:number}[]}[]};
+  const abyssRuns=findHighTierRuns(summary.targets||{}).filter(r=>r.encounter==='abyss');
+  const abyssPanels=(ids:string[]):AbyssEnemy[]=>{
+    const count:Record<string,number>={};
+    return ids.map(id=>{
+      const target=summary.targets[id],name=target.name;
+      count[name]=(count[name]||0)+1;
+      const start=Number(target.startTime)-Number(summary.startTime||0),end=Math.max(start+1,Number(target.endTime||target.startTime)-Number(summary.startTime||0));
+      const contributions=makePlayers([id],start,end,'boss').filter(p=>p.damage>0).sort((a,b)=>b.damage-a.damage)
+        .map(p=>({id:p.id,name:p.name,color:p.color,damage:p.damage,dps:p.dps,skills:p.skills.map(s=>({id:s.id,name:s.name,total:s.total}))}));
+      return {id,label:name+' · '+count[name],start,duration:end-start,total:contributions.reduce((sum,p)=>sum+p.damage,0),contributions};
+    });
+  };
+  // Build each unique entity's presentation data once. Views reference the
+  // same records; exact hits remain in the existing global hit stream.
+  const allAbyssPanels=abyssPanels(abyssRuns.flatMap(r=>r.mechanicIds));
+  const panelsFor=(ids:string[])=>allAbyssPanels.filter(p=>ids.includes(p.id));
+  const views:{id:string;label:string;encounter:string;start:number;duration:number;players:ReportPlayer[];enemies:ReportEnemy[];haloPhases?:HaloPanel[];giantPhases?:HaloPanel[];abyssEnemies?:AbyssEnemy[];
     boss:{name:string;entityIds:string[];hp:[number,number][];phases:any[]}|null;hpSeries:{label:string;hp:[number,number][]}[];
     note:string;excludedTargetIds?:string[];targetEntityIds?:string[]}[]=[];
   if(!targetId) views.push({id:'session',label:'Entire session — all targets',encounter:'Entire recorded session',start:0,duration,
@@ -174,23 +191,26 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
       {label:e.label,hp:e.hp.map(([t,v])=>[t+e.start,v] as [number,number])},
       ...(e.hpSeries||[]).map(s=>({label:s.label,hp:s.hp.map(([t,v])=>[t+e.start,v] as [number,number])}))
     ]).filter(x=>x.hp.length>0),
-    note:'All recorded damage. Enemy attacks are separate from party DPS.'});
+    ...(allAbyssPanels.length?{abyssEnemies:allAbyssPanels}:{}),note:'All recorded damage. Enemy attacks are separate from party DPS.'});
   // An Abyss run is a concrete target set, even without a recorded Folamh.
   // Do not substitute a time window, fake boss HP or a room-clear claim.
-  for (const run of findHighTierRuns(summary.targets || {}).filter(r=>r.encounter==='abyss' && r.minorIds.length)) {
+  for (const run of abyssRuns) {
     const minorOnly=targetId===run.minorGroupId;
-    const single=run.minorIds.includes(targetId);
-    if (targetId && targetId!==run.runGroupId && !minorOnly && !single) continue;
-    const ids=single?[targetId]:minorOnly?run.minorIds:run.entityIds;
+    const single=run.minorIds.includes(targetId)||run.mechanicIds.includes(targetId);
+    const mechanicsOnly=targetId===run.mechanicGroupId;
+    if (targetId && targetId!==run.runGroupId && !minorOnly && !single && !mechanicsOnly) continue;
+    const ids=single?[targetId]:minorOnly?run.minorIds:mechanicsOnly?run.mechanicIds:run.entityIds;
     const start=Math.max(0,Math.min(...ids.map(id=>Number(summary.targets[id].startTime)))-Number(summary.startTime||0));
     const end=Math.max(start+1,...ids.map(id=>Number(summary.targets[id].endTime||summary.targets[id].startTime)-Number(summary.startTime||0)));
-    const label=run.name+(single?' — '+summary.targets[targetId].name:minorOnly?' — Minor Enemies':' — all targets');
-    views.push({id:single?targetId:minorOnly?run.minorGroupId:run.runGroupId,label,encounter:label,start,duration:end-start,
-      players:makePlayers(ids,start,end,'boss',new Set(),!single && !minorOnly && run.bossId?[run.bossId]:[]),
-      enemies:[],boss:null,hpSeries:[],targetEntityIds:ids,
+    const label=run.name+(single?' — '+summary.targets[targetId].name:minorOnly?' — Minor Enemies':mechanicsOnly?' — Encounter Enemies':' — all targets');
+    views.push({id:single?targetId:minorOnly?run.minorGroupId:mechanicsOnly?run.mechanicGroupId:run.runGroupId,label,encounter:label,start,duration:end-start,
+      players:makePlayers(ids,start,end,'boss',new Set(),!single && !minorOnly && !mechanicsOnly?run.bossIds:[]),
+      enemies:[],boss:null,hpSeries:[],targetEntityIds:ids,abyssEnemies:panelsFor(ids),
       note:'Damage to recorded enemies associated with this Abyss run. Boundaries are inferred; a barrier does not establish a boss clear.'});
   }
   for(const e of encounters){
+    const abyssAttempt=abyssRuns.flatMap(r=>r.attempts).find(a=>a.bossId===e.id);
+    const abyssEnemies=abyssAttempt?panelsFor(abyssAttempt.mechanicIds):undefined;
     const haloEvidence=gate3Evidence.get(e.id);
     const haloPhases: HaloPanel[]|undefined=haloEvidence ? [80,60,40].map(phase=>({phase,halos:haloEvidence.halos
       .filter(h=>h.phase===phase).map(h=>{
@@ -214,13 +234,21 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
         boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],giantPhases,targetEntityIds:chosenMembers,
         note:'All recorded targets associated with this Gate 1 attempt. Enemy attacks are separate from party DPS.'});
     }
+    if(targetId===ABYSS_ATTEMPT_PREFIX+e.id && abyssAttempt){
+      const ids=[e.id,...abyssAttempt.mechanicIds];
+      const start=Math.min(e.start,...(abyssEnemies||[]).map(p=>p.start));
+      const end=Math.max(e.end,...(abyssEnemies||[]).map(p=>p.start+p.duration));
+      views.push({id:e.id+':window',label:e.label+' — boss and encounter enemies',encounter:e.label,start,duration:Math.max(1,end-start),
+        players:makePlayers(ids,start,end,'boss',new Set(),[e.id]),enemies:[],boss:null,hpSeries:[],targetEntityIds:ids,abyssEnemies,
+        note:'Boss and assigned encounter enemies; boss DPS remains separate.'});
+    }
     views.push({id:e.id+':boss' ,label:e.label+' — boss only',encounter:e.label+' · Boss only · '+(e.clear==='observed-zero-hp'?'Cleared':'Attempted'),start:e.start,
       duration:Math.max(1,e.end-e.start),players:makePlayers(e.entityIds,e.start,e.end,'boss'),enemies:[],
-      boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,giantPhases,
+      boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,giantPhases,abyssEnemies,
       note:'Damage to this boss only.'});
-    if(!targetId) views.push({id:e.id+':window',label:e.label+' — all targets during attempt',
+    if(!targetId) views.push({id:e.id+':window' ,label:e.label+' — all targets during attempt',
       encounter:e.label+' · All targets in encounter time window',start:e.start,duration:Math.max(1,e.end-e.start),
-      players:makePlayers(null,e.start,e.end,'window',new Set(haloEvidence?.excludedShardIds||[]),e.entityIds),enemies:makeEnemies(e.start,e.end),boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,giantPhases,excludedTargetIds:[...(haloEvidence?.excludedShardIds||[])],
+      players:makePlayers(null,e.start,e.end,'window',new Set(haloEvidence?.excludedShardIds||[]),e.entityIds),enemies:makeEnemies(e.start,e.end),boss:{name:e.label,entityIds:e.entityIds,hp:e.hp,phases:e.phases},hpSeries:e.hpSeries||[],haloPhases,giantPhases,abyssEnemies,excludedTargetIds:[...(haloEvidence?.excludedShardIds||[])],
       note:'All targets during this attempt, including adds. Enemy attacks do not count toward party DPS.'});
   }
   if(!views.length) views.push({id:'session',label:'Entire session — all targets',encounter:'Entire recorded session',start:0,duration,
@@ -272,8 +300,19 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
     candidateSkillId:recognizedSkillId(o),
     subtype:Number(o.subtype||0),actionType:Number(o.actionType||0),actorVerified:!!o.actorVerified,fields:o.fields||[],fieldTypes:o.fieldTypes||[]
   }))).filter(o=>Number.isFinite(o.atMs)&&o.atMs>0).sort((a,b)=>a.atMs-b.atMs);
+  // Incoming evidence is receiver-scoped, never reconstructed from aggregates.
+  const damageTakenPlayers=selected.map(p=>{
+    const arcana=resolvePlayerArcana(p,summary);
+    return {id:String(p.id),name:p.name,color:arcana.color,arcanaIdentities:arcana.identities};
+  });
+  const damageTakenEvents=(summary.damageTakenEventsAvailable?selected:[]).flatMap(p=>(summary.damageTaken?.[String(p.id)]?.events||[]).map((h,eventIndex)=>({
+    ...h,playerId:String(p.id),eventIndex,attackerId:String(h.attackerId),
+    skillName:names[h.skillId]||(h.skillId===0?'Unknown skill':`Skill ${h.skillId}`),
+    relativeMs:h.atMs-Number(summary.startTime||0)*1000
+  }))).filter(h=>Number.isFinite(h.atMs)&&h.atMs>0&&Number.isFinite(h.damage)&&h.damage>=0&&Number.isFinite(h.manaDamage)&&h.manaDamage>=0)
+    .sort((a,b)=>a.atMs-b.atMs);
   const timeShift = selected.map(p=>({playerId:String(p.id),...timeShiftStatus(p)}));
-  const payload=JSON.stringify({timeShiftSchemaVersion:1,timeShift,...(privatePlayerIds.length?{reportDisplay:{privatePlayerIds}}:{}),exportMetadata:getSessionExportMetadata(summary,scope,targetId,chosenMembers),skillObservationSchemaVersion:1,skillObservations,encounterSchemaVersion:1,encounters:encounters.map(e=>({id:e.id,label:e.label,entityIds:e.entityIds,start:e.start,end:e.end,completion:e.clear,phases:e.phases.map(p=>({raceId:p.raceId,name:p.name}))})),reviveEvents:selected.flatMap(p=>(p.revives||[]).map(t=>({playerId:p.id,playerName:p.name,at:Number(t),relativeTime:Number(t)-Number(summary.startTime||0)}))),damageHitSchemaVersion:1,damageHitEvents,skillUseSchemaVersion:1,skillUseEvidence:'observed-0x6988-packets-not-verified-cast-count',skillUseEvents,
+  const payload=JSON.stringify({damageTakenSchemaVersion:1,damageTakenEvidence:summary.damageTakenEventsAvailable?'recorded':'unavailable',damageTakenPlayers,damageTakenEvents,timeShiftSchemaVersion:1,timeShift,...(privatePlayerIds.length?{reportDisplay:{privatePlayerIds}}:{}),exportMetadata:getSessionExportMetadata(summary,scope,targetId,chosenMembers),skillObservationSchemaVersion:1,skillObservations,encounterSchemaVersion:1,encounters:encounters.map(e=>({id:e.id,label:e.label,entityIds:e.entityIds,start:e.start,end:e.end,completion:e.clear,phases:e.phases.map(p=>({raceId:p.raceId,name:p.name}))})),reviveEvents:selected.flatMap(p=>(p.revives||[]).map(t=>({playerId:p.id,playerName:p.name,at:Number(t),relativeTime:Number(t)-Number(summary.startTime||0)}))),damageHitSchemaVersion:1,damageHitEvents,skillUseSchemaVersion:1,skillUseEvidence:'observed-0x6988-packets-not-verified-cast-count',skillUseEvents,
     selectedTargetId:targetId||null,selectedTargetIds:chosenMembers,
     targetScope:targetId?'selected-target':'all-targets',title:scope==='all'?title:typeof scope==='string'?`${selected[0].name} — Combat Report`:'Selected Players — Combat Report',
     duration:initial.duration,players:initial.players,enemies:initial.enemies,encounter:initial.encounter,targets:allNames,boss:initial.boss,
@@ -319,6 +358,14 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   .selected-hit-ring{pointer-events:none;fill:none;stroke:#ffe087;stroke-width:3}
   .selected-hit-marker{cursor:crosshair;fill:#ffe087;stroke:#152132;stroke-width:1.8}
   .detail-line.detail-divider{border-top:1px solid #40566f;margin-top:4px;padding-top:7px}
+  .abyss-panel{margin-top:12px}.abyss-panel[hidden],#abyss-scatter[hidden]{display:none!important}
+  .abyss-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;margin:12px 0}
+  .abyss-card{background:#162233;color:inherit;border:1px solid #41546b;border-radius:8px;text-align:left;padding:12px;cursor:pointer;width:100%}
+  .abyss-card[aria-pressed="true"]{border-color:#7dcdf7;background:#20364b}
+  .abyss-row{display:grid;grid-template-columns:minmax(70px,1fr) auto auto auto;gap:10px;font-size:.83rem;align-items:center;padding:5px 0}
+  .abyss-row span:first-child{overflow-wrap:anywhere}.abyss-row b{text-align:right;font-variant-numeric:tabular-nums}
+  .abyss-chart{width:100%;height:auto;background:#142030;border-radius:8px}
+  .abyss-chart text{font-size:12px;fill:#c3d1e3}.abyss-chart circle{cursor:crosshair}
   .halo-panel{margin-top:12px}.halo-panel[hidden]{display:none!important}
   .halo-panel>summary{cursor:pointer;font-weight:750;font-size:1.08rem}
   .halo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:9px;margin-top:10px}
@@ -344,9 +391,12 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   @media(max-width:620px){body{padding:12px}.panel{padding:12px}.player-panel{padding:0}.player-skills .skills{min-width:530px}}
   @media(max-width:420px){.halo-arena{width:calc(100% - 180px);max-width:150px}.halo-mini{width:78px}.halo-mini-name{max-width:42px}}
   @media(max-width:360px){.halo-arena{margin-bottom:30px}.halo-node.low .halo-mini{margin-top:10px}}
-  </style></head><body><h1 id="title"></h1>${healingIncomplete ? '<p class="muted">Healing Done unavailable: recording has incomplete healing data.</p>' : ''}<div class="panel encounter" id="encounter-panel"><span class="muted">Encounter</span><div><strong id="encounter"></strong> <span id="encounter-status" class="status session"></span></div><div class="status-overview" id="status-overview"></div><small class="muted" id="other-targets"></small></div><div class="top" id="totals"></div><div class="panel"><h2 id="chart-heading">Damage Scatter &amp; Boss HP</h2><div class="hp-search"><label for="view-select">Encounter</label><select id="view-select" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px;max-width:100%"></select><label for="target-scope" id="target-scope-label" hidden>Targets</label><select id="target-scope" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px" hidden></select></div><p class="muted" id="view-note" hidden></p><div id="skill-legend" class="skill-use-legend" hidden><span><span class="legend-symbol">●</span> Observed Skill Use</span><span>◆ Following matched hit</span><span>Bottom band: No Damage Dealt</span></div><p id="skill-note" class="skill-timeline-note" hidden></p><details class="filter-disclosure"><summary>Chart filters</summary><div class="controls" id="toggles"></div></details><div class="hp-search" id="hp-search-controls"><label for="hp-percent">Find boss HP %</label><input id="hp-percent" type="number" min="0" max="100" step="1" value="50"><button id="hp-find">Find</button><button id="hp-prev" disabled title="Previous match">◀</button><button id="hp-next" disabled title="Next match">▶</button><button id="hp-clear">Clear</button><span id="match-label" aria-live="polite"></span></div><div id="phase-list" hidden></div><div id="skill-highlight" hidden><span id="skill-highlight-label"></span><span id="skill-highlight-hit"></span><button id="skill-hit-clear" type="button" hidden>Clear hit ×</button><button id="skill-highlight-clear" type="button" hidden>Clear skill ×</button></div><p id="pall-legend" hidden></p><p id="ts-legend" hidden></p><div id="chart-wrap"><svg id="chart" viewBox="0 0 1000 390" aria-label="Damage events and boss health through the encounter"></svg><div id="tip" hidden role="tooltip"></div></div></div><div id="players"></div><details class="panel halo-panel" id="halo-panel" hidden open><summary>Gate 3 · Shards of Solace</summary><div id="halo-content"></div></details><div id="detail-tip" role="tooltip" hidden></div>
+  .report-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.report-tabs button{font:inherit;font-weight:700;background:#24364b;color:#d8e4f2;border:1px solid #63758d;border-radius:7px;padding:9px 14px;cursor:pointer}.report-tabs button[aria-pressed="true"]{background:#385e88;border-color:#a8c7ed;color:#fff}
+  #taken-totals[hidden],#dealt-chart-page[hidden],#taken-chart-page[hidden],#dealt-detail-page[hidden],#taken-detail-page[hidden]{display:none!important}
+  #taken-chart{touch-action:pan-y}.taken-name{flex:1;overflow-wrap:anywhere}.taken-values{text-align:right;font-size:.9rem;white-space:nowrap}.taken-hit{cursor:crosshair}.taken-hit:hover{stroke:white;stroke-width:2}.taken-table{min-width:610px}
+  </style></head><body><h1 id="title"></h1>${healingIncomplete ? '<p class="muted">Healing Done unavailable: recording has incomplete healing data.</p>' : ''}<div class="panel encounter" id="encounter-panel"><span class="muted">Encounter</span><div><strong id="encounter"></strong> <span id="encounter-status" class="status session"></span></div><div class="status-overview" id="status-overview"></div><small class="muted" id="other-targets"></small></div><div class="top" id="totals"></div><div class="top" id="taken-totals" hidden></div><div class="panel"><nav class="report-tabs" aria-label="Damage report view"><button id="damage-dealt-tab" type="button" aria-pressed="true">Damage Dealt</button><button id="damage-taken-tab" type="button" aria-pressed="false">Damage Taken</button></nav><div class="hp-search"><label for="view-select">Encounter</label><select id="view-select" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px;max-width:100%"></select><label for="target-scope" id="target-scope-label" hidden>Targets</label><select id="target-scope" style="background:#152132;color:#fff;border:1px solid #63758d;border-radius:6px;padding:8px" hidden></select></div><section id="dealt-chart-page"><p class="muted" id="view-note" hidden></p><div id="skill-legend" class="skill-use-legend" hidden><span><span class="legend-symbol">●</span> Observed Skill Use</span><span>◆ Following matched hit</span><span>Bottom band: No Damage Dealt</span></div><p id="skill-note" class="skill-timeline-note" hidden></p><details class="filter-disclosure"><summary>Chart filters</summary><div class="controls" id="toggles"></div></details><div class="hp-search" id="hp-search-controls"><label for="hp-percent">Find boss HP %</label><input id="hp-percent" type="number" min="0" max="100" step="1" value="50"><button id="hp-find">Find</button><button id="hp-prev" disabled title="Previous match">◀</button><button id="hp-next" disabled title="Next match">▶</button><button id="hp-clear">Clear</button><span id="match-label" aria-live="polite"></span></div><div id="phase-list" hidden></div><div id="skill-highlight" hidden><span id="skill-highlight-label"></span><span id="skill-highlight-hit"></span><button id="skill-hit-clear" type="button" hidden>Clear hit ×</button><button id="skill-highlight-clear" type="button" hidden>Clear skill ×</button></div><p id="pall-legend" hidden></p><p id="ts-legend" hidden></p><div id="chart-wrap"><svg id="chart" viewBox="0 0 1000 390" aria-label="Damage events and boss health through the encounter"></svg><div id="tip" hidden role="tooltip"></div></div></section><section id="taken-chart-page" hidden><p id="taken-note" class="muted"></p><details class="filter-disclosure"><summary>Chart filters</summary><div id="taken-toggles" class="controls"></div></details><div class="hp-search"><button id="taken-left" type="button">◀</button><button id="taken-zoom-in" type="button">Zoom in</button><button id="taken-zoom-out" type="button">Zoom out</button><button id="taken-right" type="button">▶</button><button id="taken-reset" type="button">Reset</button><span id="taken-range" class="muted"></span></div><svg id="taken-chart" viewBox="0 0 1000 390" aria-label="Recorded incoming damage by recipient over time"></svg><p id="taken-hit-detail" class="muted" aria-live="polite">Select a hit to inspect its details.</p></section></div><div id="dealt-detail-page"><div id="players"></div><details class="panel halo-panel" id="halo-panel" hidden open><summary>Gate 3 · Shards of Solace</summary><div id="halo-content"></div></details><section class="panel abyss-panel" id="abyss-panel" hidden><h2>Crom Abyss · Encounter Enemies</h2><p class="muted">Select an enemy to inspect its recorded damage events. DPS uses that enemy’s engagement duration.</p><div class="abyss-grid" id="abyss-cards"></div><section id="abyss-scatter" hidden></section></section></div><div id="taken-detail-page" hidden></div><div id="detail-tip" role="tooltip" hidden></div>
   <script type="application/json" id="data">${payload}</script><script>
-  (()=>{const d=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),n=v=>Math.round(v||0).toLocaleString(),esc=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
+  (()=>{const d=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),n=v=>Math.round(v||0).toLocaleString(),esc=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
   const headerColor=hex=>{let c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));const lum=a=>a.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);let scale=1;while(lum(c.map(v=>v*scale))>.18)scale*=.9;return '#'+c.map(v=>Math.round(v*scale).toString(16).padStart(2,'0')).join('')};
   const privateIds=new Set((d.reportDisplay?.privatePlayerIds||[]).map(String));
   $('title').textContent=privateIds.size?'Combat Report':d.title;
@@ -360,6 +410,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     for(const v of views){
       const labels=new Map((v.players||[]).filter(p=>privateIds.has(String(p.id))).map(p=>[String(p.id),maskedName(p)]));
       for(const p of v.players||[])if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id));
+      for(const enemy of v.abyssEnemies||[])for(const p of enemy.contributions||[])if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id))||'Player';
       for(const phase of [...(v.haloPhases||[]),...(v.giantPhases||[])])for(const halo of phase.halos||[])for(const p of halo.contributions||[])
         if(privateIds.has(String(p.id)))p.name=labels.get(String(p.id))||'Player';
     }
@@ -389,9 +440,11 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     const selected=encounterViews.get($('view-select').value);
     if(!selected)return;
     const choices=selected.indices.map(i=>({index:i,scope:scopeFor(views[i])}));
+    const incoming=$('damage-taken-tab').getAttribute('aria-pressed')==='true';
+    $('target-scope-label').textContent=incoming?'Sources':'Targets';
     const multiple=choices.length>1;
     $('target-scope').hidden=$('target-scope-label').hidden=!multiple;
-    $('target-scope').innerHTML=choices.map(c=>'<option value="'+c.index+'">'+(c.scope==='all'?'All targets':'Boss only')+'</option>').join('');
+    $('target-scope').innerHTML=choices.map(c=>'<option value="'+c.index+'">'+(c.scope==='all'?(incoming?'All sources':'All targets'):'Boss only')+'</option>').join('');
     const currentIndex=views.indexOf(current);
     if(choices.some(c=>c.index===currentIndex))$('target-scope').value=String(currentIndex);
   }
@@ -544,6 +597,29 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     const hs=hp?.skills.find(s=>s.id===selectedHit?.skillId);
     $('skill-highlight-hit').textContent=selectedHit?'Hit: '+(hp?.name||'Player')+' · '+(hs?.name||'Skill '+selectedHit.skillId)+' · '+n(selectedHit.damage)+' at '+((selectedHit.relativeMs/1000)-Number(current.start||0)).toFixed(3)+'s':'';
   }
+  let selectedAbyssEnemy=null;
+  function renderAbyssPanel(){
+    const panel=$('abyss-panel'),cards=$('abyss-cards'),chart=$('abyss-scatter');
+    if(!panel||!cards||!chart)return;
+    const enemies=current.abyssEnemies||[];
+    panel.hidden=!enemies.length;
+    if(!enemies.some(e=>e.id===selectedAbyssEnemy))selectedAbyssEnemy=null;
+    cards.innerHTML=enemies.map(e=>'<button type="button" class="abyss-card" data-abyss-id="'+esc(e.id)+'" aria-pressed="'+(e.id===selectedAbyssEnemy)+'"><strong>'+esc(e.label)+'</strong><div class="muted">'+n(e.total)+' damage · '+n(e.duration)+'s</div><div class="abyss-row muted"><span>Player</span><b>Damage</b><b>DPS</b><b>Share</b></div>'+e.contributions.map(p=>'<div class="abyss-row"><span>'+esc(p.name)+'</span><b>'+n(p.damage)+'</b><b>'+n(p.dps)+'</b><b>'+(e.total?100*p.damage/e.total:0).toFixed(1)+'%</b></div>').join('')+'</button>').join('');
+    const enemy=enemies.find(e=>e.id===selectedAbyssEnemy);
+    chart.hidden=!enemy;
+    if(!enemy){chart.innerHTML='';return;}
+    const rows=new Map(enemy.contributions.map(p=>[p.id,p]));
+    const hits=(d.damageHitEvents||[]).filter(h=>h.targetId===enemy.id&&rows.has(h.playerId));
+    const max=hits.reduce((m,h)=>Math.max(m,h.damage),1);
+    // Each point is an actual packet-derived hit (no aggregation or interpolation).
+    const w=900,h=310,left=82,right=15,top=16,bottom=39;
+    const chartDuration=hits.reduce((m,h)=>Math.max(m,h.relativeMs/1000-enemy.start),enemy.duration);
+    const x=t=>left+Math.max(0,Math.min(1,(t/1000-enemy.start)/chartDuration))*(w-left-right);
+    const y=v=>top+(1-v/max)*(h-top-bottom);
+    const axes=Array.from({length:5},(_,i)=>{const v=max*i/4,t=chartDuration*i/4;return '<line x1="'+left+'" y1="'+y(v)+'" x2="'+(w-right)+'" y2="'+y(v)+'" stroke="#34455a"/><text x="'+(left-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+n(v)+'</text><text x="'+x((enemy.start+t)*1000)+'" y="'+(h-15)+'" text-anchor="middle">'+t.toFixed(1)+'s</text>';}).join('');
+    chart.innerHTML='<h3>'+esc(enemy.label)+' · Damage events</h3><div class="muted">'+n(hits.length)+' recorded individual hits · time since first engagement</div>'+(hits.length?'<svg class="abyss-chart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Individual damage hits against '+esc(enemy.label)+'">'+axes+hits.map(hit=>{const p=rows.get(hit.playerId),skill=p.skills.find(s=>s.id===hit.skillId);return '<circle cx="'+x(hit.relativeMs)+'" cy="'+y(hit.damage)+'" r="3" fill="'+esc(p.color)+'" opacity=".8"><title>'+esc(p.name+' · '+(hit.petName||skill?.name||'Skill '+hit.skillId)+' · '+n(hit.damage)+' damage · '+(hit.relativeMs/1000-enemy.start).toFixed(3)+'s'+(hit.critical?' · Critical':'')+(hit.delayed?' · Delayed':''))+'</title></circle>';}).join('')+'</svg>':'<p class="muted">Exact hit events unavailable for this enemy in the recording.</p>')+'<div class="abyss-grid">'+enemy.contributions.map(p=>'<section><strong>'+esc(p.name)+'</strong>'+p.skills.map(s=>'<div class="abyss-row"><span>'+esc(s.name)+'</span><b>'+n(s.total)+'</b></div>').join('')+'</section>').join('')+'</div>';
+  }
+  document.addEventListener('click',e=>{const button=e.target.closest('[data-abyss-id]');if(button){selectedAbyssEnemy=selectedAbyssEnemy===button.dataset.abyssId?null:button.dataset.abyssId;renderAbyssPanel();}});
   function renderHaloPanel(){
     const panel=$('halo-panel'),giants=!!current.giantPhases,phases=current.giantPhases||current.haloPhases;
     panel.querySelector('summary').textContent=giants?'Gate 1 · Giants':'Gate 3 · Shards of Solace';
@@ -635,7 +711,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     }).join('');
     const hidden=sorted.filter(p=>hiddenPlayers.has(p.id));
     $('players').innerHTML=panels+(hidden.length?'<div class="restore-row">'+hidden.map(p=>'<button type="button" data-restore="'+esc(p.id)+'">+ '+esc(p.name)+'</button>').join('')+'</div>':'');
-    renderHaloPanel();markSelectedSkill();
+    renderHaloPanel();renderAbyssPanel();markSelectedSkill();
   }
   renderPanels();
   $('view-select').value=[...encounterViews].find(([key,item])=>item.indices.includes(0))?.[0]||'';
@@ -809,7 +885,7 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
     render();
   }
   $('toggles').addEventListener('change',e=>{let i=Number(e.target.dataset.i);e.target.checked?on.add(i):on.delete(i);render()});
-  function switchView(index){pallEnabled=false;musicPlayerId=null;timeShiftPlayers.clear();current=views[index]||views[0];ps=current.players;enemies=current.enemies||[];dur=Math.max(1,current.duration);selectedSkill=null;selectedHit=null;selectedSkillHits=[];closeDetail();renderPanels();syncScope();syncPall();resetPlot()}
+  function switchView(index){selectedAbyssEnemy=null;pallEnabled=false;musicPlayerId=null;timeShiftPlayers.clear();current=views[index]||views[0];ps=current.players;enemies=current.enemies||[];dur=Math.max(1,current.duration);selectedSkill=null;selectedHit=null;selectedSkillHits=[];closeDetail();renderPanels();syncScope();syncPall();resetPlot();if(!$("taken-chart-page").hidden)renderTakenPage()}
   $('view-select').addEventListener('change',()=>{const selected=encounterViews.get($('view-select').value);if(selected)switchView(selected.indices[0])});
   $('target-scope').addEventListener('change',e=>switchView(Number(e.target.value)));
   // Upward-only 0.20% tolerance: 49.79 -> 49, 49.80 -> 50.
@@ -983,6 +1059,110 @@ export function renderPortableReportHTML(payload: string, healingIncomplete = fa
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
   window.addEventListener('resize',hide);
   svg.addEventListener('dblclick',()=>{hide();setWindow(chartStart(),duration-chartStart())});
+  // Exact incoming evidence, independent of the outgoing chart and its filters.
+  function filterTakenEvents(events,view,selectedTargetIds){
+    const sourceIds=Array.isArray(view.targetEntityIds)?view.targetEntityIds:view.id.endsWith(':boss')?(view.boss?.entityIds||[]):undefined;
+    const sources=sourceIds?new Set(sourceIds.map(String)):null;
+    const selected=selectedTargetIds?.length?new Set(selectedTargetIds.map(String)):null;
+    // A concrete source selection is exact across the recording, even if the
+    // enemy hit a player before the first or after the last outgoing hit.
+    // Intersect it with the export's original target scope, never widen it.
+    if(sources||selected)return events.filter(h=>(!sources||sources.has(String(h.attackerId)))&&
+      (!selected||selected.has(String(h.attackerId))));
+    if(view.id==='session')return events;
+    const start=Number(view.start||0),end=start+Number(view.duration||0);
+    return events.filter(h=>Math.floor(h.relativeMs/1000)>=start&&Math.floor(h.relativeMs/1000)<=end);
+  }
+  let takenHits=[],takenPlayers=[],takenVisible=new Set(),takenStart=0,takenEnd=1,takenMin=0,takenMax=1;
+  const takenCombined=h=>h.damage+h.manaDamage;
+  const takenColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#93bddc';
+  function takenName(id,fallback){
+    const p=(current.players||[]).find(p=>String(p.id)===String(id))||(d.damageTakenPlayers||[]).find(p=>String(p.id)===String(id));
+    return privateIds.has(String(id))?maskedName(p):p?.name||fallback||'Unknown';
+  }
+  function takenTime(h){
+    const t=h.relativeMs/1000;return (t-Number(current.start||0)).toFixed(h.timestampPrecision==='second'?0:3)+'s'+(h.timestampPrecision==='second'?' (second precision)':'');
+  }
+  function takenDescription(h){
+    return takenTime(h)+' · '+takenName(h.playerId)+' ← '+takenName(h.attackerId,h.attackerName)+' · '+h.skillName+
+      ' · HP '+n(h.damage)+' + Mana '+n(h.manaDamage)+' = '+n(takenCombined(h))+
+      (h.critical?' · Critical':'')+(h.delayed?' · Delayed':'')+(h.petName?' · '+h.petName:'');
+  }
+  function renderTakenPlot(){
+    const svgTaken=$('taken-chart'),visible=takenHits.filter(h=>takenVisible.has(h.playerId)&&h.relativeMs/1000>=takenMin&&h.relativeMs/1000<=takenMax);
+    const highest=visible.reduce((m,h)=>Math.max(m,takenCombined(h)),1),span=Math.max(.001,takenMax-takenMin);
+    const x=t=>80+(t-takenMin)/span*895,y=v=>355-v/highest*330;
+    let out='<line class="axis" x1="80" y1="25" x2="80" y2="355"/><line class="axis" x1="80" y1="355" x2="975" y2="355"/>';
+    for(let i=0;i<=5;i++){
+      const t=takenMin+span*i/5,v=highest*i/5;
+      out+='<text fill="#a9b7ca" font-size="11" x="'+x(t)+'" y="375" text-anchor="middle">'+(t-Number(current.start||0)).toFixed(span<10?1:0)+'s</text>';
+      out+='<text fill="#a9b7ca" font-size="11" x="72" y="'+(y(v)+4)+'" text-anchor="end">'+n(v)+'</text>';
+    }
+    const colors=new Map(takenPlayers.map(p=>[p.id,takenColor(p.color)]));
+    // Compact the visual only when necessary; all source hits remain in the JSON and tables.
+    const step=Math.max(1,Math.ceil(visible.length/12000));
+    for(let i=0;i<visible.length;i+=step){
+      const h=visible[i];out+='<circle class="taken-hit" data-taken-index="'+i+'" cx="'+x(h.relativeMs/1000)+'" cy="'+y(takenCombined(h))+'" r="4" fill="'+(colors.get(h.playerId)||'#93bddc')+'" opacity=".85"><title>'+esc(takenDescription(h))+'</title></circle>';
+    }
+    svgTaken.innerHTML=out;
+    svgTaken.onclick=e=>{const dot=e.target.closest('[data-taken-index]');if(dot)$('taken-hit-detail').textContent=takenDescription(visible[Number(dot.dataset.takenIndex)])};
+    $('taken-range').textContent=visible.length.toLocaleString()+' events'+(step>1?' · chart sampled; zoom to see individual hits':'');
+    $('taken-left').disabled=takenMin<=takenStart;$('taken-right').disabled=takenMax>=takenEnd;
+    $('taken-zoom-in').disabled=span<=1;$('taken-zoom-out').disabled=span>=takenEnd-takenStart;
+  }
+  function moveTakenWindow(center,width){
+    width=Math.max(Math.min(1,takenEnd-takenStart),Math.min(width,takenEnd-takenStart));
+    takenMin=Math.max(takenStart,Math.min(center-width/2,takenEnd-width));takenMax=takenMin+width;
+    renderTakenPlot();
+  }
+  function renderTakenPage(){
+    const recorded=d.damageTakenEvidence==='recorded';
+    takenHits=recorded?filterTakenEvents(d.damageTakenEvents||[],current,d.selectedTargetIds):[];
+    takenPlayers=(d.damageTakenPlayers||[]).map(p=>({...p,...(current.players||[]).find(v=>String(v.id)===String(p.id)),id:String(p.id)}));
+    takenVisible=new Set(takenPlayers.map(p=>p.id));
+    takenStart=takenHits.reduce((m,h)=>Math.min(m,h.relativeMs/1000),Number(current.start||0));
+    takenEnd=takenHits.reduce((m,h)=>Math.max(m,h.relativeMs/1000),Number(current.start||0)+Math.max(1,current.duration));
+    takenMin=takenStart;takenMax=takenEnd;
+    const sums=new Map(takenPlayers.map(p=>[p.id,{hp:0,mana:0,hitCount:0,groups:new Map()}]));
+    for(const h of takenHits){
+      const row=sums.get(h.playerId);if(!row)continue;
+      row.hp+=h.damage;row.mana+=h.manaDamage;row.hitCount++;
+      const key=JSON.stringify([h.attackerId,h.skillId,h.petRaceId||0]);
+      let g=row.groups.get(key);if(!g){g={name:takenName(h.attackerId,h.attackerName),skill:h.skillName+(h.petName?' · '+h.petName:''),hp:0,mana:0,count:0,max:0};row.groups.set(key,g)}
+      g.hp+=h.damage;g.mana+=h.manaDamage;g.count++;g.max=Math.max(g.max,takenCombined(h));
+    }
+    const hp=takenHits.reduce((sum,h)=>sum+h.damage,0),mana=takenHits.reduce((sum,h)=>sum+h.manaDamage,0);
+    $('taken-totals').innerHTML=[['HP Damage Taken',hp],['Mana Damage Taken',mana],['Total Damage Taken',hp+mana],['Recorded Events',takenHits.length]].map(([label,value])=>'<div class="tile"><span>'+label+'</span><b>'+(recorded?n(value):'—')+'</b></div>').join('');
+    const exactSources=current.targetEntityIds?.length||current.id.endsWith(':boss')||d.selectedTargetIds?.length;
+    $('taken-note').textContent=!recorded?'Incoming hit evidence unavailable. Reopen the original saved session and re-export it with Midir 64.l or later.':(exactSources?'Damage from selected enemy instance(s) across the recording. ':'All observed sources within this view. ')+(takenHits.length?'Dots show HP + mana damage; colors identify recipients.':'No incoming damage events were recorded for this selection.');
+    $('taken-hit-detail').textContent='Select a hit to inspect its details.';
+    $('taken-toggles').innerHTML=takenPlayers.map((p,i)=>'<label style="border-left:4px solid '+takenColor(p.color)+'"><input type="checkbox" data-taken-player="'+i+'" checked> '+esc(takenName(p.id))+'</label>').join('');
+    const totals=p=>{const row=sums.get(p.id);return row.hp+row.mana};
+    const top=takenPlayers.reduce((m,p)=>Math.max(m,totals(p)),0);
+    $('taken-detail-page').innerHTML=recorded?takenPlayers.slice().sort((a,b)=>totals(b)-totals(a)).map(p=>{
+      const stats=sums.get(p.id),color=takenColor(p.color),total=totals(p);
+      const rows=[...stats.groups.values()].sort((a,b)=>(b.hp+b.mana)-(a.hp+a.mana)).map(g=>'<tr><td>'+esc(g.name)+'</td><td style="text-align:left">'+esc(g.skill)+'</td><td>'+n(g.hp)+'</td><td>'+n(g.mana)+'</td><td>'+n(g.hp+g.mana)+'</td><td>'+n(g.count)+'</td><td>'+n(g.max)+'</td></tr>').join('');
+      return '<details class="panel player-panel" open style="--arcana:'+color+';--arcana-header:'+headerColor(color)+';--damage-fill:'+(top?100*total/top:0)+'%"><summary><span class="taken-name">'+esc(takenName(p.id))+'</span><span class="taken-values">'+n(total)+' · '+(hp+mana?(100*total/(hp+mana)).toFixed(1):'0.0')+'%<br><small>'+n(total/Math.max(1,takenEnd-takenStart))+'/s · '+n(stats.hitCount)+' events</small></span></summary><div class="player-skills">'+(rows?'<table class="skills taken-table"><thead><tr><th>Attacker</th><th style="text-align:left">Skill</th><th>HP damage</th><th>Mana damage</th><th>Total</th><th>Events</th><th>Largest</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p class="muted">No recorded incoming events.</p>')+'</div></details>';
+    }).join(''):'';
+    renderTakenPlot();
+  }
+  function setDamagePage(taken){
+    $('damage-dealt-tab').setAttribute('aria-pressed',String(!taken));$('damage-taken-tab').setAttribute('aria-pressed',String(taken));
+    for(const id of ['totals','dealt-chart-page','dealt-detail-page'])$(id).hidden=taken;
+    for(const id of ['taken-totals','taken-chart-page','taken-detail-page'])$(id).hidden=!taken;
+    hide();closeDetail();syncScope();if(taken)renderTakenPage();else render();
+  }
+  $('damage-dealt-tab').onclick=()=>setDamagePage(false);
+  $('damage-taken-tab').onclick=()=>setDamagePage(true);
+  $('taken-toggles').addEventListener('change',e=>{
+    const p=takenPlayers[Number(e.target.dataset.takenPlayer)];if(!p)return;
+    e.target.checked?takenVisible.add(p.id):takenVisible.delete(p.id);renderTakenPlot();
+  });
+  $('taken-zoom-in').onclick=()=>moveTakenWindow((takenMin+takenMax)/2,(takenMax-takenMin)/2);
+  $('taken-zoom-out').onclick=()=>moveTakenWindow((takenMin+takenMax)/2,(takenMax-takenMin)*2);
+  $('taken-left').onclick=()=>moveTakenWindow((takenMin+takenMax)/2-(takenMax-takenMin)/2,takenMax-takenMin);
+  $('taken-right').onclick=()=>moveTakenWindow((takenMin+takenMax)/2+(takenMax-takenMin)/2,takenMax-takenMin);
+  $('taken-reset').onclick=()=>moveTakenWindow((takenStart+takenEnd)/2,takenEnd-takenStart);
   resetPlot();
   })();</script></body></html>`;
   return html;

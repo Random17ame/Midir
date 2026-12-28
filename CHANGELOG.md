@@ -2,6 +2,32 @@
 
 A concise record of **what changed and why**. Features are grouped by purpose rather than by individual hotfix. Source references appear as numbered notes at the end. For current packet layouts, skill-observation rules, and HTML data contracts, see [Skill and Export Reference](docs/SKILL-AND-EXPORT-REFERENCE.md).
 
+## Damage Taken target scoping (64.l)
+
+- The live and saved-session Damage Taken tab follows the selected combat target or encounter group. Player damage totals, HP/mana amounts, contribution percentages, bars and expanded attack rows update together; selecting all targets restores session totals.
+- Live incoming damage groups by exact attacker instance and skill, matching saved replay, including repeated enemies with the same name. Composite keys preserve 64-bit IDs without JS numeric rounding.
+- Portable reports intersect selected-source views with any explicit export target scope. Exact enemy-instance views include all recorded hits from that instance, including those outside the outgoing engagement clock; all-source attempt views remain time-windowed. No packet or evidence-schema changes.
+
+## Incoming damage in portable reports (64.k)
+
+- Switch between Damage Dealt and Damage Taken in standalone HTML and session-bundle reports; the latter has HP/mana totals, recipient-colored hit scatter, chart filters, zoom, and player-level attacker/skill breakdowns.
+- Rebuild incoming events from saved raw damage records for both packet eras; retain exact string IDs, observed skill ID, HP/mana damage, timestamp precision, and critical/delayed flags. Include incoming-only participants; never infer hits from aggregate statistics.
+- Encounter selection scopes incoming events by source instance and attempt time (all-source windows include adds). Existing dealt views, packet recognition, and Companion v1 schema remain unchanged. Re-export original recordings to add the new evidence.
+
+## Saved session folders and filters (64.j)
+
+- Add Resonant Litany (59009) to the shared Harmonic Saint Arcana evidence registry. Existing verified-actor and skill-use rules stay intact; no healing/overshield or packet interpretation changes.
+- Organize saved sessions into persistent, nested local folders. Create, rename, move folders, move individual or multiple sessions, navigate with a parent button and clickable path, or flatten the catalog with All sessions. Removing a folder promotes its contents instead of deleting recordings.
+- Filter the session drawer alongside search by content family, recorded party count, enabled schedule or unscheduled/unknown metadata. Combine categories; search/filter within the current folder and its descendants. Catalog-only race evidence preserves Crom Abyss versus Normal/Basic and identifies confirmed Primeval Winter and Gate 4; uncertain records remain unrecognized rather than guessed.
+- Folder metadata is stored separately in the local profile and prefers stable recording IDs; no file relocation, database migration, replay scan, or export format change.
+
+## Crom Abyss encounter enemies and Folamh retries (64.i)
+
+- Group one Barrier and Giga Glas with the first Folamh attempt, and subsequent Folamh retries within the same Abyss run. New Barrier/Glas evidence or competing difficulty evidence establishes a separate run; room-only attempts still work.
+- Move Abyssal Barrier, Giga Glas and Folamh’s Apparitions out of minor-enemy groups into the appropriate attempt. Preserve individual boss-only and enemy-only selections.
+- Add per-instance damage, engagement DPS and contribution share cards below the standalone report, with a second selectable exact-hit scatter and per-player skill breakdown. No new boss encounter list entries; boss-only DPS remains isolated.
+- Validated grouping against the December 24 recording (one run, three Folamh attempts, seven intermediate entities). No packet or Companion schema changes.
+
 ## Portable report player damage bars (64.h)
 
 - Player-name headers in standalone HTML and session ZIP reports fill proportionally to the highest total-damage player in the current view, matching the Damage Dealt full-row meter. The fill retains the existing Arcana colors and mixed gradients, and minimizing or reordering player panels does not rescale it. Zero damage leaves the header unfilled.

@@ -6,7 +6,7 @@ import { makeReportZip } from './batchZip';
 export type BundleReport = { name: string; payload: string; metadata: SessionExportMetadata };
 export type BundleEntry = {
   id: string; path: string; type: 'combat-session'; payloadFormat: 'html-report';
-  dataSchemaVersion: 1; dataSchemas: { companion: 1; skillObservation: 1; damageHit: 1; skillUse: 1; encounter: 1; timeShift: 1 };
+  dataSchemaVersion: 1; dataSchemas: { companion: 1; skillObservation: 1; damageHit: 1; skillUse: 1; encounter: 1; timeShift: 1; damageTaken: 1 };
   startAt: string | null; endAt: string | null; scope: SessionExportMetadata['scope'];
   healingIncomplete: boolean; payloadSha256?: string; fileSha256?: string;
 };
@@ -56,7 +56,7 @@ export async function makeSessionBundle(reports: BundleReport[], createdAt = new
     const fileSha256 = await sha256(content);
     files.push({name,html:content});
     entries.push({id:metadata.id,path:name,type:'combat-session',payloadFormat:'html-report',
-      dataSchemaVersion:1,dataSchemas:{companion:1,skillObservation:1,damageHit:1,skillUse:1,encounter:1,timeShift:1},
+      dataSchemaVersion:1,dataSchemas:{companion:1,skillObservation:1,damageHit:1,skillUse:1,encounter:1,timeShift:1,damageTaken:1},
       startAt:metadata.startAt,endAt:metadata.endAt,scope:metadata.scope,healingIncomplete:metadata.healingIncomplete,
       payloadSha256,fileSha256});
   }

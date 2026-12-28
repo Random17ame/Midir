@@ -55,6 +55,21 @@ assert.equal(resolvePlayerArcanaWindow(player, 100, 110).name, 'Alchemic Sharpsh
 assert.equal(resolvePlayerArcanaWindow(player, 300, 320).status, 'unknown');
 assert.equal(resolvePlayerArcana({ ...player, damageByTarget: {} }, summary, 'stage-5').status, 'unknown');
 assert.equal(resolvePlayerArcana({ ...player, skillActivations: [{ atMs: 1000*205, skillId: guardianId, targetId: 'stage5-enemy' }], damageByTarget: {} }, summary, 'stage-5').name, 'Sacred Guardian');
+// Resonant Litany is 59009 in the bundled registry (59003 is a different skill).
+const litany=59009;
+assert.equal(require('../../cmd/dilmeterapi/static_data/skills.json')[litany].name,'Resonant Litany');
+assert.equal(getSkillArcana(litany).name,'Harmonic Saint');
+const saint={id:'200',name:'Saint',overallStats:{skills:{}},damageByTarget:{},skillActivations:[],damageEvents:[]};
+for(const opcode of [0x7926,0x7936]){
+  const evidence={...saint,skillObservations:[{opcode,actorVerified:true,actionType:2,skillId:litany,atMs:101000}]};
+  assert.equal(resolvePlayerArcana(evidence,summary).name,'Harmonic Saint');
+  assert.equal(resolvePlayerArcana({...evidence,skillObservations:[{...evidence.skillObservations[0],actorVerified:false}]},summary).status,'unknown');
+  assert.equal(resolvePlayerArcana({...evidence,skillObservations:[{...evidence.skillObservations[0],actionType:1}]},summary).status,'unknown');
+}
+const litanyUse={...saint,skillActivations:[{skillId:litany,atMs:101000,targetId:'stage2-enemy'}]};
+assert.equal(resolvePlayerArcana(litanyUse,summary,'stage-2').name,'Harmonic Saint');
+assert.equal(resolvePlayerArcanaWindow(litanyUse,100,110).name,'Harmonic Saint');
+assert.equal(resolvePlayerArcanaWindow(litanyUse,200,210).status,'unknown');
 const identities = resolvePlayerArcana(player, summary).identities;
 assert.deepEqual(Array.from(identities.map(a => a.name)), ['Alchemic Sharpshooter', 'Sacred Guardian']);
 const two = arcanaBarBackground(identities);

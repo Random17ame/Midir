@@ -194,8 +194,24 @@ type DamageTakenDetails struct {
 	MaxDamage       float32 `json:"maxDamage"`
 }
 
+// PreciseDamageTakenEvent is replay-only observed incoming damage evidence.
+type PreciseDamageTakenEvent struct {
+	AttackerID         string  `json:"attackerId"`
+	AttackerName       string  `json:"attackerName"`
+	SkillID            uint16  `json:"skillId"`
+	AtMs               int64   `json:"atMs"`
+	TimestampPrecision string  `json:"timestampPrecision"`
+	Damage             float32 `json:"damage"`
+	ManaDamage         float32 `json:"manaDamage"`
+	Critical           bool    `json:"critical"`
+	Delayed            bool    `json:"delayed"`
+	PetRaceID          uint32  `json:"petRaceId,omitempty"`
+	PetName            string  `json:"petName,omitempty"`
+}
+
 // PlayerDamageTakenStats holds all the damage taken information for a single player.
 type PlayerDamageTakenStats struct {
+	Events          []PreciseDamageTakenEvent       `json:"events,omitempty"`
 	PlayerID        string                        `json:"playerId"`
 	PlayerName      string                        `json:"playerName"`
 	TotalDamage     float32                       `json:"totalDamage"` // HP + Mana
@@ -251,6 +267,7 @@ type EntityState struct {
 
 // FightSummary's EncounterDuration now represents the time from the first to last damage event.
 type FightSummary struct {
+	DamageTakenEventsAvailable bool `json:"damageTakenEventsAvailable,omitempty"`
 	// On-demand naming/share queries only; omitted from ordinary summaries and exports.
 	NamingActivity         map[string][]namingActivityPoint `json:"namingActivity,omitempty"`
 	NamingParticipantNames map[string]string                `json:"namingParticipantNames,omitempty"`

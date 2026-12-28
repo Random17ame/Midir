@@ -4,7 +4,7 @@ Midir is a Mabinogi combat parser and damage meter with a Go packet-processing
 backend and a Vue/TypeScript frontend. It is based on the
 [KR damage meter](https://gitlab.com/prilus/mabidilmeter).
 
-**Current release:** Midir-64.h.
+**Current release:** Midir-64.l.
 
 Live combat and new recordings use the December 17 combat-action format (`0x7936`). Historical recordings can be reopened and exported with their recorded `0x7926` skill evidence. A post-patch recording verified ordinary damage and multi-Arcana evidence. Re-export older recordings to include restored support-only observations and numeric effect field types. See [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) if damage is missing.
 
@@ -12,11 +12,18 @@ Live combat and new recordings use the December 17 combat-action format (`0x7936
 
 - Live and saved damage, DPS, healing, skill breakdowns, boss HP, death flags and Ghost Runner comparisons.
 - Evidence-based target, boss and dungeon-run selections; encounter-scoped Arcana, pet attribution and custom colors.
-- Persistent session library with compact metadata and full recording replay on demand.
+- Persistent session library with compact metadata, nested organizing folders, content/party/schedule filters, and full recording replay on demand.
 - Self-contained interactive HTML reports with touchscreen scatter inspection, independent skill/hit selection, Pall, Time Shift and music overlays.
 - Independent 10-, 30- and 60-second boss-damage personal bests, ordinary and Time Shift boards, and Mixed rankings.
 
 Recognition of some dungeon runs and mechanics is provisional. Midir retains recorded evidence and does not invent missing hits, activations, clears or status effects.
+
+### Organizing saved sessions
+
+- Use the folder-plus button in the Sessions drawer to create a folder or subfolder. Move recordings using each session's menu or the bulk Move sessions button. Folder menus also support renaming, moving, and removal.
+- The home and parent buttons and clickable breadcrumb navigate folders; All sessions flattens the collection. Search and active filters include descendants of the current folder, with a folder path on matching records.
+- The filter button supports multiple content types, recorded party sizes and enabled schedules. Values within one category are alternatives; different categories and search combine. Schedule matching uses the current local-time naming schedules (including overnight windows), not the session title. Sessions without sufficient metadata remain available under unknown/unrecognized choices.
+- Folder membership is saved in the local application profile, not in the NDJSON files. Removing a folder promotes its sessions and subfolders to its parent; it never deletes recordings. Existing batch exports/deletes are independent of the drawer filters.
 
 ### Personal Bests
 

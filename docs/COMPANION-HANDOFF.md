@@ -1,4 +1,26 @@
-# Companion integration — Midir-64.h
+# Companion integration — Midir-64.l
+
+## Incoming damage evidence (64.k)
+
+Read the same HTML application/json payload as the existing exact outgoing and skill evidence. The ZIP manifest advertises optional `dataSchemas.damageTaken: 1`. New top-level additive fields:
+
+- `damageTakenSchemaVersion: 1` and `damageTakenEvidence: "recorded" | "unavailable"`. Missing fields or unavailable means incoming event evidence is not available; an empty array with recorded means no matching observed events, not proof of invulnerability.
+- `damageTakenPlayers[]`: selected recipient identities (`id`, `name`, `color`, `arcanaIdentities`).
+- `damageTakenEvents[]`: `playerId` is recipient (string); `attackerId` is attributed source (string); `attackerName`, `skillId`, `skillName`, `eventIndex` (within recipient's replay event list), `atMs` (Unix milliseconds), `relativeMs` (same session origin as outgoing hits/skill observations), `timestampPrecision` ("millisecond" when recorded, "second" when reconstructed from legacy At), `damage` (HP), `manaDamage` (mana), `critical`, `delayed`, optional `petRaceId` and `petName`. A zero or missing skill ID is unknown. Do not coerce IDs to JS numbers.
+- The event stream contains only selected recipients, all recorded times/sources; a selected encounter/target affects presentation, not the embedded raw stream. As of 64.l, concrete source selections use exact instance IDs across the recording, intersected with the export's explicit target scope if present. This retains incoming hits before/after the outgoing engagement clock. All-source attempt views use encounter bounds in session-relative seconds, inclusive recorded seconds. No schema changes.
+- Never infer successful parries, blocked attacks, complete incoming attack counts or Virtue gains merely from these records. Capture excludes fully zero damage combat packets; minimalist mode suppresses healing, not nonnegative damage observations; conditions retain their existing precision. Use timestamp precision and documented condition intervals when correlating later Sacred Guardian evidence. No condition-schema changes. Existing exports need re-exporting from original recordings; old Companion readers can ignore these optional additions.
+
+## Harmonic Saint evidence (64.j)
+
+Include Resonant Litany, skill ID `59009`, in the Harmonic Saint skill allowlist, alongside the existing `59000–59008` IDs. This is attribution evidence under the existing verified-actor/explicit-use rules, not proof of healing or a completed cast. No new fields or schema revision. Regenerate earlier exports if they contain the evidence but lack the updated Arcana identity. The new local session folder/filter UI is presentation metadata only and is not transferred to Companion.
+
+
+## Crom Abyss encounter enemies (64.i)
+
+The standalone HTML viewer now exposes an optional additive `views[].abyssEnemies` array. Each entry contains string `id`, `label`, session-relative `start` (seconds), `duration` (seconds, minimum one), `total`, and `contributions[]` records with player ID, name, color, damage, DPS and skill totals. Exact scatter hits are resolved from existing `damageHitEvents` by target ID (not copied into a new evidence stream). Damage contribution is relative to the selected players' total against that exact entity; DPS uses its engagement interval. Existing embedded-viewer imports require no changes.
+
+Barrier 193814 and Glas 193809 belong once to the first Folamh 193810 attempt. Apparitions 193811–193813 are attributed to their active Folamh attempt by observed engagement chronology. All retries are in one run until new pre-boss or competing difficulty evidence. No separate boss encounter records for mechanics, and no changes to `companion`, raw packet evidence, or version-1 schemas. The unverified race 193818 remains unchanged.
+
 
 ## Objective
 

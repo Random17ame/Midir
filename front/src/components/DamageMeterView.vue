@@ -475,7 +475,7 @@ import { findPhantasmRuns, PHANTASM_RUN_PREFIX, PHANTASM_MINOR_PREFIX, PHANTASM_
 import { findGlennOpenings, GLENN_OPENING_PREFIX, GLENN_OPENING_BARRIER_PREFIX } from '@/utils/glennOpening';
 import { findAlbyRuns, ALBY_RACES, ALBY_WAVES, ALBY_GROUP_PREFIX, ALBY_WAVE_PREFIX } from '@/utils/albyShineseeker';
 import { findGlennAttempts } from "@/utils/glennEncounter";
-import { findHighTierRuns } from '@/utils/highTierMinorGrouping';
+import { findHighTierRuns, ABYSS_ATTEMPT_PREFIX } from '@/utils/highTierMinorGrouping';
 import { findCromAttempts, findCromMechanics, CROM_IRUSAN, CROM_GLAS, CROM_GLAS_VARIANTS, CROM_GLAS_NAMES, CROM_DISCIPLE_RACES, CROM_MINOR_GROUP_ID, CROM_MINOR_RACES, CROM_IRUSAN_GROUP_PREFIX, CROM_GLAS_GROUP_PREFIX, CROM_MERCH_GROUP_PREFIX, CROM_DISCIPLES_GROUP_PREFIX } from "@/utils/cromEncounter";
 import { findMechanicGroups } from "@/utils/mechanicGroups";
 import { partitionMinorRuns } from "@/utils/instanceMinorGrouping";
@@ -1247,7 +1247,7 @@ export default defineComponent({
       // damage separate and group each observed minor segment by enemy name.
       for (const run of highTierRuns) {
         const mobs = targets.filter(t => run.minorIds.includes(t.id));
-        if (!mobs.length) continue;
+        if (!mobs.length && run.encounter!=='abyss') continue;
         const byName = new Map<string, typeof mobs>();
         for (const mob of mobs) {
           const name=(mob.rawName || mob.name || 'Enemy').trim();
@@ -1264,8 +1264,41 @@ export default defineComponent({
             damage:ts.reduce((sum,t)=>sum+t.damage,0),
           })), miscellaneous:[],
         };
+        if(run.encounter==='abyss'){
+          const byIds=(ids:string[])=>targets.filter(t=>ids.includes(t.id));
+          const children:any[]=[];
+          const makeMechanicGroup=(id:string,name:string,ids:string[],bossGroup?:any)=>{
+            const ts=byIds(ids),damage=ts.reduce((sum,t)=>sum+t.damage,0);
+            const mechanics=ts.filter(t=>run.mechanicIds.includes(t.id));
+            const sections=[...new Set(mechanics.map(t=>t.rawName||t.name))].map(name=>{
+              const members=mechanics.filter(t=>(t.rawName||t.name)===name);
+              return {id:id+'_'+name,label:name,targets:members,damage:members.reduce((n,t)=>n+t.damage,0)};
+            });
+            return {...(bossGroup||{}),id,name,rawName:name,isGroup:true,targets:ts,damage,
+              damagePercent:grandTotalDamage>0?damage/grandTotalDamage*100:0,
+              bossMembers:bossGroup?.bossMembers||[],phaseSections:sections,miscellaneous:[]};
+          };
+          run.attempts.forEach((attempt,i)=>{
+            const bossGroup=groupedList.find(g=>g.id==='group_'+attempt.bossId);
+            const child=makeMechanicGroup(ABYSS_ATTEMPT_PREFIX+attempt.bossId,'Folamh — Attempt '+(i+1),
+              [attempt.bossId,...attempt.mechanicIds],bossGroup);
+            // Even a target with no HP history remains individually selectable.
+            if(!child.bossMembers.length)child.bossMembers=byIds([attempt.bossId]);
+            children.push(child);
+            if(bossGroup)groupedList.splice(groupedList.indexOf(bossGroup),1);
+          });
+          if(!run.attempts.length&&run.mechanicIds.length)children.push(makeMechanicGroup(run.mechanicGroupId,'Encounter Enemies',run.mechanicIds));
+          if(mobs.length)children.push(minorGroup);
+          const runTargets=byIds(run.entityIds),total=runTargets.reduce((sum,t)=>sum+t.damage,0);
+          groupedList.push({id:run.runGroupId,name:run.name,rawName:run.name,isGroup:true,isDungeonRunGroup:true,
+            runChildren:children,targets:runTargets,bossMembers:[],damage:total,
+            damagePercent:grandTotalDamage>0?total/grandTotalDamage*100:0,currentHp:0,maxHp:0,hpPercent:0,hasHpUpdates:false,
+            startTime:run.startTime,phaseSections:[],miscellaneous:[]});
+          run.entityIds.forEach(id=>groupedTargetIds.add(id));
+          continue;
+        }
         const bossGroup=run.bossId ? groupedList.find(g=>g.id==='group_'+run.bossId) : null;
-        if (bossGroup || run.encounter === 'abyss') {
+        if (bossGroup) {
           const ids=new Set(run.entityIds);
           const runTargets=targets.filter(t=>ids.has(t.id));
           const total=runTargets.reduce((sum,t)=>sum+t.damage,0);

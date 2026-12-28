@@ -117,7 +117,22 @@ export interface DamageTakenDetails {
   maxDamage: number;
 }
 
+export interface PreciseDamageTakenEvent {
+  attackerId: string;
+  attackerName: string;
+  skillId: number;
+  atMs: number;
+  timestampPrecision: 'millisecond' | 'second';
+  damage: number;
+  manaDamage: number;
+  critical: boolean;
+  delayed: boolean;
+  petRaceId?: number;
+  petName?: string;
+}
+
 export interface PlayerDamageTakenStats {
+  events?: PreciseDamageTakenEvent[];
   playerId: string;
   playerName: string;
   totalDamage: number;
@@ -173,6 +188,7 @@ export interface EntityState {
 }
 
 export interface FightSummary {
+  damageTakenEventsAvailable?: boolean;
   /** On-demand naming/share evidence; times are absolute Unix seconds. */
   namingActivity?: Record<string, {at: number; relatedId?: string}[]>;
   namingParticipantNames?: Record<string, string>;
