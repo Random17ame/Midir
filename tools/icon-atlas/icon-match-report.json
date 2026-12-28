@@ -1,0 +1,2455 @@
+{
+  "summary": {
+    "matched": 1089,
+    "unmatched": 149,
+    "skipped": 3
+  },
+  "aliases": {
+    "conditions/GUI_condition_change03_0_2.png": "assets/icons/conditions/GUI_condition_change03_0_2.png",
+    "conditions/GUI_condition_change03_0_4.png": "assets/icons/conditions/GUI_condition_change03_0_4.png",
+    "conditions/GUI_condition_change03_10_1.png": "assets/icons/conditions/GUI_condition_change03_10_1.png",
+    "conditions/GUI_condition_change03_10_6.png": "assets/icons/conditions/GUI_condition_change03_10_6.png",
+    "conditions/GUI_condition_change03_11_1.png": "assets/icons/conditions/GUI_condition_change03_11_1.png",
+    "conditions/GUI_condition_change03_12_1.png": "assets/icons/conditions/GUI_condition_change03_12_1.png",
+    "conditions/GUI_condition_change03_13_1.png": "assets/icons/conditions/GUI_condition_change03_13_1.png",
+    "conditions/GUI_condition_change03_14_1.png": "assets/icons/conditions/GUI_condition_change03_14_1.png",
+    "conditions/GUI_condition_change03_15_1.png": "assets/icons/conditions/GUI_condition_change03_15_1.png",
+    "conditions/GUI_condition_change03_15_2.png": "assets/icons/conditions/GUI_condition_change03_15_2.png",
+    "conditions/GUI_condition_change03_1_2.png": "assets/icons/conditions/GUI_condition_change03_1_2.png",
+    "conditions/GUI_condition_change03_2_2.png": "assets/icons/conditions/GUI_condition_change03_2_2.png",
+    "conditions/GUI_condition_change03_2_4.png": "assets/icons/conditions/GUI_condition_change03_2_4.png",
+    "conditions/GUI_condition_change03_3_2.png": "assets/icons/conditions/GUI_condition_change03_3_2.png",
+    "conditions/GUI_condition_change03_4_2.png": "assets/icons/conditions/GUI_condition_change03_4_2.png",
+    "conditions/GUI_condition_change03_5_2.png": "assets/icons/conditions/GUI_condition_change03_5_2.png",
+    "conditions/GUI_condition_change03_6_2.png": "assets/icons/conditions/GUI_condition_change03_6_2.png",
+    "conditions/GUI_condition_change03_7_1.png": "assets/icons/conditions/GUI_condition_change03_7_1.png",
+    "conditions/GUI_condition_change03_8_1.png": "assets/icons/conditions/GUI_condition_change03_8_1.png",
+    "conditions/GUI_condition_change03_9_1.png": "assets/icons/conditions/GUI_condition_change03_9_1.png",
+    "conditions/GUI_condition_change04_0_0.png": "assets/icons/conditions/GUI_condition_change04_0_0.png",
+    "conditions/GUI_condition_change04_0_1.png": "assets/icons/conditions/GUI_condition_change04_0_1.png",
+    "conditions/GUI_condition_change04_0_2.png": "assets/icons/conditions/GUI_condition_change04_0_2.png",
+    "conditions/GUI_condition_change04_15_1.png": "assets/icons/conditions/GUI_condition_change04_15_1.png",
+    "conditions/GUI_condition_change04_1_0.png": "assets/icons/conditions/GUI_condition_change04_1_0.png",
+    "conditions/GUI_condition_change04_1_2.png": "assets/icons/conditions/GUI_condition_change04_1_2.png",
+    "conditions/GUI_condition_change04_2_0.png": "assets/icons/conditions/GUI_condition_change04_2_0.png",
+    "conditions/GUI_condition_change04_7_1.png": "assets/icons/conditions/GUI_condition_change04_7_1.png",
+    "conditions/GUI_condition_change04_8_1.png": "assets/icons/conditions/GUI_condition_change04_8_1.png",
+    "conditions/gui_condition_change02_0_0.png": "assets/icons/conditions/gui_condition_change02_0_0.png",
+    "conditions/gui_condition_change02_0_1.png": "assets/icons/conditions/gui_condition_change02_0_1.png",
+    "conditions/gui_condition_change02_0_2.png": "assets/icons/conditions/gui_condition_change02_0_2.png",
+    "conditions/gui_condition_change02_0_3.png": "assets/icons/conditions/gui_condition_change02_0_3.png",
+    "conditions/gui_condition_change02_0_4.png": "assets/icons/conditions/gui_condition_change02_0_4.png",
+    "conditions/gui_condition_change02_0_5.png": "assets/icons/conditions/gui_condition_change02_0_5.png",
+    "conditions/gui_condition_change02_0_6.png": "assets/icons/conditions/gui_condition_change02_0_6.png",
+    "conditions/gui_condition_change02_10_0.png": "assets/icons/conditions/gui_condition_change02_10_0.png",
+    "conditions/gui_condition_change02_10_1.png": "assets/icons/conditions/gui_condition_change02_10_1.png",
+    "conditions/gui_condition_change02_10_2.png": "assets/icons/conditions/gui_condition_change02_10_2.png",
+    "conditions/gui_condition_change02_10_3.png": "assets/icons/conditions/gui_condition_change02_10_3.png",
+    "conditions/gui_condition_change02_10_5.png": "assets/icons/conditions/gui_condition_change02_10_5.png",
+    "conditions/gui_condition_change02_10_6.png": "assets/icons/conditions/gui_condition_change02_10_6.png",
+    "conditions/gui_condition_change02_10_7.png": "assets/icons/conditions/gui_condition_change02_10_7.png",
+    "conditions/gui_condition_change02_11_0.png": "assets/icons/conditions/gui_condition_change02_11_0.png",
+    "conditions/gui_condition_change02_11_1.png": "assets/icons/conditions/gui_condition_change02_11_1.png",
+    "conditions/gui_condition_change02_11_2.png": "assets/icons/conditions/gui_condition_change02_11_2.png",
+    "conditions/gui_condition_change02_11_3.png": "assets/icons/conditions/gui_condition_change02_11_3.png",
+    "conditions/gui_condition_change02_11_4.png": "assets/icons/conditions/gui_condition_change02_11_4.png",
+    "conditions/gui_condition_change02_11_5.png": "assets/icons/conditions/gui_condition_change02_11_5.png",
+    "conditions/gui_condition_change02_11_6.png": "assets/icons/conditions/gui_condition_change02_11_6.png",
+    "conditions/gui_condition_change02_11_7.png": "assets/icons/conditions/gui_condition_change02_11_7.png",
+    "conditions/gui_condition_change02_12_0.png": "assets/icons/conditions/gui_condition_change02_12_0.png",
+    "conditions/gui_condition_change02_12_1.png": "assets/icons/conditions/gui_condition_change02_12_1.png",
+    "conditions/gui_condition_change02_12_2.png": "assets/icons/conditions/gui_condition_change02_12_2.png",
+    "conditions/gui_condition_change02_12_3.png": "assets/icons/conditions/gui_condition_change02_12_3.png",
+    "conditions/gui_condition_change02_12_4.png": "assets/icons/conditions/gui_condition_change02_12_4.png",
+    "conditions/gui_condition_change02_12_5.png": "assets/icons/conditions/gui_condition_change02_12_5.png",
+    "conditions/gui_condition_change02_12_6.png": "assets/icons/conditions/gui_condition_change02_12_6.png",
+    "conditions/gui_condition_change02_12_7.png": "assets/icons/conditions/gui_condition_change02_12_7.png",
+    "conditions/gui_condition_change02_13_0.png": "assets/icons/conditions/gui_condition_change02_13_0.png",
+    "conditions/gui_condition_change02_13_1.png": "assets/icons/conditions/gui_condition_change02_13_1.png",
+    "conditions/gui_condition_change02_13_2.png": "assets/icons/conditions/gui_condition_change02_13_2.png",
+    "conditions/gui_condition_change02_13_3.png": "assets/icons/conditions/gui_condition_change02_13_3.png",
+    "conditions/gui_condition_change02_13_4.png": "assets/icons/conditions/gui_condition_change02_13_4.png",
+    "conditions/gui_condition_change02_13_5.png": "assets/icons/conditions/gui_condition_change02_13_5.png",
+    "conditions/gui_condition_change02_13_6.png": "assets/icons/conditions/gui_condition_change02_13_6.png",
+    "conditions/gui_condition_change02_13_7.png": "assets/icons/conditions/gui_condition_change02_13_7.png",
+    "conditions/gui_condition_change02_14_0.png": "assets/icons/conditions/gui_condition_change02_14_0.png",
+    "conditions/gui_condition_change02_14_1.png": "assets/icons/conditions/gui_condition_change02_14_1.png",
+    "conditions/gui_condition_change02_14_2.png": "assets/icons/conditions/gui_condition_change02_14_2.png",
+    "conditions/gui_condition_change02_14_3.png": "assets/icons/conditions/gui_condition_change02_14_3.png",
+    "conditions/gui_condition_change02_14_4.png": "assets/icons/conditions/gui_condition_change02_14_4.png",
+    "conditions/gui_condition_change02_14_5.png": "assets/icons/conditions/gui_condition_change02_14_5.png",
+    "conditions/gui_condition_change02_14_6.png": "assets/icons/conditions/gui_condition_change02_14_6.png",
+    "conditions/gui_condition_change02_14_7.png": "assets/icons/conditions/gui_condition_change02_14_7.png",
+    "conditions/gui_condition_change02_15_0.png": "assets/icons/conditions/gui_condition_change02_15_0.png",
+    "conditions/gui_condition_change02_15_1.png": "assets/icons/conditions/gui_condition_change02_15_1.png",
+    "conditions/gui_condition_change02_15_2.png": "assets/icons/conditions/gui_condition_change02_15_2.png",
+    "conditions/gui_condition_change02_15_3.png": "assets/icons/conditions/gui_condition_change02_15_3.png",
+    "conditions/gui_condition_change02_15_4.png": "assets/icons/conditions/gui_condition_change02_15_4.png",
+    "conditions/gui_condition_change02_15_5.png": "assets/icons/conditions/gui_condition_change02_15_5.png",
+    "conditions/gui_condition_change02_15_7.png": "assets/icons/conditions/gui_condition_change02_15_7.png",
+    "conditions/gui_condition_change02_1_0.png": "assets/icons/conditions/gui_condition_change02_1_0.png",
+    "conditions/gui_condition_change02_1_1.png": "assets/icons/conditions/gui_condition_change02_1_1.png",
+    "conditions/gui_condition_change02_1_2.png": "assets/icons/conditions/gui_condition_change02_1_2.png",
+    "conditions/gui_condition_change02_1_3.png": "assets/icons/conditions/gui_condition_change02_1_3.png",
+    "conditions/gui_condition_change02_1_4.png": "assets/icons/conditions/gui_condition_change02_1_4.png",
+    "conditions/gui_condition_change02_1_5.png": "assets/icons/conditions/gui_condition_change02_1_5.png",
+    "conditions/gui_condition_change02_1_6.png": "assets/icons/conditions/gui_condition_change02_1_6.png",
+    "conditions/gui_condition_change02_1_7.png": "assets/icons/conditions/gui_condition_change02_1_7.png",
+    "conditions/gui_condition_change02_2_0.png": "assets/icons/conditions/gui_condition_change02_2_0.png",
+    "conditions/gui_condition_change02_2_1.png": "assets/icons/conditions/gui_condition_change02_2_1.png",
+    "conditions/gui_condition_change02_2_2.png": "assets/icons/conditions/gui_condition_change02_2_2.png",
+    "conditions/gui_condition_change02_2_3.png": "assets/icons/conditions/gui_condition_change02_2_3.png",
+    "conditions/gui_condition_change02_2_4.png": "assets/icons/conditions/gui_condition_change02_2_4.png",
+    "conditions/gui_condition_change02_2_6.png": "assets/icons/conditions/gui_condition_change02_2_6.png",
+    "conditions/gui_condition_change02_3_1.png": "assets/icons/conditions/gui_condition_change02_3_1.png",
+    "conditions/gui_condition_change02_3_2.png": "assets/icons/conditions/gui_condition_change02_3_2.png",
+    "conditions/gui_condition_change02_3_3.png": "assets/icons/conditions/gui_condition_change02_3_3.png",
+    "conditions/gui_condition_change02_3_4.png": "assets/icons/conditions/gui_condition_change02_3_4.png",
+    "conditions/gui_condition_change02_3_5.png": "assets/icons/conditions/gui_condition_change02_3_5.png",
+    "conditions/gui_condition_change02_3_6.png": "assets/icons/conditions/gui_condition_change02_3_6.png",
+    "conditions/gui_condition_change02_4_0.png": "assets/icons/conditions/gui_condition_change02_4_0.png",
+    "conditions/gui_condition_change02_4_1.png": "assets/icons/conditions/gui_condition_change02_4_1.png",
+    "conditions/gui_condition_change02_4_2.png": "assets/icons/conditions/gui_condition_change02_4_2.png",
+    "conditions/gui_condition_change02_4_3.png": "assets/icons/conditions/gui_condition_change02_4_3.png",
+    "conditions/gui_condition_change02_4_4.png": "assets/icons/conditions/gui_condition_change02_4_4.png",
+    "conditions/gui_condition_change02_4_5.png": "assets/icons/conditions/gui_condition_change02_4_5.png",
+    "conditions/gui_condition_change02_4_6.png": "assets/icons/conditions/gui_condition_change02_4_6.png",
+    "conditions/gui_condition_change02_4_7.png": "assets/icons/conditions/gui_condition_change02_4_7.png",
+    "conditions/gui_condition_change02_5_0.png": "assets/icons/conditions/gui_condition_change02_5_0.png",
+    "conditions/gui_condition_change02_5_2.png": "assets/icons/conditions/gui_condition_change02_5_2.png",
+    "conditions/gui_condition_change02_5_3.png": "assets/icons/conditions/gui_condition_change02_5_3.png",
+    "conditions/gui_condition_change02_5_4.png": "assets/icons/conditions/gui_condition_change02_5_4.png",
+    "conditions/gui_condition_change02_5_5.png": "assets/icons/conditions/gui_condition_change02_5_5.png",
+    "conditions/gui_condition_change02_5_6.png": "assets/icons/conditions/gui_condition_change02_5_6.png",
+    "conditions/gui_condition_change02_5_7.png": "assets/icons/conditions/gui_condition_change02_5_7.png",
+    "conditions/gui_condition_change02_6_0.png": "assets/icons/conditions/gui_condition_change02_6_0.png",
+    "conditions/gui_condition_change02_6_2.png": "assets/icons/conditions/gui_condition_change02_6_2.png",
+    "conditions/gui_condition_change02_6_3.png": "assets/icons/conditions/gui_condition_change02_6_3.png",
+    "conditions/gui_condition_change02_6_4.png": "assets/icons/conditions/gui_condition_change02_6_4.png",
+    "conditions/gui_condition_change02_6_6.png": "assets/icons/conditions/gui_condition_change02_6_6.png",
+    "conditions/gui_condition_change02_6_7.png": "assets/icons/conditions/gui_condition_change02_6_7.png",
+    "conditions/gui_condition_change02_7_0.png": "assets/icons/conditions/gui_condition_change02_7_0.png",
+    "conditions/gui_condition_change02_7_2.png": "assets/icons/conditions/gui_condition_change02_7_2.png",
+    "conditions/gui_condition_change02_7_3.png": "assets/icons/conditions/gui_condition_change02_7_3.png",
+    "conditions/gui_condition_change02_7_5.png": "assets/icons/conditions/gui_condition_change02_7_5.png",
+    "conditions/gui_condition_change02_7_6.png": "assets/icons/conditions/gui_condition_change02_7_6.png",
+    "conditions/gui_condition_change02_7_7.png": "assets/icons/conditions/gui_condition_change02_7_7.png",
+    "conditions/gui_condition_change02_8_0.png": "assets/icons/conditions/gui_condition_change02_8_0.png",
+    "conditions/gui_condition_change02_8_2.png": "assets/icons/conditions/gui_condition_change02_8_2.png",
+    "conditions/gui_condition_change02_8_3.png": "assets/icons/conditions/gui_condition_change02_8_3.png",
+    "conditions/gui_condition_change02_8_5.png": "assets/icons/conditions/gui_condition_change02_8_5.png",
+    "conditions/gui_condition_change02_8_6.png": "assets/icons/conditions/gui_condition_change02_8_6.png",
+    "conditions/gui_condition_change02_8_7.png": "assets/icons/conditions/gui_condition_change02_8_7.png",
+    "conditions/gui_condition_change02_9_0.png": "assets/icons/conditions/gui_condition_change02_9_0.png",
+    "conditions/gui_condition_change02_9_1.png": "assets/icons/conditions/gui_condition_change02_9_1.png",
+    "conditions/gui_condition_change02_9_2.png": "assets/icons/conditions/gui_condition_change02_9_2.png",
+    "conditions/gui_condition_change02_9_3.png": "assets/icons/conditions/gui_condition_change02_9_3.png",
+    "conditions/gui_condition_change02_9_5.png": "assets/icons/conditions/gui_condition_change02_9_5.png",
+    "conditions/gui_condition_change02_9_6.png": "assets/icons/conditions/gui_condition_change02_9_6.png",
+    "conditions/gui_condition_change02_9_7.png": "assets/icons/conditions/gui_condition_change02_9_7.png",
+    "conditions/gui_condition_change03_0_0.png": "assets/icons/conditions/gui_condition_change03_0_0.png",
+    "conditions/gui_condition_change03_0_1.png": "assets/icons/conditions/gui_condition_change03_0_1.png",
+    "conditions/gui_condition_change03_0_3.png": "assets/icons/conditions/gui_condition_change03_0_3.png",
+    "conditions/gui_condition_change03_0_6.png": "assets/icons/conditions/gui_condition_change03_0_6.png",
+    "conditions/gui_condition_change03_0_7.png": "assets/icons/conditions/gui_condition_change03_0_7.png",
+    "conditions/gui_condition_change03_10_0.png": "assets/icons/conditions/gui_condition_change03_10_0.png",
+    "conditions/gui_condition_change03_10_2.png": "assets/icons/conditions/gui_condition_change03_10_2.png",
+    "conditions/gui_condition_change03_10_3.png": "assets/icons/conditions/gui_condition_change03_10_3.png",
+    "conditions/gui_condition_change03_10_4.png": "assets/icons/conditions/gui_condition_change03_10_4.png",
+    "conditions/gui_condition_change03_10_5.png": "assets/icons/conditions/gui_condition_change03_10_5.png",
+    "conditions/gui_condition_change03_10_7.png": "assets/icons/conditions/gui_condition_change03_10_7.png",
+    "conditions/gui_condition_change03_11_0.png": "assets/icons/conditions/gui_condition_change03_11_0.png",
+    "conditions/gui_condition_change03_11_2.png": "assets/icons/conditions/gui_condition_change03_11_2.png",
+    "conditions/gui_condition_change03_11_4.png": "assets/icons/conditions/gui_condition_change03_11_4.png",
+    "conditions/gui_condition_change03_11_5.png": "assets/icons/conditions/gui_condition_change03_11_5.png",
+    "conditions/gui_condition_change03_11_6.png": "assets/icons/conditions/gui_condition_change03_11_6.png",
+    "conditions/gui_condition_change03_11_7.png": "assets/icons/conditions/gui_condition_change03_11_7.png",
+    "conditions/gui_condition_change03_12_0.png": "assets/icons/conditions/gui_condition_change03_12_0.png",
+    "conditions/gui_condition_change03_12_2.png": "assets/icons/conditions/gui_condition_change03_12_2.png",
+    "conditions/gui_condition_change03_12_3.png": "assets/icons/conditions/gui_condition_change03_12_3.png",
+    "conditions/gui_condition_change03_12_4.png": "assets/icons/conditions/gui_condition_change03_12_4.png",
+    "conditions/gui_condition_change03_12_5.png": "assets/icons/conditions/gui_condition_change03_12_5.png",
+    "conditions/gui_condition_change03_12_7.png": "assets/icons/conditions/gui_condition_change03_12_7.png",
+    "conditions/gui_condition_change03_13_0.png": "assets/icons/conditions/gui_condition_change03_13_0.png",
+    "conditions/gui_condition_change03_13_2.png": "assets/icons/conditions/gui_condition_change03_13_2.png",
+    "conditions/gui_condition_change03_13_3.png": "assets/icons/conditions/gui_condition_change03_13_3.png",
+    "conditions/gui_condition_change03_13_4.png": "assets/icons/conditions/gui_condition_change03_13_4.png",
+    "conditions/gui_condition_change03_13_5.png": "assets/icons/conditions/gui_condition_change03_13_5.png",
+    "conditions/gui_condition_change03_13_6.png": "assets/icons/conditions/gui_condition_change03_13_6.png",
+    "conditions/gui_condition_change03_13_7.png": "assets/icons/conditions/gui_condition_change03_13_7.png",
+    "conditions/gui_condition_change03_14_0.png": "assets/icons/conditions/gui_condition_change03_14_0.png",
+    "conditions/gui_condition_change03_14_2.png": "assets/icons/conditions/gui_condition_change03_14_2.png",
+    "conditions/gui_condition_change03_14_3.png": "assets/icons/conditions/gui_condition_change03_14_3.png",
+    "conditions/gui_condition_change03_14_4.png": "assets/icons/conditions/gui_condition_change03_14_4.png",
+    "conditions/gui_condition_change03_14_5.png": "assets/icons/conditions/gui_condition_change03_14_5.png",
+    "conditions/gui_condition_change03_14_6.png": "assets/icons/conditions/gui_condition_change03_14_6.png",
+    "conditions/gui_condition_change03_15_0.png": "assets/icons/conditions/gui_condition_change03_15_0.png",
+    "conditions/gui_condition_change03_15_3.png": "assets/icons/conditions/gui_condition_change03_15_3.png",
+    "conditions/gui_condition_change03_15_4.png": "assets/icons/conditions/gui_condition_change03_15_4.png",
+    "conditions/gui_condition_change03_15_5.png": "assets/icons/conditions/gui_condition_change03_15_5.png",
+    "conditions/gui_condition_change03_15_6.png": "assets/icons/conditions/gui_condition_change03_15_6.png",
+    "conditions/gui_condition_change03_15_7.png": "assets/icons/conditions/gui_condition_change03_15_7.png",
+    "conditions/gui_condition_change03_1_0.png": "assets/icons/conditions/gui_condition_change03_1_0.png",
+    "conditions/gui_condition_change03_1_1.png": "assets/icons/conditions/gui_condition_change03_1_1.png",
+    "conditions/gui_condition_change03_1_3.png": "assets/icons/conditions/gui_condition_change03_1_3.png",
+    "conditions/gui_condition_change03_1_4.png": "assets/icons/conditions/gui_condition_change03_1_4.png",
+    "conditions/gui_condition_change03_1_5.png": "assets/icons/conditions/gui_condition_change03_1_5.png",
+    "conditions/gui_condition_change03_1_6.png": "assets/icons/conditions/gui_condition_change03_1_6.png",
+    "conditions/gui_condition_change03_1_7.png": "assets/icons/conditions/gui_condition_change03_1_7.png",
+    "conditions/gui_condition_change03_2_1.png": "assets/icons/conditions/gui_condition_change03_2_1.png",
+    "conditions/gui_condition_change03_2_3.png": "assets/icons/conditions/gui_condition_change03_2_3.png",
+    "conditions/gui_condition_change03_2_5.png": "assets/icons/conditions/gui_condition_change03_2_5.png",
+    "conditions/gui_condition_change03_2_6.png": "assets/icons/conditions/gui_condition_change03_2_6.png",
+    "conditions/gui_condition_change03_3_0.png": "assets/icons/conditions/gui_condition_change03_3_0.png",
+    "conditions/gui_condition_change03_3_1.png": "assets/icons/conditions/gui_condition_change03_3_1.png",
+    "conditions/gui_condition_change03_3_3.png": "assets/icons/conditions/gui_condition_change03_3_3.png",
+    "conditions/gui_condition_change03_3_4.png": "assets/icons/conditions/gui_condition_change03_3_4.png",
+    "conditions/gui_condition_change03_3_5.png": "assets/icons/conditions/gui_condition_change03_3_5.png",
+    "conditions/gui_condition_change03_3_6.png": "assets/icons/conditions/gui_condition_change03_3_6.png",
+    "conditions/gui_condition_change03_3_7.png": "assets/icons/conditions/gui_condition_change03_3_7.png",
+    "conditions/gui_condition_change03_4_0.png": "assets/icons/conditions/gui_condition_change03_4_0.png",
+    "conditions/gui_condition_change03_4_1.png": "assets/icons/conditions/gui_condition_change03_4_1.png",
+    "conditions/gui_condition_change03_4_3.png": "assets/icons/conditions/gui_condition_change03_4_3.png",
+    "conditions/gui_condition_change03_4_4.png": "assets/icons/conditions/gui_condition_change03_4_4.png",
+    "conditions/gui_condition_change03_4_5.png": "assets/icons/conditions/gui_condition_change03_4_5.png",
+    "conditions/gui_condition_change03_4_6.png": "assets/icons/conditions/gui_condition_change03_4_6.png",
+    "conditions/gui_condition_change03_4_7.png": "assets/icons/conditions/gui_condition_change03_4_7.png",
+    "conditions/gui_condition_change03_5_0.png": "assets/icons/conditions/gui_condition_change03_5_0.png",
+    "conditions/gui_condition_change03_5_1.png": "assets/icons/conditions/gui_condition_change03_5_1.png",
+    "conditions/gui_condition_change03_5_3.png": "assets/icons/conditions/gui_condition_change03_5_3.png",
+    "conditions/gui_condition_change03_5_4.png": "assets/icons/conditions/gui_condition_change03_5_4.png",
+    "conditions/gui_condition_change03_5_5.png": "assets/icons/conditions/gui_condition_change03_5_5.png",
+    "conditions/gui_condition_change03_5_6.png": "assets/icons/conditions/gui_condition_change03_5_6.png",
+    "conditions/gui_condition_change03_5_7.png": "assets/icons/conditions/gui_condition_change03_5_7.png",
+    "conditions/gui_condition_change03_6_0.png": "assets/icons/conditions/gui_condition_change03_6_0.png",
+    "conditions/gui_condition_change03_6_1.png": "assets/icons/conditions/gui_condition_change03_6_1.png",
+    "conditions/gui_condition_change03_6_3.png": "assets/icons/conditions/gui_condition_change03_6_3.png",
+    "conditions/gui_condition_change03_6_4.png": "assets/icons/conditions/gui_condition_change03_6_4.png",
+    "conditions/gui_condition_change03_6_5.png": "assets/icons/conditions/gui_condition_change03_6_5.png",
+    "conditions/gui_condition_change03_6_6.png": "assets/icons/conditions/gui_condition_change03_6_6.png",
+    "conditions/gui_condition_change03_6_7.png": "assets/icons/conditions/gui_condition_change03_6_7.png",
+    "conditions/gui_condition_change03_7_0.png": "assets/icons/conditions/gui_condition_change03_7_0.png",
+    "conditions/gui_condition_change03_7_2.png": "assets/icons/conditions/gui_condition_change03_7_2.png",
+    "conditions/gui_condition_change03_7_3.png": "assets/icons/conditions/gui_condition_change03_7_3.png",
+    "conditions/gui_condition_change03_7_4.png": "assets/icons/conditions/gui_condition_change03_7_4.png",
+    "conditions/gui_condition_change03_7_5.png": "assets/icons/conditions/gui_condition_change03_7_5.png",
+    "conditions/gui_condition_change03_7_6.png": "assets/icons/conditions/gui_condition_change03_7_6.png",
+    "conditions/gui_condition_change03_7_7.png": "assets/icons/conditions/gui_condition_change03_7_7.png",
+    "conditions/gui_condition_change03_8_0.png": "assets/icons/conditions/gui_condition_change03_8_0.png",
+    "conditions/gui_condition_change03_8_2.png": "assets/icons/conditions/gui_condition_change03_8_2.png",
+    "conditions/gui_condition_change03_8_3.png": "assets/icons/conditions/gui_condition_change03_8_3.png",
+    "conditions/gui_condition_change03_8_4.png": "assets/icons/conditions/gui_condition_change03_8_4.png",
+    "conditions/gui_condition_change03_8_5.png": "assets/icons/conditions/gui_condition_change03_8_5.png",
+    "conditions/gui_condition_change03_8_6.png": "assets/icons/conditions/gui_condition_change03_8_6.png",
+    "conditions/gui_condition_change03_8_7.png": "assets/icons/conditions/gui_condition_change03_8_7.png",
+    "conditions/gui_condition_change03_9_0.png": "assets/icons/conditions/gui_condition_change03_9_0.png",
+    "conditions/gui_condition_change03_9_2.png": "assets/icons/conditions/gui_condition_change03_9_2.png",
+    "conditions/gui_condition_change03_9_3.png": "assets/icons/conditions/gui_condition_change03_9_3.png",
+    "conditions/gui_condition_change03_9_4.png": "assets/icons/conditions/gui_condition_change03_9_4.png",
+    "conditions/gui_condition_change03_9_5.png": "assets/icons/conditions/gui_condition_change03_9_5.png",
+    "conditions/gui_condition_change03_9_6.png": "assets/icons/conditions/gui_condition_change03_9_6.png",
+    "conditions/gui_condition_change03_9_7.png": "assets/icons/conditions/gui_condition_change03_9_7.png",
+    "conditions/gui_condition_change04_10_0.png": "assets/icons/conditions/gui_condition_change04_10_0.png",
+    "conditions/gui_condition_change04_10_1.png": "assets/icons/conditions/gui_condition_change04_10_1.png",
+    "conditions/gui_condition_change04_10_2.png": "assets/icons/conditions/gui_condition_change04_10_2.png",
+    "conditions/gui_condition_change04_10_3.png": "assets/icons/conditions/gui_condition_change04_10_3.png",
+    "conditions/gui_condition_change04_11_0.png": "assets/icons/conditions/gui_condition_change04_11_0.png",
+    "conditions/gui_condition_change04_11_1.png": "assets/icons/conditions/gui_condition_change04_11_1.png",
+    "conditions/gui_condition_change04_12_1.png": "assets/icons/conditions/gui_condition_change04_12_1.png",
+    "conditions/gui_condition_change04_13_1.png": "assets/icons/conditions/gui_condition_change04_13_1.png",
+    "conditions/gui_condition_change04_14_1.png": "assets/icons/conditions/gui_condition_change04_14_1.png",
+    "conditions/gui_condition_change04_15_0.png": "assets/icons/conditions/gui_condition_change04_15_0.png",
+    "conditions/gui_condition_change04_15_2.png": "assets/icons/conditions/gui_condition_change04_15_2.png",
+    "conditions/gui_condition_change04_1_1.png": "assets/icons/conditions/gui_condition_change04_1_1.png",
+    "conditions/gui_condition_change04_2_1.png": "assets/icons/conditions/gui_condition_change04_2_1.png",
+    "conditions/gui_condition_change04_2_2.png": "assets/icons/conditions/gui_condition_change04_2_2.png",
+    "conditions/gui_condition_change04_3_1.png": "assets/icons/conditions/gui_condition_change04_3_1.png",
+    "conditions/gui_condition_change04_3_2.png": "assets/icons/conditions/gui_condition_change04_3_2.png",
+    "conditions/gui_condition_change04_4_0.png": "assets/icons/conditions/gui_condition_change04_4_0.png",
+    "conditions/gui_condition_change04_4_1.png": "assets/icons/conditions/gui_condition_change04_4_1.png",
+    "conditions/gui_condition_change04_4_2.png": "assets/icons/conditions/gui_condition_change04_4_2.png",
+    "conditions/gui_condition_change04_4_3.png": "assets/icons/conditions/gui_condition_change04_4_3.png",
+    "conditions/gui_condition_change04_5_0.png": "assets/icons/conditions/gui_condition_change04_5_0.png",
+    "conditions/gui_condition_change04_5_1.png": "assets/icons/conditions/gui_condition_change04_5_1.png",
+    "conditions/gui_condition_change04_5_2.png": "assets/icons/conditions/gui_condition_change04_5_2.png",
+    "conditions/gui_condition_change04_5_3.png": "assets/icons/conditions/gui_condition_change04_5_3.png",
+    "conditions/gui_condition_change04_6_0.png": "assets/icons/conditions/gui_condition_change04_6_0.png",
+    "conditions/gui_condition_change04_6_1.png": "assets/icons/conditions/gui_condition_change04_6_1.png",
+    "conditions/gui_condition_change04_6_2.png": "assets/icons/conditions/gui_condition_change04_6_2.png",
+    "conditions/gui_condition_change04_6_3.png": "assets/icons/conditions/gui_condition_change04_6_3.png",
+    "conditions/gui_condition_change04_7_0.png": "assets/icons/conditions/gui_condition_change04_7_0.png",
+    "conditions/gui_condition_change04_7_4.png": "assets/icons/conditions/gui_condition_change04_7_4.png",
+    "conditions/gui_condition_change04_8_2.png": "assets/icons/conditions/gui_condition_change04_8_2.png",
+    "conditions/gui_condition_change04_8_3.png": "assets/icons/conditions/gui_condition_change04_8_3.png",
+    "conditions/gui_condition_change04_9_0.png": "assets/icons/conditions/gui_condition_change04_9_0.png",
+    "conditions/gui_condition_change04_9_1.png": "assets/icons/conditions/gui_condition_change04_9_1.png",
+    "conditions/gui_condition_change04_9_2.png": "assets/icons/conditions/gui_condition_change04_9_2.png",
+    "conditions/gui_condition_change04_9_3.png": "assets/icons/conditions/gui_condition_change04_9_3.png",
+    "conditions/gui_condition_change_0_0.png": "assets/icons/conditions/gui_condition_change_0_0.png",
+    "conditions/gui_condition_change_0_2.png": "assets/icons/conditions/gui_condition_change_0_2.png",
+    "conditions/gui_condition_change_0_3.png": "assets/icons/conditions/gui_condition_change_0_3.png",
+    "conditions/gui_condition_change_0_5.png": "assets/icons/conditions/gui_condition_change_0_5.png",
+    "conditions/gui_condition_change_0_6.png": "assets/icons/conditions/gui_condition_change_0_6.png",
+    "conditions/gui_condition_change_0_7.png": "assets/icons/conditions/gui_condition_change_0_7.png",
+    "conditions/gui_condition_change_10_0.png": "assets/icons/conditions/gui_condition_change_10_0.png",
+    "conditions/gui_condition_change_10_1.png": "assets/icons/conditions/gui_condition_change_10_1.png",
+    "conditions/gui_condition_change_10_2.png": "assets/icons/conditions/gui_condition_change_10_2.png",
+    "conditions/gui_condition_change_10_3.png": "assets/icons/conditions/gui_condition_change_10_3.png",
+    "conditions/gui_condition_change_10_4.png": "assets/icons/conditions/gui_condition_change_10_4.png",
+    "conditions/gui_condition_change_10_5.png": "assets/icons/conditions/gui_condition_change_10_5.png",
+    "conditions/gui_condition_change_10_6.png": "assets/icons/conditions/gui_condition_change_10_6.png",
+    "conditions/gui_condition_change_10_7.png": "assets/icons/conditions/gui_condition_change_10_7.png",
+    "conditions/gui_condition_change_11_1.png": "assets/icons/conditions/gui_condition_change_11_1.png",
+    "conditions/gui_condition_change_11_2.png": "assets/icons/conditions/gui_condition_change_11_2.png",
+    "conditions/gui_condition_change_11_3.png": "assets/icons/conditions/gui_condition_change_11_3.png",
+    "conditions/gui_condition_change_11_4.png": "assets/icons/conditions/gui_condition_change_11_4.png",
+    "conditions/gui_condition_change_11_5.png": "assets/icons/conditions/gui_condition_change_11_5.png",
+    "conditions/gui_condition_change_11_6.png": "assets/icons/conditions/gui_condition_change_11_6.png",
+    "conditions/gui_condition_change_11_7.png": "assets/icons/conditions/gui_condition_change_11_7.png",
+    "conditions/gui_condition_change_12_0.png": "assets/icons/conditions/gui_condition_change_12_0.png",
+    "conditions/gui_condition_change_12_1.png": "assets/icons/conditions/gui_condition_change_12_1.png",
+    "conditions/gui_condition_change_12_2.png": "assets/icons/conditions/gui_condition_change_12_2.png",
+    "conditions/gui_condition_change_12_3.png": "assets/icons/conditions/gui_condition_change_12_3.png",
+    "conditions/gui_condition_change_12_4.png": "assets/icons/conditions/gui_condition_change_12_4.png",
+    "conditions/gui_condition_change_12_5.png": "assets/icons/conditions/gui_condition_change_12_5.png",
+    "conditions/gui_condition_change_12_6.png": "assets/icons/conditions/gui_condition_change_12_6.png",
+    "conditions/gui_condition_change_12_7.png": "assets/icons/conditions/gui_condition_change_12_7.png",
+    "conditions/gui_condition_change_13_0.png": "assets/icons/conditions/gui_condition_change_13_0.png",
+    "conditions/gui_condition_change_13_1.png": "assets/icons/conditions/gui_condition_change_13_1.png",
+    "conditions/gui_condition_change_13_2.png": "assets/icons/conditions/gui_condition_change_13_2.png",
+    "conditions/gui_condition_change_13_3.png": "assets/icons/conditions/gui_condition_change_13_3.png",
+    "conditions/gui_condition_change_13_4.png": "assets/icons/conditions/gui_condition_change_13_4.png",
+    "conditions/gui_condition_change_13_5.png": "assets/icons/conditions/gui_condition_change_13_5.png",
+    "conditions/gui_condition_change_13_6.png": "assets/icons/conditions/gui_condition_change_13_6.png",
+    "conditions/gui_condition_change_13_7.png": "assets/icons/conditions/gui_condition_change_13_7.png",
+    "conditions/gui_condition_change_14_1.png": "assets/icons/conditions/gui_condition_change_14_1.png",
+    "conditions/gui_condition_change_14_2.png": "assets/icons/conditions/gui_condition_change_14_2.png",
+    "conditions/gui_condition_change_14_3.png": "assets/icons/conditions/gui_condition_change_14_3.png",
+    "conditions/gui_condition_change_14_4.png": "assets/icons/conditions/gui_condition_change_14_4.png",
+    "conditions/gui_condition_change_14_5.png": "assets/icons/conditions/gui_condition_change_14_5.png",
+    "conditions/gui_condition_change_14_6.png": "assets/icons/conditions/gui_condition_change_14_6.png",
+    "conditions/gui_condition_change_14_7.png": "assets/icons/conditions/gui_condition_change_14_7.png",
+    "conditions/gui_condition_change_15_1.png": "assets/icons/conditions/gui_condition_change_15_1.png",
+    "conditions/gui_condition_change_15_2.png": "assets/icons/conditions/gui_condition_change_15_2.png",
+    "conditions/gui_condition_change_15_3.png": "assets/icons/conditions/gui_condition_change_15_3.png",
+    "conditions/gui_condition_change_15_4.png": "assets/icons/conditions/gui_condition_change_15_4.png",
+    "conditions/gui_condition_change_15_5.png": "assets/icons/conditions/gui_condition_change_15_5.png",
+    "conditions/gui_condition_change_15_6.png": "assets/icons/conditions/gui_condition_change_15_6.png",
+    "conditions/gui_condition_change_15_7.png": "assets/icons/conditions/gui_condition_change_15_7.png",
+    "conditions/gui_condition_change_1_0.png": "assets/icons/conditions/gui_condition_change_1_0.png",
+    "conditions/gui_condition_change_1_1.png": "assets/icons/conditions/gui_condition_change_1_1.png",
+    "conditions/gui_condition_change_1_2.png": "assets/icons/conditions/gui_condition_change_1_2.png",
+    "conditions/gui_condition_change_1_3.png": "assets/icons/conditions/gui_condition_change_1_3.png",
+    "conditions/gui_condition_change_1_4.png": "assets/icons/conditions/gui_condition_change_1_4.png",
+    "conditions/gui_condition_change_1_5.png": "assets/icons/conditions/gui_condition_change_1_5.png",
+    "conditions/gui_condition_change_1_6.png": "assets/icons/conditions/gui_condition_change_1_6.png",
+    "conditions/gui_condition_change_1_7.png": "assets/icons/conditions/gui_condition_change_1_7.png",
+    "conditions/gui_condition_change_2_0.png": "assets/icons/conditions/gui_condition_change_2_0.png",
+    "conditions/gui_condition_change_2_1.png": "assets/icons/conditions/gui_condition_change_2_1.png",
+    "conditions/gui_condition_change_2_2.png": "assets/icons/conditions/gui_condition_change_2_2.png",
+    "conditions/gui_condition_change_2_3.png": "assets/icons/conditions/gui_condition_change_2_3.png",
+    "conditions/gui_condition_change_2_4.png": "assets/icons/conditions/gui_condition_change_2_4.png",
+    "conditions/gui_condition_change_2_5.png": "assets/icons/conditions/gui_condition_change_2_5.png",
+    "conditions/gui_condition_change_2_6.png": "assets/icons/conditions/gui_condition_change_2_6.png",
+    "conditions/gui_condition_change_2_7.png": "assets/icons/conditions/gui_condition_change_2_7.png",
+    "conditions/gui_condition_change_3_0.png": "assets/icons/conditions/gui_condition_change_3_0.png",
+    "conditions/gui_condition_change_3_2.png": "assets/icons/conditions/gui_condition_change_3_2.png",
+    "conditions/gui_condition_change_3_3.png": "assets/icons/conditions/gui_condition_change_3_3.png",
+    "conditions/gui_condition_change_3_4.png": "assets/icons/conditions/gui_condition_change_3_4.png",
+    "conditions/gui_condition_change_3_5.png": "assets/icons/conditions/gui_condition_change_3_5.png",
+    "conditions/gui_condition_change_3_6.png": "assets/icons/conditions/gui_condition_change_3_6.png",
+    "conditions/gui_condition_change_3_7.png": "assets/icons/conditions/gui_condition_change_3_7.png",
+    "conditions/gui_condition_change_4_0.png": "assets/icons/conditions/gui_condition_change_4_0.png",
+    "conditions/gui_condition_change_4_1.png": "assets/icons/conditions/gui_condition_change_4_1.png",
+    "conditions/gui_condition_change_4_2.png": "assets/icons/conditions/gui_condition_change_4_2.png",
+    "conditions/gui_condition_change_4_3.png": "assets/icons/conditions/gui_condition_change_4_3.png",
+    "conditions/gui_condition_change_4_4.png": "assets/icons/conditions/gui_condition_change_4_4.png",
+    "conditions/gui_condition_change_4_6.png": "assets/icons/conditions/gui_condition_change_4_6.png",
+    "conditions/gui_condition_change_4_7.png": "assets/icons/conditions/gui_condition_change_4_7.png",
+    "conditions/gui_condition_change_5_0.png": "assets/icons/conditions/gui_condition_change_5_0.png",
+    "conditions/gui_condition_change_5_2.png": "assets/icons/conditions/gui_condition_change_5_2.png",
+    "conditions/gui_condition_change_5_3.png": "assets/icons/conditions/gui_condition_change_5_3.png",
+    "conditions/gui_condition_change_5_4.png": "assets/icons/conditions/gui_condition_change_5_4.png",
+    "conditions/gui_condition_change_5_6.png": "assets/icons/conditions/gui_condition_change_5_6.png",
+    "conditions/gui_condition_change_5_7.png": "assets/icons/conditions/gui_condition_change_5_7.png",
+    "conditions/gui_condition_change_6_0.png": "assets/icons/conditions/gui_condition_change_6_0.png",
+    "conditions/gui_condition_change_6_1.png": "assets/icons/conditions/gui_condition_change_6_1.png",
+    "conditions/gui_condition_change_6_2.png": "assets/icons/conditions/gui_condition_change_6_2.png",
+    "conditions/gui_condition_change_6_3.png": "assets/icons/conditions/gui_condition_change_6_3.png",
+    "conditions/gui_condition_change_6_4.png": "assets/icons/conditions/gui_condition_change_6_4.png",
+    "conditions/gui_condition_change_6_6.png": "assets/icons/conditions/gui_condition_change_6_6.png",
+    "conditions/gui_condition_change_6_7.png": "assets/icons/conditions/gui_condition_change_6_7.png",
+    "conditions/gui_condition_change_7_0.png": "assets/icons/conditions/gui_condition_change_7_0.png",
+    "conditions/gui_condition_change_7_1.png": "assets/icons/conditions/gui_condition_change_7_1.png",
+    "conditions/gui_condition_change_7_2.png": "assets/icons/conditions/gui_condition_change_7_2.png",
+    "conditions/gui_condition_change_7_3.png": "assets/icons/conditions/gui_condition_change_7_3.png",
+    "conditions/gui_condition_change_7_4.png": "assets/icons/conditions/gui_condition_change_7_4.png",
+    "conditions/gui_condition_change_7_6.png": "assets/icons/conditions/gui_condition_change_7_6.png",
+    "conditions/gui_condition_change_7_7.png": "assets/icons/conditions/gui_condition_change_7_7.png",
+    "conditions/gui_condition_change_8_0.png": "assets/icons/conditions/gui_condition_change_8_0.png",
+    "conditions/gui_condition_change_8_1.png": "assets/icons/conditions/gui_condition_change_8_1.png",
+    "conditions/gui_condition_change_8_2.png": "assets/icons/conditions/gui_condition_change_8_2.png",
+    "conditions/gui_condition_change_8_3.png": "assets/icons/conditions/gui_condition_change_8_3.png",
+    "conditions/gui_condition_change_8_4.png": "assets/icons/conditions/gui_condition_change_8_4.png",
+    "conditions/gui_condition_change_8_6.png": "assets/icons/conditions/gui_condition_change_8_6.png",
+    "conditions/gui_condition_change_8_7.png": "assets/icons/conditions/gui_condition_change_8_7.png",
+    "conditions/gui_condition_change_9_0.png": "assets/icons/conditions/gui_condition_change_9_0.png",
+    "conditions/gui_condition_change_9_2.png": "assets/icons/conditions/gui_condition_change_9_2.png",
+    "conditions/gui_condition_change_9_3.png": "assets/icons/conditions/gui_condition_change_9_3.png",
+    "conditions/gui_condition_change_9_4.png": "assets/icons/conditions/gui_condition_change_9_4.png",
+    "conditions/gui_condition_change_9_5.png": "assets/icons/conditions/gui_condition_change_9_5.png",
+    "conditions/gui_condition_change_9_6.png": "assets/icons/conditions/gui_condition_change_9_6.png",
+    "conditions/gui_condition_change_9_7.png": "assets/icons/conditions/gui_condition_change_9_7.png",
+    "redirect/Blast.png": "assets/icons/skills/stardust_0_0.png",
+    "redirect/Flare.png": "assets/icons/skills/stardust_0_1.png",
+    "redirect/RageImpact.png": "assets/icons/skills/gui_icon_skill_003_1_8.png",
+    "redirect/Veil.png": "assets/icons/skills/stardust_1_1.png",
+    "skills/GUI_Option_weapon_4040icon_0_0.png": "assets/icons/skills/GUI_Option_weapon_4040icon_0_0.png",
+    "skills/GUI_Option_weapon_4040icon_1_0.png": "assets/icons/skills/GUI_Option_weapon_4040icon_1_0.png",
+    "skills/GUI_icon_skill_003_0_13.png": "assets/icons/skills/GUI_icon_skill_003_0_13.png",
+    "skills/GUI_icon_skill_003_3_11.png": "assets/icons/skills/GUI_icon_skill_003_3_11.png",
+    "skills/GUI_icon_skill_003_3_3.png": "assets/icons/skills/GUI_icon_skill_003_3_3.png",
+    "skills/GUI_icon_skill_003_4_11.png": "assets/icons/skills/GUI_icon_skill_003_4_11.png",
+    "skills/GUI_icon_skill_003_4_8.png": "assets/icons/skills/GUI_icon_skill_003_4_8.png",
+    "skills/GUI_icon_skill_003_5_11.png": "assets/icons/skills/GUI_icon_skill_003_5_11.png",
+    "skills/GUI_icon_skill_004_0_4.png": "assets/icons/skills/GUI_icon_skill_004_0_4.png",
+    "skills/GUI_icon_skill_004_1_4.png": "assets/icons/skills/GUI_icon_skill_004_1_4.png",
+    "skills/GUI_icon_skill_004_2_12.png": "assets/icons/skills/GUI_icon_skill_004_2_12.png",
+    "skills/GUI_icon_skill_004_3_12.png": "assets/icons/skills/GUI_icon_skill_004_3_12.png",
+    "skills/GUI_icon_skill_004_3_15.png": "assets/icons/skills/GUI_icon_skill_004_3_15.png",
+    "skills/GUI_icon_skill_004_4_12.png": "assets/icons/skills/GUI_icon_skill_004_4_12.png",
+    "skills/GUI_icon_skill_004_5_0.png": "assets/icons/skills/GUI_icon_skill_004_5_0.png",
+    "skills/GUI_icon_skill_004_5_11.png": "assets/icons/skills/GUI_icon_skill_004_5_11.png",
+    "skills/GUI_icon_skill_004_5_12.png": "assets/icons/skills/GUI_icon_skill_004_5_12.png",
+    "skills/GUI_icon_skill_004_5_15.png": "assets/icons/skills/GUI_icon_skill_004_5_15.png",
+    "skills/GUI_icon_skill_004_6_12.png": "assets/icons/skills/GUI_icon_skill_004_6_12.png",
+    "skills/GUI_icon_skill_004_6_15.png": "assets/icons/skills/GUI_icon_skill_004_6_15.png",
+    "skills/GUI_icon_skill_004_7_15.png": "assets/icons/skills/GUI_icon_skill_004_7_15.png",
+    "skills/GUI_icon_skill_004_7_3.png": "assets/icons/skills/GUI_icon_skill_004_7_3.png",
+    "skills/GUI_icon_skill_005_0_0.png": "assets/icons/skills/GUI_icon_skill_005_0_0.png",
+    "skills/GUI_icon_skill_005_0_10.png": "assets/icons/skills/GUI_icon_skill_005_0_10.png",
+    "skills/GUI_icon_skill_005_0_2.png": "assets/icons/skills/GUI_icon_skill_005_0_2.png",
+    "skills/GUI_icon_skill_005_0_3.png": "assets/icons/skills/GUI_icon_skill_005_0_3.png",
+    "skills/GUI_icon_skill_005_0_7.png": "assets/icons/skills/GUI_icon_skill_005_0_7.png",
+    "skills/GUI_icon_skill_005_1_14.png": "assets/icons/skills/GUI_icon_skill_005_1_14.png",
+    "skills/GUI_icon_skill_005_1_2.png": "assets/icons/skills/GUI_icon_skill_005_1_2.png",
+    "skills/GUI_icon_skill_005_1_3.png": "assets/icons/skills/GUI_icon_skill_005_1_3.png",
+    "skills/GUI_icon_skill_005_1_7.png": "assets/icons/skills/GUI_icon_skill_005_1_7.png",
+    "skills/GUI_icon_skill_005_2_10.png": "assets/icons/skills/GUI_icon_skill_005_2_10.png",
+    "skills/GUI_icon_skill_005_2_13.png": "assets/icons/skills/GUI_icon_skill_005_2_13.png",
+    "skills/GUI_icon_skill_005_2_14.png": "assets/icons/skills/GUI_icon_skill_005_2_14.png",
+    "skills/GUI_icon_skill_005_2_2.png": "assets/icons/skills/GUI_icon_skill_005_2_2.png",
+    "skills/GUI_icon_skill_005_2_3.png": "assets/icons/skills/GUI_icon_skill_005_2_3.png",
+    "skills/GUI_icon_skill_005_2_7.png": "assets/icons/skills/GUI_icon_skill_005_2_7.png",
+    "skills/GUI_icon_skill_005_3_10.png": "assets/icons/skills/GUI_icon_skill_005_3_10.png",
+    "skills/GUI_icon_skill_005_3_14.png": "assets/icons/skills/GUI_icon_skill_005_3_14.png",
+    "skills/GUI_icon_skill_005_3_2.png": "assets/icons/skills/GUI_icon_skill_005_3_2.png",
+    "skills/GUI_icon_skill_005_3_3.png": "assets/icons/skills/GUI_icon_skill_005_3_3.png",
+    "skills/GUI_icon_skill_005_3_6.png": "assets/icons/skills/GUI_icon_skill_005_3_6.png",
+    "skills/GUI_icon_skill_005_4_10.png": "assets/icons/skills/GUI_icon_skill_005_4_10.png",
+    "skills/GUI_icon_skill_005_4_14.png": "assets/icons/skills/GUI_icon_skill_005_4_14.png",
+    "skills/GUI_icon_skill_005_4_3.png": "assets/icons/skills/GUI_icon_skill_005_4_3.png",
+    "skills/GUI_icon_skill_005_5_10.png": "assets/icons/skills/GUI_icon_skill_005_5_10.png",
+    "skills/GUI_icon_skill_005_5_13.png": "assets/icons/skills/GUI_icon_skill_005_5_13.png",
+    "skills/GUI_icon_skill_005_5_3.png": "assets/icons/skills/GUI_icon_skill_005_5_3.png",
+    "skills/GUI_icon_skill_005_6_10.png": "assets/icons/skills/GUI_icon_skill_005_6_10.png",
+    "skills/GUI_icon_skill_005_6_13.png": "assets/icons/skills/GUI_icon_skill_005_6_13.png",
+    "skills/GUI_icon_skill_005_6_3.png": "assets/icons/skills/GUI_icon_skill_005_6_3.png",
+    "skills/GUI_icon_skill_005_7_13.png": "assets/icons/skills/GUI_icon_skill_005_7_13.png",
+    "skills/GUI_icon_skill_005_7_5.png": "assets/icons/skills/GUI_icon_skill_005_7_5.png",
+    "skills/GUI_icon_skill_005_7_6.png": "assets/icons/skills/GUI_icon_skill_005_7_6.png",
+    "skills/GUI_icon_skill_006_0_1.png": "assets/icons/skills/GUI_icon_skill_006_0_1.png",
+    "skills/GUI_icon_skill_006_0_4.png": "assets/icons/skills/GUI_icon_skill_006_0_4.png",
+    "skills/GUI_icon_skill_006_1_1.png": "assets/icons/skills/GUI_icon_skill_006_1_1.png",
+    "skills/GUI_icon_skill_006_1_2.png": "assets/icons/skills/GUI_icon_skill_006_1_2.png",
+    "skills/GUI_icon_skill_006_1_4.png": "assets/icons/skills/GUI_icon_skill_006_1_4.png",
+    "skills/GUI_icon_skill_006_2_1.png": "assets/icons/skills/GUI_icon_skill_006_2_1.png",
+    "skills/GUI_icon_skill_006_2_2.png": "assets/icons/skills/GUI_icon_skill_006_2_2.png",
+    "skills/GUI_icon_skill_006_3_1.png": "assets/icons/skills/GUI_icon_skill_006_3_1.png",
+    "skills/GUI_icon_skill_006_4_0.png": "assets/icons/skills/GUI_icon_skill_006_4_0.png",
+    "skills/GUI_icon_skill_006_5_0.png": "assets/icons/skills/GUI_icon_skill_006_5_0.png",
+    "skills/GUI_icon_skill_006_5_3.png": "assets/icons/skills/GUI_icon_skill_006_5_3.png",
+    "skills/GUI_icon_skill_006_6_0.png": "assets/icons/skills/GUI_icon_skill_006_6_0.png",
+    "skills/GUI_icon_skill_006_6_2.png": "assets/icons/skills/GUI_icon_skill_006_6_2.png",
+    "skills/GUI_icon_skill_006_6_3.png": "assets/icons/skills/GUI_icon_skill_006_6_3.png",
+    "skills/GUI_icon_skill_006_7_0.png": "assets/icons/skills/GUI_icon_skill_006_7_0.png",
+    "skills/GUI_icon_skill_006_7_3.png": "assets/icons/skills/GUI_icon_skill_006_7_3.png",
+    "skills/GUI_icon_skill_kmn_0_0.png": "assets/icons/skills/GUI_icon_skill_kmn_0_0.png",
+    "skills/GUI_icon_skill_kmn_1_0.png": "assets/icons/skills/GUI_icon_skill_kmn_1_0.png",
+    "skills/GUI_icon_skill_kmn_2_0.png": "assets/icons/skills/GUI_icon_skill_kmn_2_0.png",
+    "skills/GUI_icon_skill_kmn_3_0.png": "assets/icons/skills/GUI_icon_skill_kmn_3_0.png",
+    "skills/GUI_icon_skill_kmn_4_0.png": "assets/icons/skills/GUI_icon_skill_kmn_4_0.png",
+    "skills/GUI_icon_skill_kmn_5_0.png": "assets/icons/skills/GUI_icon_skill_kmn_5_0.png",
+    "skills/GUI_icon_skill_kmn_6_0.png": "assets/icons/skills/GUI_icon_skill_kmn_6_0.png",
+    "skills/GUI_icon_skill_kmn_7_0.png": "assets/icons/skills/GUI_icon_skill_kmn_7_0.png",
+    "skills/gui_icon_customskill_001_0_2.png": "assets/icons/skills/gui_icon_customskill_001_0_2.png",
+    "skills/gui_icon_skill_000_0_0.png": "assets/icons/skills/gui_icon_skill_000_0_0.png",
+    "skills/gui_icon_skill_000_0_1.png": "assets/icons/skills/gui_icon_skill_000_0_1.png",
+    "skills/gui_icon_skill_000_0_10.png": "assets/icons/skills/gui_icon_skill_000_0_10.png",
+    "skills/gui_icon_skill_000_0_11.png": "assets/icons/skills/gui_icon_skill_000_0_11.png",
+    "skills/gui_icon_skill_000_0_12.png": "assets/icons/skills/gui_icon_skill_000_0_12.png",
+    "skills/gui_icon_skill_000_0_13.png": "assets/icons/skills/gui_icon_skill_000_0_13.png",
+    "skills/gui_icon_skill_000_0_14.png": "assets/icons/skills/gui_icon_skill_000_0_14.png",
+    "skills/gui_icon_skill_000_0_15.png": "assets/icons/skills/gui_icon_skill_000_0_15.png",
+    "skills/gui_icon_skill_000_0_2.png": "assets/icons/skills/gui_icon_skill_000_0_2.png",
+    "skills/gui_icon_skill_000_0_3.png": "assets/icons/skills/gui_icon_skill_000_0_3.png",
+    "skills/gui_icon_skill_000_0_4.png": "assets/icons/skills/gui_icon_skill_000_0_4.png",
+    "skills/gui_icon_skill_000_0_5.png": "assets/icons/skills/gui_icon_skill_000_0_5.png",
+    "skills/gui_icon_skill_000_0_6.png": "assets/icons/skills/gui_icon_skill_000_0_6.png",
+    "skills/gui_icon_skill_000_0_7.png": "assets/icons/skills/gui_icon_skill_000_0_7.png",
+    "skills/gui_icon_skill_000_0_9.png": "assets/icons/skills/gui_icon_skill_000_0_9.png",
+    "skills/gui_icon_skill_000_1_0.png": "assets/icons/skills/gui_icon_skill_000_1_0.png",
+    "skills/gui_icon_skill_000_1_1.png": "assets/icons/skills/gui_icon_skill_000_1_1.png",
+    "skills/gui_icon_skill_000_1_10.png": "assets/icons/skills/gui_icon_skill_000_1_10.png",
+    "skills/gui_icon_skill_000_1_11.png": "assets/icons/skills/gui_icon_skill_000_1_11.png",
+    "skills/gui_icon_skill_000_1_13.png": "assets/icons/skills/gui_icon_skill_000_1_13.png",
+    "skills/gui_icon_skill_000_1_14.png": "assets/icons/skills/gui_icon_skill_000_1_14.png",
+    "skills/gui_icon_skill_000_1_15.png": "assets/icons/skills/gui_icon_skill_000_1_15.png",
+    "skills/gui_icon_skill_000_1_2.png": "assets/icons/skills/gui_icon_skill_000_1_2.png",
+    "skills/gui_icon_skill_000_1_3.png": "assets/icons/skills/gui_icon_skill_000_1_3.png",
+    "skills/gui_icon_skill_000_1_4.png": "assets/icons/skills/gui_icon_skill_000_1_4.png",
+    "skills/gui_icon_skill_000_1_5.png": "assets/icons/skills/gui_icon_skill_000_1_5.png",
+    "skills/gui_icon_skill_000_1_8.png": "assets/icons/skills/gui_icon_skill_000_1_8.png",
+    "skills/gui_icon_skill_000_1_9.png": "assets/icons/skills/gui_icon_skill_000_1_9.png",
+    "skills/gui_icon_skill_000_2_0.png": "assets/icons/skills/gui_icon_skill_000_2_0.png",
+    "skills/gui_icon_skill_000_2_10.png": "assets/icons/skills/gui_icon_skill_000_2_10.png",
+    "skills/gui_icon_skill_000_2_11.png": "assets/icons/skills/gui_icon_skill_000_2_11.png",
+    "skills/gui_icon_skill_000_2_12.png": "assets/icons/skills/gui_icon_skill_000_2_12.png",
+    "skills/gui_icon_skill_000_2_13.png": "assets/icons/skills/gui_icon_skill_000_2_13.png",
+    "skills/gui_icon_skill_000_2_14.png": "assets/icons/skills/gui_icon_skill_000_2_14.png",
+    "skills/gui_icon_skill_000_2_15.png": "assets/icons/skills/gui_icon_skill_000_2_15.png",
+    "skills/gui_icon_skill_000_2_2.png": "assets/icons/skills/gui_icon_skill_000_2_2.png",
+    "skills/gui_icon_skill_000_2_3.png": "assets/icons/skills/gui_icon_skill_000_2_3.png",
+    "skills/gui_icon_skill_000_2_4.png": "assets/icons/skills/gui_icon_skill_000_2_4.png",
+    "skills/gui_icon_skill_000_2_5.png": "assets/icons/skills/gui_icon_skill_000_2_5.png",
+    "skills/gui_icon_skill_000_2_6.png": "assets/icons/skills/gui_icon_skill_000_2_6.png",
+    "skills/gui_icon_skill_000_2_7.png": "assets/icons/skills/gui_icon_skill_000_2_7.png",
+    "skills/gui_icon_skill_000_2_8.png": "assets/icons/skills/gui_icon_skill_000_2_8.png",
+    "skills/gui_icon_skill_000_2_9.png": "assets/icons/skills/gui_icon_skill_000_2_9.png",
+    "skills/gui_icon_skill_000_3_0.png": "assets/icons/skills/gui_icon_skill_000_3_0.png",
+    "skills/gui_icon_skill_000_3_10.png": "assets/icons/skills/gui_icon_skill_000_3_10.png",
+    "skills/gui_icon_skill_000_3_11.png": "assets/icons/skills/gui_icon_skill_000_3_11.png",
+    "skills/gui_icon_skill_000_3_12.png": "assets/icons/skills/gui_icon_skill_000_3_12.png",
+    "skills/gui_icon_skill_000_3_13.png": "assets/icons/skills/gui_icon_skill_000_3_13.png",
+    "skills/gui_icon_skill_000_3_14.png": "assets/icons/skills/gui_icon_skill_000_3_14.png",
+    "skills/gui_icon_skill_000_3_15.png": "assets/icons/skills/gui_icon_skill_000_3_15.png",
+    "skills/gui_icon_skill_000_3_2.png": "assets/icons/skills/gui_icon_skill_000_3_2.png",
+    "skills/gui_icon_skill_000_3_3.png": "assets/icons/skills/gui_icon_skill_000_3_3.png",
+    "skills/gui_icon_skill_000_3_4.png": "assets/icons/skills/gui_icon_skill_000_3_4.png",
+    "skills/gui_icon_skill_000_3_5.png": "assets/icons/skills/gui_icon_skill_000_3_5.png",
+    "skills/gui_icon_skill_000_3_6.png": "assets/icons/skills/gui_icon_skill_000_3_6.png",
+    "skills/gui_icon_skill_000_3_7.png": "assets/icons/skills/gui_icon_skill_000_3_7.png",
+    "skills/gui_icon_skill_000_3_8.png": "assets/icons/skills/gui_icon_skill_000_3_8.png",
+    "skills/gui_icon_skill_000_3_9.png": "assets/icons/skills/gui_icon_skill_000_3_9.png",
+    "skills/gui_icon_skill_000_4_1.png": "assets/icons/skills/gui_icon_skill_000_4_1.png",
+    "skills/gui_icon_skill_000_4_10.png": "assets/icons/skills/gui_icon_skill_000_4_10.png",
+    "skills/gui_icon_skill_000_4_11.png": "assets/icons/skills/gui_icon_skill_000_4_11.png",
+    "skills/gui_icon_skill_000_4_12.png": "assets/icons/skills/gui_icon_skill_000_4_12.png",
+    "skills/gui_icon_skill_000_4_13.png": "assets/icons/skills/gui_icon_skill_000_4_13.png",
+    "skills/gui_icon_skill_000_4_14.png": "assets/icons/skills/gui_icon_skill_000_4_14.png",
+    "skills/gui_icon_skill_000_4_15.png": "assets/icons/skills/gui_icon_skill_000_4_15.png",
+    "skills/gui_icon_skill_000_4_2.png": "assets/icons/skills/gui_icon_skill_000_4_2.png",
+    "skills/gui_icon_skill_000_4_4.png": "assets/icons/skills/gui_icon_skill_000_4_4.png",
+    "skills/gui_icon_skill_000_4_5.png": "assets/icons/skills/gui_icon_skill_000_4_5.png",
+    "skills/gui_icon_skill_000_4_6.png": "assets/icons/skills/gui_icon_skill_000_4_6.png",
+    "skills/gui_icon_skill_000_4_7.png": "assets/icons/skills/gui_icon_skill_000_4_7.png",
+    "skills/gui_icon_skill_000_4_8.png": "assets/icons/skills/gui_icon_skill_000_4_8.png",
+    "skills/gui_icon_skill_000_4_9.png": "assets/icons/skills/gui_icon_skill_000_4_9.png",
+    "skills/gui_icon_skill_000_5_0.png": "assets/icons/skills/gui_icon_skill_000_5_0.png",
+    "skills/gui_icon_skill_000_5_1.png": "assets/icons/skills/gui_icon_skill_000_5_1.png",
+    "skills/gui_icon_skill_000_5_10.png": "assets/icons/skills/gui_icon_skill_000_5_10.png",
+    "skills/gui_icon_skill_000_5_13.png": "assets/icons/skills/gui_icon_skill_000_5_13.png",
+    "skills/gui_icon_skill_000_5_14.png": "assets/icons/skills/gui_icon_skill_000_5_14.png",
+    "skills/gui_icon_skill_000_5_15.png": "assets/icons/skills/gui_icon_skill_000_5_15.png",
+    "skills/gui_icon_skill_000_5_2.png": "assets/icons/skills/gui_icon_skill_000_5_2.png",
+    "skills/gui_icon_skill_000_5_4.png": "assets/icons/skills/gui_icon_skill_000_5_4.png",
+    "skills/gui_icon_skill_000_5_5.png": "assets/icons/skills/gui_icon_skill_000_5_5.png",
+    "skills/gui_icon_skill_000_5_6.png": "assets/icons/skills/gui_icon_skill_000_5_6.png",
+    "skills/gui_icon_skill_000_5_8.png": "assets/icons/skills/gui_icon_skill_000_5_8.png",
+    "skills/gui_icon_skill_000_5_9.png": "assets/icons/skills/gui_icon_skill_000_5_9.png",
+    "skills/gui_icon_skill_000_6_0.png": "assets/icons/skills/gui_icon_skill_000_6_0.png",
+    "skills/gui_icon_skill_000_6_1.png": "assets/icons/skills/gui_icon_skill_000_6_1.png",
+    "skills/gui_icon_skill_000_6_10.png": "assets/icons/skills/gui_icon_skill_000_6_10.png",
+    "skills/gui_icon_skill_000_6_11.png": "assets/icons/skills/gui_icon_skill_000_6_11.png",
+    "skills/gui_icon_skill_000_6_12.png": "assets/icons/skills/gui_icon_skill_000_6_12.png",
+    "skills/gui_icon_skill_000_6_13.png": "assets/icons/skills/gui_icon_skill_000_6_13.png",
+    "skills/gui_icon_skill_000_6_14.png": "assets/icons/skills/gui_icon_skill_000_6_14.png",
+    "skills/gui_icon_skill_000_6_15.png": "assets/icons/skills/gui_icon_skill_000_6_15.png",
+    "skills/gui_icon_skill_000_6_2.png": "assets/icons/skills/gui_icon_skill_000_6_2.png",
+    "skills/gui_icon_skill_000_6_3.png": "assets/icons/skills/gui_icon_skill_000_6_3.png",
+    "skills/gui_icon_skill_000_6_4.png": "assets/icons/skills/gui_icon_skill_000_6_4.png",
+    "skills/gui_icon_skill_000_6_5.png": "assets/icons/skills/gui_icon_skill_000_6_5.png",
+    "skills/gui_icon_skill_000_6_6.png": "assets/icons/skills/gui_icon_skill_000_6_6.png",
+    "skills/gui_icon_skill_000_6_7.png": "assets/icons/skills/gui_icon_skill_000_6_7.png",
+    "skills/gui_icon_skill_000_6_8.png": "assets/icons/skills/gui_icon_skill_000_6_8.png",
+    "skills/gui_icon_skill_000_6_9.png": "assets/icons/skills/gui_icon_skill_000_6_9.png",
+    "skills/gui_icon_skill_000_7_0.png": "assets/icons/skills/gui_icon_skill_000_7_0.png",
+    "skills/gui_icon_skill_000_7_1.png": "assets/icons/skills/gui_icon_skill_000_7_1.png",
+    "skills/gui_icon_skill_000_7_11.png": "assets/icons/skills/gui_icon_skill_000_7_11.png",
+    "skills/gui_icon_skill_000_7_12.png": "assets/icons/skills/gui_icon_skill_000_7_12.png",
+    "skills/gui_icon_skill_000_7_13.png": "assets/icons/skills/gui_icon_skill_000_7_13.png",
+    "skills/gui_icon_skill_000_7_14.png": "assets/icons/skills/gui_icon_skill_000_7_14.png",
+    "skills/gui_icon_skill_000_7_15.png": "assets/icons/skills/gui_icon_skill_000_7_15.png",
+    "skills/gui_icon_skill_000_7_2.png": "assets/icons/skills/gui_icon_skill_000_7_2.png",
+    "skills/gui_icon_skill_000_7_3.png": "assets/icons/skills/gui_icon_skill_000_7_3.png",
+    "skills/gui_icon_skill_000_7_4.png": "assets/icons/skills/gui_icon_skill_000_7_4.png",
+    "skills/gui_icon_skill_000_7_5.png": "assets/icons/skills/gui_icon_skill_000_7_5.png",
+    "skills/gui_icon_skill_000_7_7.png": "assets/icons/skills/gui_icon_skill_000_7_7.png",
+    "skills/gui_icon_skill_000_7_8.png": "assets/icons/skills/gui_icon_skill_000_7_8.png",
+    "skills/gui_icon_skill_000_7_9.png": "assets/icons/skills/gui_icon_skill_000_7_9.png",
+    "skills/gui_icon_skill_001_0_0.png": "assets/icons/skills/gui_icon_skill_001_0_0.png",
+    "skills/gui_icon_skill_001_0_1.png": "assets/icons/skills/gui_icon_skill_001_0_1.png",
+    "skills/gui_icon_skill_001_0_10.png": "assets/icons/skills/gui_icon_skill_001_0_10.png",
+    "skills/gui_icon_skill_001_0_11.png": "assets/icons/skills/gui_icon_skill_001_0_11.png",
+    "skills/gui_icon_skill_001_0_12.png": "assets/icons/skills/gui_icon_skill_001_0_12.png",
+    "skills/gui_icon_skill_001_0_14.png": "assets/icons/skills/gui_icon_skill_001_0_14.png",
+    "skills/gui_icon_skill_001_0_6.png": "assets/icons/skills/gui_icon_skill_001_0_6.png",
+    "skills/gui_icon_skill_001_0_7.png": "assets/icons/skills/gui_icon_skill_001_0_7.png",
+    "skills/gui_icon_skill_001_0_8.png": "assets/icons/skills/gui_icon_skill_001_0_8.png",
+    "skills/gui_icon_skill_001_0_9.png": "assets/icons/skills/gui_icon_skill_001_0_9.png",
+    "skills/gui_icon_skill_001_1_0.png": "assets/icons/skills/gui_icon_skill_001_1_0.png",
+    "skills/gui_icon_skill_001_1_1.png": "assets/icons/skills/gui_icon_skill_001_1_1.png",
+    "skills/gui_icon_skill_001_1_10.png": "assets/icons/skills/gui_icon_skill_001_1_10.png",
+    "skills/gui_icon_skill_001_1_11.png": "assets/icons/skills/gui_icon_skill_001_1_11.png",
+    "skills/gui_icon_skill_001_1_12.png": "assets/icons/skills/gui_icon_skill_001_1_12.png",
+    "skills/gui_icon_skill_001_1_13.png": "assets/icons/skills/gui_icon_skill_001_1_13.png",
+    "skills/gui_icon_skill_001_1_14.png": "assets/icons/skills/gui_icon_skill_001_1_14.png",
+    "skills/gui_icon_skill_001_1_15.png": "assets/icons/skills/gui_icon_skill_001_1_15.png",
+    "skills/gui_icon_skill_001_1_4.png": "assets/icons/skills/gui_icon_skill_001_1_4.png",
+    "skills/gui_icon_skill_001_1_6.png": "assets/icons/skills/gui_icon_skill_001_1_6.png",
+    "skills/gui_icon_skill_001_1_8.png": "assets/icons/skills/gui_icon_skill_001_1_8.png",
+    "skills/gui_icon_skill_001_2_0.png": "assets/icons/skills/gui_icon_skill_001_2_0.png",
+    "skills/gui_icon_skill_001_2_1.png": "assets/icons/skills/gui_icon_skill_001_2_1.png",
+    "skills/gui_icon_skill_001_2_10.png": "assets/icons/skills/gui_icon_skill_001_2_10.png",
+    "skills/gui_icon_skill_001_2_11.png": "assets/icons/skills/gui_icon_skill_001_2_11.png",
+    "skills/gui_icon_skill_001_2_13.png": "assets/icons/skills/gui_icon_skill_001_2_13.png",
+    "skills/gui_icon_skill_001_2_14.png": "assets/icons/skills/gui_icon_skill_001_2_14.png",
+    "skills/gui_icon_skill_001_2_15.png": "assets/icons/skills/gui_icon_skill_001_2_15.png",
+    "skills/gui_icon_skill_001_2_4.png": "assets/icons/skills/gui_icon_skill_001_2_4.png",
+    "skills/gui_icon_skill_001_2_6.png": "assets/icons/skills/gui_icon_skill_001_2_6.png",
+    "skills/gui_icon_skill_001_2_7.png": "assets/icons/skills/gui_icon_skill_001_2_7.png",
+    "skills/gui_icon_skill_001_2_8.png": "assets/icons/skills/gui_icon_skill_001_2_8.png",
+    "skills/gui_icon_skill_001_2_9.png": "assets/icons/skills/gui_icon_skill_001_2_9.png",
+    "skills/gui_icon_skill_001_3_0.png": "assets/icons/skills/gui_icon_skill_001_3_0.png",
+    "skills/gui_icon_skill_001_3_1.png": "assets/icons/skills/gui_icon_skill_001_3_1.png",
+    "skills/gui_icon_skill_001_3_11.png": "assets/icons/skills/gui_icon_skill_001_3_11.png",
+    "skills/gui_icon_skill_001_3_12.png": "assets/icons/skills/gui_icon_skill_001_3_12.png",
+    "skills/gui_icon_skill_001_3_13.png": "assets/icons/skills/gui_icon_skill_001_3_13.png",
+    "skills/gui_icon_skill_001_3_14.png": "assets/icons/skills/gui_icon_skill_001_3_14.png",
+    "skills/gui_icon_skill_001_3_15.png": "assets/icons/skills/gui_icon_skill_001_3_15.png",
+    "skills/gui_icon_skill_001_3_4.png": "assets/icons/skills/gui_icon_skill_001_3_4.png",
+    "skills/gui_icon_skill_001_3_5.png": "assets/icons/skills/gui_icon_skill_001_3_5.png",
+    "skills/gui_icon_skill_001_3_6.png": "assets/icons/skills/gui_icon_skill_001_3_6.png",
+    "skills/gui_icon_skill_001_3_7.png": "assets/icons/skills/gui_icon_skill_001_3_7.png",
+    "skills/gui_icon_skill_001_3_8.png": "assets/icons/skills/gui_icon_skill_001_3_8.png",
+    "skills/gui_icon_skill_001_3_9.png": "assets/icons/skills/gui_icon_skill_001_3_9.png",
+    "skills/gui_icon_skill_001_4_0.png": "assets/icons/skills/gui_icon_skill_001_4_0.png",
+    "skills/gui_icon_skill_001_4_1.png": "assets/icons/skills/gui_icon_skill_001_4_1.png",
+    "skills/gui_icon_skill_001_4_11.png": "assets/icons/skills/gui_icon_skill_001_4_11.png",
+    "skills/gui_icon_skill_001_4_12.png": "assets/icons/skills/gui_icon_skill_001_4_12.png",
+    "skills/gui_icon_skill_001_4_13.png": "assets/icons/skills/gui_icon_skill_001_4_13.png",
+    "skills/gui_icon_skill_001_4_14.png": "assets/icons/skills/gui_icon_skill_001_4_14.png",
+    "skills/gui_icon_skill_001_4_4.png": "assets/icons/skills/gui_icon_skill_001_4_4.png",
+    "skills/gui_icon_skill_001_4_5.png": "assets/icons/skills/gui_icon_skill_001_4_5.png",
+    "skills/gui_icon_skill_001_4_6.png": "assets/icons/skills/gui_icon_skill_001_4_6.png",
+    "skills/gui_icon_skill_001_4_7.png": "assets/icons/skills/gui_icon_skill_001_4_7.png",
+    "skills/gui_icon_skill_001_4_8.png": "assets/icons/skills/gui_icon_skill_001_4_8.png",
+    "skills/gui_icon_skill_001_5_1.png": "assets/icons/skills/gui_icon_skill_001_5_1.png",
+    "skills/gui_icon_skill_001_5_10.png": "assets/icons/skills/gui_icon_skill_001_5_10.png",
+    "skills/gui_icon_skill_001_5_12.png": "assets/icons/skills/gui_icon_skill_001_5_12.png",
+    "skills/gui_icon_skill_001_5_13.png": "assets/icons/skills/gui_icon_skill_001_5_13.png",
+    "skills/gui_icon_skill_001_5_14.png": "assets/icons/skills/gui_icon_skill_001_5_14.png",
+    "skills/gui_icon_skill_001_5_15.png": "assets/icons/skills/gui_icon_skill_001_5_15.png",
+    "skills/gui_icon_skill_001_5_4.png": "assets/icons/skills/gui_icon_skill_001_5_4.png",
+    "skills/gui_icon_skill_001_5_5.png": "assets/icons/skills/gui_icon_skill_001_5_5.png",
+    "skills/gui_icon_skill_001_5_6.png": "assets/icons/skills/gui_icon_skill_001_5_6.png",
+    "skills/gui_icon_skill_001_5_7.png": "assets/icons/skills/gui_icon_skill_001_5_7.png",
+    "skills/gui_icon_skill_001_5_8.png": "assets/icons/skills/gui_icon_skill_001_5_8.png",
+    "skills/gui_icon_skill_001_5_9.png": "assets/icons/skills/gui_icon_skill_001_5_9.png",
+    "skills/gui_icon_skill_001_6_0.png": "assets/icons/skills/gui_icon_skill_001_6_0.png",
+    "skills/gui_icon_skill_001_6_10.png": "assets/icons/skills/gui_icon_skill_001_6_10.png",
+    "skills/gui_icon_skill_001_6_11.png": "assets/icons/skills/gui_icon_skill_001_6_11.png",
+    "skills/gui_icon_skill_001_6_12.png": "assets/icons/skills/gui_icon_skill_001_6_12.png",
+    "skills/gui_icon_skill_001_6_13.png": "assets/icons/skills/gui_icon_skill_001_6_13.png",
+    "skills/gui_icon_skill_001_6_14.png": "assets/icons/skills/gui_icon_skill_001_6_14.png",
+    "skills/gui_icon_skill_001_6_15.png": "assets/icons/skills/gui_icon_skill_001_6_15.png",
+    "skills/gui_icon_skill_001_6_4.png": "assets/icons/skills/gui_icon_skill_001_6_4.png",
+    "skills/gui_icon_skill_001_6_5.png": "assets/icons/skills/gui_icon_skill_001_6_5.png",
+    "skills/gui_icon_skill_001_6_6.png": "assets/icons/skills/gui_icon_skill_001_6_6.png",
+    "skills/gui_icon_skill_001_6_7.png": "assets/icons/skills/gui_icon_skill_001_6_7.png",
+    "skills/gui_icon_skill_001_6_8.png": "assets/icons/skills/gui_icon_skill_001_6_8.png",
+    "skills/gui_icon_skill_001_6_9.png": "assets/icons/skills/gui_icon_skill_001_6_9.png",
+    "skills/gui_icon_skill_001_7_0.png": "assets/icons/skills/gui_icon_skill_001_7_0.png",
+    "skills/gui_icon_skill_001_7_10.png": "assets/icons/skills/gui_icon_skill_001_7_10.png",
+    "skills/gui_icon_skill_001_7_11.png": "assets/icons/skills/gui_icon_skill_001_7_11.png",
+    "skills/gui_icon_skill_001_7_12.png": "assets/icons/skills/gui_icon_skill_001_7_12.png",
+    "skills/gui_icon_skill_001_7_13.png": "assets/icons/skills/gui_icon_skill_001_7_13.png",
+    "skills/gui_icon_skill_001_7_15.png": "assets/icons/skills/gui_icon_skill_001_7_15.png",
+    "skills/gui_icon_skill_001_7_5.png": "assets/icons/skills/gui_icon_skill_001_7_5.png",
+    "skills/gui_icon_skill_001_7_6.png": "assets/icons/skills/gui_icon_skill_001_7_6.png",
+    "skills/gui_icon_skill_001_7_7.png": "assets/icons/skills/gui_icon_skill_001_7_7.png",
+    "skills/gui_icon_skill_001_7_8.png": "assets/icons/skills/gui_icon_skill_001_7_8.png",
+    "skills/gui_icon_skill_001_7_9.png": "assets/icons/skills/gui_icon_skill_001_7_9.png",
+    "skills/gui_icon_skill_002_0_0.png": "assets/icons/skills/gui_icon_skill_002_0_0.png",
+    "skills/gui_icon_skill_002_0_1.png": "assets/icons/skills/gui_icon_skill_002_0_1.png",
+    "skills/gui_icon_skill_002_0_10.png": "assets/icons/skills/gui_icon_skill_002_0_10.png",
+    "skills/gui_icon_skill_002_0_11.png": "assets/icons/skills/gui_icon_skill_002_0_11.png",
+    "skills/gui_icon_skill_002_0_12.png": "assets/icons/skills/gui_icon_skill_002_0_12.png",
+    "skills/gui_icon_skill_002_0_13.png": "assets/icons/skills/gui_icon_skill_002_0_13.png",
+    "skills/gui_icon_skill_002_0_14.png": "assets/icons/skills/gui_icon_skill_002_0_14.png",
+    "skills/gui_icon_skill_002_0_15.png": "assets/icons/skills/gui_icon_skill_002_0_15.png",
+    "skills/gui_icon_skill_002_0_2.png": "assets/icons/skills/gui_icon_skill_002_0_2.png",
+    "skills/gui_icon_skill_002_0_3.png": "assets/icons/skills/gui_icon_skill_002_0_3.png",
+    "skills/gui_icon_skill_002_0_4.png": "assets/icons/skills/gui_icon_skill_002_0_4.png",
+    "skills/gui_icon_skill_002_0_5.png": "assets/icons/skills/gui_icon_skill_002_0_5.png",
+    "skills/gui_icon_skill_002_0_8.png": "assets/icons/skills/gui_icon_skill_002_0_8.png",
+    "skills/gui_icon_skill_002_0_9.png": "assets/icons/skills/gui_icon_skill_002_0_9.png",
+    "skills/gui_icon_skill_002_1_0.png": "assets/icons/skills/gui_icon_skill_002_1_0.png",
+    "skills/gui_icon_skill_002_1_1.png": "assets/icons/skills/gui_icon_skill_002_1_1.png",
+    "skills/gui_icon_skill_002_1_10.png": "assets/icons/skills/gui_icon_skill_002_1_10.png",
+    "skills/gui_icon_skill_002_1_11.png": "assets/icons/skills/gui_icon_skill_002_1_11.png",
+    "skills/gui_icon_skill_002_1_13.png": "assets/icons/skills/gui_icon_skill_002_1_13.png",
+    "skills/gui_icon_skill_002_1_15.png": "assets/icons/skills/gui_icon_skill_002_1_15.png",
+    "skills/gui_icon_skill_002_1_2.png": "assets/icons/skills/gui_icon_skill_002_1_2.png",
+    "skills/gui_icon_skill_002_1_3.png": "assets/icons/skills/gui_icon_skill_002_1_3.png",
+    "skills/gui_icon_skill_002_1_4.png": "assets/icons/skills/gui_icon_skill_002_1_4.png",
+    "skills/gui_icon_skill_002_1_5.png": "assets/icons/skills/gui_icon_skill_002_1_5.png",
+    "skills/gui_icon_skill_002_1_8.png": "assets/icons/skills/gui_icon_skill_002_1_8.png",
+    "skills/gui_icon_skill_002_1_9.png": "assets/icons/skills/gui_icon_skill_002_1_9.png",
+    "skills/gui_icon_skill_002_2_0.png": "assets/icons/skills/gui_icon_skill_002_2_0.png",
+    "skills/gui_icon_skill_002_2_1.png": "assets/icons/skills/gui_icon_skill_002_2_1.png",
+    "skills/gui_icon_skill_002_2_10.png": "assets/icons/skills/gui_icon_skill_002_2_10.png",
+    "skills/gui_icon_skill_002_2_12.png": "assets/icons/skills/gui_icon_skill_002_2_12.png",
+    "skills/gui_icon_skill_002_2_13.png": "assets/icons/skills/gui_icon_skill_002_2_13.png",
+    "skills/gui_icon_skill_002_2_14.png": "assets/icons/skills/gui_icon_skill_002_2_14.png",
+    "skills/gui_icon_skill_002_2_15.png": "assets/icons/skills/gui_icon_skill_002_2_15.png",
+    "skills/gui_icon_skill_002_2_2.png": "assets/icons/skills/gui_icon_skill_002_2_2.png",
+    "skills/gui_icon_skill_002_2_3.png": "assets/icons/skills/gui_icon_skill_002_2_3.png",
+    "skills/gui_icon_skill_002_2_4.png": "assets/icons/skills/gui_icon_skill_002_2_4.png",
+    "skills/gui_icon_skill_002_2_6.png": "assets/icons/skills/gui_icon_skill_002_2_6.png",
+    "skills/gui_icon_skill_002_2_8.png": "assets/icons/skills/gui_icon_skill_002_2_8.png",
+    "skills/gui_icon_skill_002_2_9.png": "assets/icons/skills/gui_icon_skill_002_2_9.png",
+    "skills/gui_icon_skill_002_3_0.png": "assets/icons/skills/gui_icon_skill_002_3_0.png",
+    "skills/gui_icon_skill_002_3_1.png": "assets/icons/skills/gui_icon_skill_002_3_1.png",
+    "skills/gui_icon_skill_002_3_10.png": "assets/icons/skills/gui_icon_skill_002_3_10.png",
+    "skills/gui_icon_skill_002_3_12.png": "assets/icons/skills/gui_icon_skill_002_3_12.png",
+    "skills/gui_icon_skill_002_3_13.png": "assets/icons/skills/gui_icon_skill_002_3_13.png",
+    "skills/gui_icon_skill_002_3_14.png": "assets/icons/skills/gui_icon_skill_002_3_14.png",
+    "skills/gui_icon_skill_002_3_15.png": "assets/icons/skills/gui_icon_skill_002_3_15.png",
+    "skills/gui_icon_skill_002_3_2.png": "assets/icons/skills/gui_icon_skill_002_3_2.png",
+    "skills/gui_icon_skill_002_3_3.png": "assets/icons/skills/gui_icon_skill_002_3_3.png",
+    "skills/gui_icon_skill_002_3_4.png": "assets/icons/skills/gui_icon_skill_002_3_4.png",
+    "skills/gui_icon_skill_002_3_5.png": "assets/icons/skills/gui_icon_skill_002_3_5.png",
+    "skills/gui_icon_skill_002_3_8.png": "assets/icons/skills/gui_icon_skill_002_3_8.png",
+    "skills/gui_icon_skill_002_3_9.png": "assets/icons/skills/gui_icon_skill_002_3_9.png",
+    "skills/gui_icon_skill_002_4_0.png": "assets/icons/skills/gui_icon_skill_002_4_0.png",
+    "skills/gui_icon_skill_002_4_1.png": "assets/icons/skills/gui_icon_skill_002_4_1.png",
+    "skills/gui_icon_skill_002_4_10.png": "assets/icons/skills/gui_icon_skill_002_4_10.png",
+    "skills/gui_icon_skill_002_4_12.png": "assets/icons/skills/gui_icon_skill_002_4_12.png",
+    "skills/gui_icon_skill_002_4_13.png": "assets/icons/skills/gui_icon_skill_002_4_13.png",
+    "skills/gui_icon_skill_002_4_14.png": "assets/icons/skills/gui_icon_skill_002_4_14.png",
+    "skills/gui_icon_skill_002_4_15.png": "assets/icons/skills/gui_icon_skill_002_4_15.png",
+    "skills/gui_icon_skill_002_4_2.png": "assets/icons/skills/gui_icon_skill_002_4_2.png",
+    "skills/gui_icon_skill_002_4_3.png": "assets/icons/skills/gui_icon_skill_002_4_3.png",
+    "skills/gui_icon_skill_002_4_4.png": "assets/icons/skills/gui_icon_skill_002_4_4.png",
+    "skills/gui_icon_skill_002_4_8.png": "assets/icons/skills/gui_icon_skill_002_4_8.png",
+    "skills/gui_icon_skill_002_4_9.png": "assets/icons/skills/gui_icon_skill_002_4_9.png",
+    "skills/gui_icon_skill_002_5_0.png": "assets/icons/skills/gui_icon_skill_002_5_0.png",
+    "skills/gui_icon_skill_002_5_1.png": "assets/icons/skills/gui_icon_skill_002_5_1.png",
+    "skills/gui_icon_skill_002_5_10.png": "assets/icons/skills/gui_icon_skill_002_5_10.png",
+    "skills/gui_icon_skill_002_5_12.png": "assets/icons/skills/gui_icon_skill_002_5_12.png",
+    "skills/gui_icon_skill_002_5_13.png": "assets/icons/skills/gui_icon_skill_002_5_13.png",
+    "skills/gui_icon_skill_002_5_14.png": "assets/icons/skills/gui_icon_skill_002_5_14.png",
+    "skills/gui_icon_skill_002_5_15.png": "assets/icons/skills/gui_icon_skill_002_5_15.png",
+    "skills/gui_icon_skill_002_5_4.png": "assets/icons/skills/gui_icon_skill_002_5_4.png",
+    "skills/gui_icon_skill_002_5_8.png": "assets/icons/skills/gui_icon_skill_002_5_8.png",
+    "skills/gui_icon_skill_002_5_9.png": "assets/icons/skills/gui_icon_skill_002_5_9.png",
+    "skills/gui_icon_skill_002_6_0.png": "assets/icons/skills/gui_icon_skill_002_6_0.png",
+    "skills/gui_icon_skill_002_6_1.png": "assets/icons/skills/gui_icon_skill_002_6_1.png",
+    "skills/gui_icon_skill_002_6_10.png": "assets/icons/skills/gui_icon_skill_002_6_10.png",
+    "skills/gui_icon_skill_002_6_12.png": "assets/icons/skills/gui_icon_skill_002_6_12.png",
+    "skills/gui_icon_skill_002_6_14.png": "assets/icons/skills/gui_icon_skill_002_6_14.png",
+    "skills/gui_icon_skill_002_6_15.png": "assets/icons/skills/gui_icon_skill_002_6_15.png",
+    "skills/gui_icon_skill_002_6_3.png": "assets/icons/skills/gui_icon_skill_002_6_3.png",
+    "skills/gui_icon_skill_002_6_4.png": "assets/icons/skills/gui_icon_skill_002_6_4.png",
+    "skills/gui_icon_skill_002_6_7.png": "assets/icons/skills/gui_icon_skill_002_6_7.png",
+    "skills/gui_icon_skill_002_6_8.png": "assets/icons/skills/gui_icon_skill_002_6_8.png",
+    "skills/gui_icon_skill_002_6_9.png": "assets/icons/skills/gui_icon_skill_002_6_9.png",
+    "skills/gui_icon_skill_002_7_0.png": "assets/icons/skills/gui_icon_skill_002_7_0.png",
+    "skills/gui_icon_skill_002_7_1.png": "assets/icons/skills/gui_icon_skill_002_7_1.png",
+    "skills/gui_icon_skill_002_7_10.png": "assets/icons/skills/gui_icon_skill_002_7_10.png",
+    "skills/gui_icon_skill_002_7_11.png": "assets/icons/skills/gui_icon_skill_002_7_11.png",
+    "skills/gui_icon_skill_002_7_12.png": "assets/icons/skills/gui_icon_skill_002_7_12.png",
+    "skills/gui_icon_skill_002_7_13.png": "assets/icons/skills/gui_icon_skill_002_7_13.png",
+    "skills/gui_icon_skill_002_7_14.png": "assets/icons/skills/gui_icon_skill_002_7_14.png",
+    "skills/gui_icon_skill_002_7_15.png": "assets/icons/skills/gui_icon_skill_002_7_15.png",
+    "skills/gui_icon_skill_002_7_3.png": "assets/icons/skills/gui_icon_skill_002_7_3.png",
+    "skills/gui_icon_skill_002_7_4.png": "assets/icons/skills/gui_icon_skill_002_7_4.png",
+    "skills/gui_icon_skill_002_7_5.png": "assets/icons/skills/gui_icon_skill_002_7_5.png",
+    "skills/gui_icon_skill_002_7_7.png": "assets/icons/skills/gui_icon_skill_002_7_7.png",
+    "skills/gui_icon_skill_002_7_8.png": "assets/icons/skills/gui_icon_skill_002_7_8.png",
+    "skills/gui_icon_skill_002_7_9.png": "assets/icons/skills/gui_icon_skill_002_7_9.png",
+    "skills/gui_icon_skill_003.png _0_2.png": "assets/icons/skills/gui_icon_skill_003.png _0_2.png",
+    "skills/gui_icon_skill_003.png _3_2.png": "assets/icons/skills/gui_icon_skill_003.png _3_2.png",
+    "skills/gui_icon_skill_003.png _4_8.png": "assets/icons/skills/gui_icon_skill_003.png _4_8.png",
+    "skills/gui_icon_skill_003.png _6_1.png": "assets/icons/skills/gui_icon_skill_003.png _6_1.png",
+    "skills/gui_icon_skill_003.png _7_1.png": "assets/icons/skills/gui_icon_skill_003.png _7_1.png",
+    "skills/gui_icon_skill_003_0_0.png": "assets/icons/skills/gui_icon_skill_003_0_0.png",
+    "skills/gui_icon_skill_003_0_1.png": "assets/icons/skills/gui_icon_skill_003_0_1.png",
+    "skills/gui_icon_skill_003_0_10.png": "assets/icons/skills/gui_icon_skill_003_0_10.png",
+    "skills/gui_icon_skill_003_0_12.png": "assets/icons/skills/gui_icon_skill_003_0_12.png",
+    "skills/gui_icon_skill_003_0_14.png": "assets/icons/skills/gui_icon_skill_003_0_14.png",
+    "skills/gui_icon_skill_003_0_15.png": "assets/icons/skills/gui_icon_skill_003_0_15.png",
+    "skills/gui_icon_skill_003_0_2.png": "assets/icons/skills/gui_icon_skill_003_0_2.png",
+    "skills/gui_icon_skill_003_0_3.png": "assets/icons/skills/gui_icon_skill_003_0_3.png",
+    "skills/gui_icon_skill_003_0_5.png": "assets/icons/skills/gui_icon_skill_003_0_5.png",
+    "skills/gui_icon_skill_003_0_8.png": "assets/icons/skills/gui_icon_skill_003_0_8.png",
+    "skills/gui_icon_skill_003_1_0.png": "assets/icons/skills/gui_icon_skill_003_1_0.png",
+    "skills/gui_icon_skill_003_1_1.png": "assets/icons/skills/gui_icon_skill_003_1_1.png",
+    "skills/gui_icon_skill_003_1_10.png": "assets/icons/skills/gui_icon_skill_003_1_10.png",
+    "skills/gui_icon_skill_003_1_12.png": "assets/icons/skills/gui_icon_skill_003_1_12.png",
+    "skills/gui_icon_skill_003_1_14.png": "assets/icons/skills/gui_icon_skill_003_1_14.png",
+    "skills/gui_icon_skill_003_1_15.png": "assets/icons/skills/gui_icon_skill_003_1_15.png",
+    "skills/gui_icon_skill_003_1_2.png": "assets/icons/skills/gui_icon_skill_003_1_2.png",
+    "skills/gui_icon_skill_003_1_3.png": "assets/icons/skills/gui_icon_skill_003_1_3.png",
+    "skills/gui_icon_skill_003_1_4.png": "assets/icons/skills/gui_icon_skill_003_1_4.png",
+    "skills/gui_icon_skill_003_1_5.png": "assets/icons/skills/gui_icon_skill_003_1_5.png",
+    "skills/gui_icon_skill_003_1_7.png": "assets/icons/skills/gui_icon_skill_003_1_7.png",
+    "skills/gui_icon_skill_003_1_8.png": "assets/icons/skills/gui_icon_skill_003_1_8.png",
+    "skills/gui_icon_skill_003_1_9.png": "assets/icons/skills/gui_icon_skill_003_1_9.png",
+    "skills/gui_icon_skill_003_2_0.png": "assets/icons/skills/gui_icon_skill_003_2_0.png",
+    "skills/gui_icon_skill_003_2_1.png": "assets/icons/skills/gui_icon_skill_003_2_1.png",
+    "skills/gui_icon_skill_003_2_10.png": "assets/icons/skills/gui_icon_skill_003_2_10.png",
+    "skills/gui_icon_skill_003_2_13.png": "assets/icons/skills/gui_icon_skill_003_2_13.png",
+    "skills/gui_icon_skill_003_2_14.png": "assets/icons/skills/gui_icon_skill_003_2_14.png",
+    "skills/gui_icon_skill_003_2_15.png": "assets/icons/skills/gui_icon_skill_003_2_15.png",
+    "skills/gui_icon_skill_003_2_2.png": "assets/icons/skills/gui_icon_skill_003_2_2.png",
+    "skills/gui_icon_skill_003_2_4.png": "assets/icons/skills/gui_icon_skill_003_2_4.png",
+    "skills/gui_icon_skill_003_2_5.png": "assets/icons/skills/gui_icon_skill_003_2_5.png",
+    "skills/gui_icon_skill_003_2_8.png": "assets/icons/skills/gui_icon_skill_003_2_8.png",
+    "skills/gui_icon_skill_003_2_9.png": "assets/icons/skills/gui_icon_skill_003_2_9.png",
+    "skills/gui_icon_skill_003_3_0.png": "assets/icons/skills/gui_icon_skill_003_3_0.png",
+    "skills/gui_icon_skill_003_3_1.png": "assets/icons/skills/gui_icon_skill_003_3_1.png",
+    "skills/gui_icon_skill_003_3_10.png": "assets/icons/skills/gui_icon_skill_003_3_10.png",
+    "skills/gui_icon_skill_003_3_12.png": "assets/icons/skills/gui_icon_skill_003_3_12.png",
+    "skills/gui_icon_skill_003_3_14.png": "assets/icons/skills/gui_icon_skill_003_3_14.png",
+    "skills/gui_icon_skill_003_3_15.png": "assets/icons/skills/gui_icon_skill_003_3_15.png",
+    "skills/gui_icon_skill_003_3_2.png": "assets/icons/skills/gui_icon_skill_003_3_2.png",
+    "skills/gui_icon_skill_003_3_4.png": "assets/icons/skills/gui_icon_skill_003_3_4.png",
+    "skills/gui_icon_skill_003_3_5.png": "assets/icons/skills/gui_icon_skill_003_3_5.png",
+    "skills/gui_icon_skill_003_3_6.png": "assets/icons/skills/gui_icon_skill_003_3_6.png",
+    "skills/gui_icon_skill_003_3_8.png": "assets/icons/skills/gui_icon_skill_003_3_8.png",
+    "skills/gui_icon_skill_003_4_0.png": "assets/icons/skills/gui_icon_skill_003_4_0.png",
+    "skills/gui_icon_skill_003_4_1.png": "assets/icons/skills/gui_icon_skill_003_4_1.png",
+    "skills/gui_icon_skill_003_4_10.png": "assets/icons/skills/gui_icon_skill_003_4_10.png",
+    "skills/gui_icon_skill_003_4_12.png": "assets/icons/skills/gui_icon_skill_003_4_12.png",
+    "skills/gui_icon_skill_003_4_14.png": "assets/icons/skills/gui_icon_skill_003_4_14.png",
+    "skills/gui_icon_skill_003_4_2.png": "assets/icons/skills/gui_icon_skill_003_4_2.png",
+    "skills/gui_icon_skill_003_4_3.png": "assets/icons/skills/gui_icon_skill_003_4_3.png",
+    "skills/gui_icon_skill_003_4_4.png": "assets/icons/skills/gui_icon_skill_003_4_4.png",
+    "skills/gui_icon_skill_003_4_5.png": "assets/icons/skills/gui_icon_skill_003_4_5.png",
+    "skills/gui_icon_skill_003_5_0.png": "assets/icons/skills/gui_icon_skill_003_5_0.png",
+    "skills/gui_icon_skill_003_5_10.png": "assets/icons/skills/gui_icon_skill_003_5_10.png",
+    "skills/gui_icon_skill_003_5_12.png": "assets/icons/skills/gui_icon_skill_003_5_12.png",
+    "skills/gui_icon_skill_003_5_14.png": "assets/icons/skills/gui_icon_skill_003_5_14.png",
+    "skills/gui_icon_skill_003_5_2.png": "assets/icons/skills/gui_icon_skill_003_5_2.png",
+    "skills/gui_icon_skill_003_5_3.png": "assets/icons/skills/gui_icon_skill_003_5_3.png",
+    "skills/gui_icon_skill_003_5_4.png": "assets/icons/skills/gui_icon_skill_003_5_4.png",
+    "skills/gui_icon_skill_003_5_5.png": "assets/icons/skills/gui_icon_skill_003_5_5.png",
+    "skills/gui_icon_skill_003_5_9.png": "assets/icons/skills/gui_icon_skill_003_5_9.png",
+    "skills/gui_icon_skill_003_6_0.png": "assets/icons/skills/gui_icon_skill_003_6_0.png",
+    "skills/gui_icon_skill_003_6_1.png": "assets/icons/skills/gui_icon_skill_003_6_1.png",
+    "skills/gui_icon_skill_003_6_11.png": "assets/icons/skills/gui_icon_skill_003_6_11.png",
+    "skills/gui_icon_skill_003_6_12.png": "assets/icons/skills/gui_icon_skill_003_6_12.png",
+    "skills/gui_icon_skill_003_6_14.png": "assets/icons/skills/gui_icon_skill_003_6_14.png",
+    "skills/gui_icon_skill_003_6_2.png": "assets/icons/skills/gui_icon_skill_003_6_2.png",
+    "skills/gui_icon_skill_003_6_3.png": "assets/icons/skills/gui_icon_skill_003_6_3.png",
+    "skills/gui_icon_skill_003_6_4.png": "assets/icons/skills/gui_icon_skill_003_6_4.png",
+    "skills/gui_icon_skill_003_6_9.png": "assets/icons/skills/gui_icon_skill_003_6_9.png",
+    "skills/gui_icon_skill_003_7_0.png": "assets/icons/skills/gui_icon_skill_003_7_0.png",
+    "skills/gui_icon_skill_003_7_1.png": "assets/icons/skills/gui_icon_skill_003_7_1.png",
+    "skills/gui_icon_skill_003_7_11.png": "assets/icons/skills/gui_icon_skill_003_7_11.png",
+    "skills/gui_icon_skill_003_7_12.png": "assets/icons/skills/gui_icon_skill_003_7_12.png",
+    "skills/gui_icon_skill_003_7_13.png": "assets/icons/skills/gui_icon_skill_003_7_13.png",
+    "skills/gui_icon_skill_003_7_14.png": "assets/icons/skills/gui_icon_skill_003_7_14.png",
+    "skills/gui_icon_skill_003_7_2.png": "assets/icons/skills/gui_icon_skill_003_7_2.png",
+    "skills/gui_icon_skill_003_7_3.png": "assets/icons/skills/gui_icon_skill_003_7_3.png",
+    "skills/gui_icon_skill_003_7_4.png": "assets/icons/skills/gui_icon_skill_003_7_4.png",
+    "skills/gui_icon_skill_003_7_7.png": "assets/icons/skills/gui_icon_skill_003_7_7.png",
+    "skills/gui_icon_skill_003_7_9.png": "assets/icons/skills/gui_icon_skill_003_7_9.png",
+    "skills/gui_icon_skill_004_0_0.png": "assets/icons/skills/gui_icon_skill_004_0_0.png",
+    "skills/gui_icon_skill_004_0_10.png": "assets/icons/skills/gui_icon_skill_004_0_10.png",
+    "skills/gui_icon_skill_004_0_11.png": "assets/icons/skills/gui_icon_skill_004_0_11.png",
+    "skills/gui_icon_skill_004_0_13.png": "assets/icons/skills/gui_icon_skill_004_0_13.png",
+    "skills/gui_icon_skill_004_0_14.png": "assets/icons/skills/gui_icon_skill_004_0_14.png",
+    "skills/gui_icon_skill_004_0_15.png": "assets/icons/skills/gui_icon_skill_004_0_15.png",
+    "skills/gui_icon_skill_004_0_5.png": "assets/icons/skills/gui_icon_skill_004_0_5.png",
+    "skills/gui_icon_skill_004_0_6.png": "assets/icons/skills/gui_icon_skill_004_0_6.png",
+    "skills/gui_icon_skill_004_0_7.png": "assets/icons/skills/gui_icon_skill_004_0_7.png",
+    "skills/gui_icon_skill_004_0_9.png": "assets/icons/skills/gui_icon_skill_004_0_9.png",
+    "skills/gui_icon_skill_004_1_0.png": "assets/icons/skills/gui_icon_skill_004_1_0.png",
+    "skills/gui_icon_skill_004_1_10.png": "assets/icons/skills/gui_icon_skill_004_1_10.png",
+    "skills/gui_icon_skill_004_1_11.png": "assets/icons/skills/gui_icon_skill_004_1_11.png",
+    "skills/gui_icon_skill_004_1_13.png": "assets/icons/skills/gui_icon_skill_004_1_13.png",
+    "skills/gui_icon_skill_004_1_14.png": "assets/icons/skills/gui_icon_skill_004_1_14.png",
+    "skills/gui_icon_skill_004_1_5.png": "assets/icons/skills/gui_icon_skill_004_1_5.png",
+    "skills/gui_icon_skill_004_1_7.png": "assets/icons/skills/gui_icon_skill_004_1_7.png",
+    "skills/gui_icon_skill_004_1_9.png": "assets/icons/skills/gui_icon_skill_004_1_9.png",
+    "skills/gui_icon_skill_004_2_0.png": "assets/icons/skills/gui_icon_skill_004_2_0.png",
+    "skills/gui_icon_skill_004_2_10.png": "assets/icons/skills/gui_icon_skill_004_2_10.png",
+    "skills/gui_icon_skill_004_2_11.png": "assets/icons/skills/gui_icon_skill_004_2_11.png",
+    "skills/gui_icon_skill_004_2_13.png": "assets/icons/skills/gui_icon_skill_004_2_13.png",
+    "skills/gui_icon_skill_004_2_14.png": "assets/icons/skills/gui_icon_skill_004_2_14.png",
+    "skills/gui_icon_skill_004_2_15.png": "assets/icons/skills/gui_icon_skill_004_2_15.png",
+    "skills/gui_icon_skill_004_2_4.png": "assets/icons/skills/gui_icon_skill_004_2_4.png",
+    "skills/gui_icon_skill_004_2_5.png": "assets/icons/skills/gui_icon_skill_004_2_5.png",
+    "skills/gui_icon_skill_004_2_7.png": "assets/icons/skills/gui_icon_skill_004_2_7.png",
+    "skills/gui_icon_skill_004_2_8.png": "assets/icons/skills/gui_icon_skill_004_2_8.png",
+    "skills/gui_icon_skill_004_2_9.png": "assets/icons/skills/gui_icon_skill_004_2_9.png",
+    "skills/gui_icon_skill_004_3_0.png": "assets/icons/skills/gui_icon_skill_004_3_0.png",
+    "skills/gui_icon_skill_004_3_10.png": "assets/icons/skills/gui_icon_skill_004_3_10.png",
+    "skills/gui_icon_skill_004_3_11.png": "assets/icons/skills/gui_icon_skill_004_3_11.png",
+    "skills/gui_icon_skill_004_3_13.png": "assets/icons/skills/gui_icon_skill_004_3_13.png",
+    "skills/gui_icon_skill_004_3_14.png": "assets/icons/skills/gui_icon_skill_004_3_14.png",
+    "skills/gui_icon_skill_004_3_4.png": "assets/icons/skills/gui_icon_skill_004_3_4.png",
+    "skills/gui_icon_skill_004_3_5.png": "assets/icons/skills/gui_icon_skill_004_3_5.png",
+    "skills/gui_icon_skill_004_3_8.png": "assets/icons/skills/gui_icon_skill_004_3_8.png",
+    "skills/gui_icon_skill_004_3_9.png": "assets/icons/skills/gui_icon_skill_004_3_9.png",
+    "skills/gui_icon_skill_004_4_0.png": "assets/icons/skills/gui_icon_skill_004_4_0.png",
+    "skills/gui_icon_skill_004_4_10.png": "assets/icons/skills/gui_icon_skill_004_4_10.png",
+    "skills/gui_icon_skill_004_4_11.png": "assets/icons/skills/gui_icon_skill_004_4_11.png",
+    "skills/gui_icon_skill_004_4_13.png": "assets/icons/skills/gui_icon_skill_004_4_13.png",
+    "skills/gui_icon_skill_004_4_14.png": "assets/icons/skills/gui_icon_skill_004_4_14.png",
+    "skills/gui_icon_skill_004_4_15.png": "assets/icons/skills/gui_icon_skill_004_4_15.png",
+    "skills/gui_icon_skill_004_4_4.png": "assets/icons/skills/gui_icon_skill_004_4_4.png",
+    "skills/gui_icon_skill_004_4_8.png": "assets/icons/skills/gui_icon_skill_004_4_8.png",
+    "skills/gui_icon_skill_004_4_9.png": "assets/icons/skills/gui_icon_skill_004_4_9.png",
+    "skills/gui_icon_skill_004_5_10.png": "assets/icons/skills/gui_icon_skill_004_5_10.png",
+    "skills/gui_icon_skill_004_5_13.png": "assets/icons/skills/gui_icon_skill_004_5_13.png",
+    "skills/gui_icon_skill_004_5_14.png": "assets/icons/skills/gui_icon_skill_004_5_14.png",
+    "skills/gui_icon_skill_004_5_4.png": "assets/icons/skills/gui_icon_skill_004_5_4.png",
+    "skills/gui_icon_skill_004_5_9.png": "assets/icons/skills/gui_icon_skill_004_5_9.png",
+    "skills/gui_icon_skill_004_6_10.png": "assets/icons/skills/gui_icon_skill_004_6_10.png",
+    "skills/gui_icon_skill_004_6_13.png": "assets/icons/skills/gui_icon_skill_004_6_13.png",
+    "skills/gui_icon_skill_004_6_14.png": "assets/icons/skills/gui_icon_skill_004_6_14.png",
+    "skills/gui_icon_skill_004_6_4.png": "assets/icons/skills/gui_icon_skill_004_6_4.png",
+    "skills/gui_icon_skill_004_6_6.png": "assets/icons/skills/gui_icon_skill_004_6_6.png",
+    "skills/gui_icon_skill_004_6_8.png": "assets/icons/skills/gui_icon_skill_004_6_8.png",
+    "skills/gui_icon_skill_004_6_9.png": "assets/icons/skills/gui_icon_skill_004_6_9.png",
+    "skills/gui_icon_skill_004_7_10.png": "assets/icons/skills/gui_icon_skill_004_7_10.png",
+    "skills/gui_icon_skill_004_7_12.png": "assets/icons/skills/gui_icon_skill_004_7_12.png",
+    "skills/gui_icon_skill_004_7_13.png": "assets/icons/skills/gui_icon_skill_004_7_13.png",
+    "skills/gui_icon_skill_004_7_14.png": "assets/icons/skills/gui_icon_skill_004_7_14.png",
+    "skills/gui_icon_skill_004_7_4.png": "assets/icons/skills/gui_icon_skill_004_7_4.png",
+    "skills/gui_icon_skill_004_7_6.png": "assets/icons/skills/gui_icon_skill_004_7_6.png",
+    "skills/gui_icon_skill_004_7_8.png": "assets/icons/skills/gui_icon_skill_004_7_8.png",
+    "skills/gui_icon_skill_004_7_9.png": "assets/icons/skills/gui_icon_skill_004_7_9.png",
+    "skills/gui_icon_skill_005.png _0_15.png": "assets/icons/skills/gui_icon_skill_005.png _0_15.png",
+    "skills/gui_icon_skill_005.png _1_15.png": "assets/icons/skills/gui_icon_skill_005.png _1_15.png",
+    "skills/gui_icon_skill_005.png _5_14.png": "assets/icons/skills/gui_icon_skill_005.png _5_14.png",
+    "skills/gui_icon_skill_005.png _6_14.png": "assets/icons/skills/gui_icon_skill_005.png _6_14.png",
+    "skills/gui_icon_skill_005.png _7_14.png": "assets/icons/skills/gui_icon_skill_005.png _7_14.png",
+    "skills/gui_icon_skill_005_0_11.png": "assets/icons/skills/gui_icon_skill_005_0_11.png",
+    "skills/gui_icon_skill_005_0_12.png": "assets/icons/skills/gui_icon_skill_005_0_12.png",
+    "skills/gui_icon_skill_005_0_13.png": "assets/icons/skills/gui_icon_skill_005_0_13.png",
+    "skills/gui_icon_skill_005_0_14.png": "assets/icons/skills/gui_icon_skill_005_0_14.png",
+    "skills/gui_icon_skill_005_0_15.png": "assets/icons/skills/gui_icon_skill_005_0_15.png",
+    "skills/gui_icon_skill_005_0_4.png": "assets/icons/skills/gui_icon_skill_005_0_4.png",
+    "skills/gui_icon_skill_005_0_5.png": "assets/icons/skills/gui_icon_skill_005_0_5.png",
+    "skills/gui_icon_skill_005_0_8.png": "assets/icons/skills/gui_icon_skill_005_0_8.png",
+    "skills/gui_icon_skill_005_0_9.png": "assets/icons/skills/gui_icon_skill_005_0_9.png",
+    "skills/gui_icon_skill_005_1_0.png": "assets/icons/skills/gui_icon_skill_005_1_0.png",
+    "skills/gui_icon_skill_005_1_10.png": "assets/icons/skills/gui_icon_skill_005_1_10.png",
+    "skills/gui_icon_skill_005_1_11.png": "assets/icons/skills/gui_icon_skill_005_1_11.png",
+    "skills/gui_icon_skill_005_1_12.png": "assets/icons/skills/gui_icon_skill_005_1_12.png",
+    "skills/gui_icon_skill_005_1_13.png": "assets/icons/skills/gui_icon_skill_005_1_13.png",
+    "skills/gui_icon_skill_005_1_15.png": "assets/icons/skills/gui_icon_skill_005_1_15.png",
+    "skills/gui_icon_skill_005_1_4.png": "assets/icons/skills/gui_icon_skill_005_1_4.png",
+    "skills/gui_icon_skill_005_1_5.png": "assets/icons/skills/gui_icon_skill_005_1_5.png",
+    "skills/gui_icon_skill_005_1_8.png": "assets/icons/skills/gui_icon_skill_005_1_8.png",
+    "skills/gui_icon_skill_005_1_9.png": "assets/icons/skills/gui_icon_skill_005_1_9.png",
+    "skills/gui_icon_skill_005_2_1.png": "assets/icons/skills/gui_icon_skill_005_2_1.png",
+    "skills/gui_icon_skill_005_2_11.png": "assets/icons/skills/gui_icon_skill_005_2_11.png",
+    "skills/gui_icon_skill_005_2_12.png": "assets/icons/skills/gui_icon_skill_005_2_12.png",
+    "skills/gui_icon_skill_005_2_15.png": "assets/icons/skills/gui_icon_skill_005_2_15.png",
+    "skills/gui_icon_skill_005_2_4.png": "assets/icons/skills/gui_icon_skill_005_2_4.png",
+    "skills/gui_icon_skill_005_2_5.png": "assets/icons/skills/gui_icon_skill_005_2_5.png",
+    "skills/gui_icon_skill_005_2_8.png": "assets/icons/skills/gui_icon_skill_005_2_8.png",
+    "skills/gui_icon_skill_005_2_9.png": "assets/icons/skills/gui_icon_skill_005_2_9.png",
+    "skills/gui_icon_skill_005_3_0.png": "assets/icons/skills/gui_icon_skill_005_3_0.png",
+    "skills/gui_icon_skill_005_3_1.png": "assets/icons/skills/gui_icon_skill_005_3_1.png",
+    "skills/gui_icon_skill_005_3_11.png": "assets/icons/skills/gui_icon_skill_005_3_11.png",
+    "skills/gui_icon_skill_005_3_12.png": "assets/icons/skills/gui_icon_skill_005_3_12.png",
+    "skills/gui_icon_skill_005_3_13.png": "assets/icons/skills/gui_icon_skill_005_3_13.png",
+    "skills/gui_icon_skill_005_3_15.png": "assets/icons/skills/gui_icon_skill_005_3_15.png",
+    "skills/gui_icon_skill_005_3_4.png": "assets/icons/skills/gui_icon_skill_005_3_4.png",
+    "skills/gui_icon_skill_005_3_5.png": "assets/icons/skills/gui_icon_skill_005_3_5.png",
+    "skills/gui_icon_skill_005_3_7.png": "assets/icons/skills/gui_icon_skill_005_3_7.png",
+    "skills/gui_icon_skill_005_3_8.png": "assets/icons/skills/gui_icon_skill_005_3_8.png",
+    "skills/gui_icon_skill_005_4_0.png": "assets/icons/skills/gui_icon_skill_005_4_0.png",
+    "skills/gui_icon_skill_005_4_1.png": "assets/icons/skills/gui_icon_skill_005_4_1.png",
+    "skills/gui_icon_skill_005_4_11.png": "assets/icons/skills/gui_icon_skill_005_4_11.png",
+    "skills/gui_icon_skill_005_4_12.png": "assets/icons/skills/gui_icon_skill_005_4_12.png",
+    "skills/gui_icon_skill_005_4_13.png": "assets/icons/skills/gui_icon_skill_005_4_13.png",
+    "skills/gui_icon_skill_005_4_15.png": "assets/icons/skills/gui_icon_skill_005_4_15.png",
+    "skills/gui_icon_skill_005_4_4.png": "assets/icons/skills/gui_icon_skill_005_4_4.png",
+    "skills/gui_icon_skill_005_4_5.png": "assets/icons/skills/gui_icon_skill_005_4_5.png",
+    "skills/gui_icon_skill_005_4_6.png": "assets/icons/skills/gui_icon_skill_005_4_6.png",
+    "skills/gui_icon_skill_005_4_7.png": "assets/icons/skills/gui_icon_skill_005_4_7.png",
+    "skills/gui_icon_skill_005_4_8.png": "assets/icons/skills/gui_icon_skill_005_4_8.png",
+    "skills/gui_icon_skill_005_4_9.png": "assets/icons/skills/gui_icon_skill_005_4_9.png",
+    "skills/gui_icon_skill_005_5_0.png": "assets/icons/skills/gui_icon_skill_005_5_0.png",
+    "skills/gui_icon_skill_005_5_1.png": "assets/icons/skills/gui_icon_skill_005_5_1.png",
+    "skills/gui_icon_skill_005_5_11.png": "assets/icons/skills/gui_icon_skill_005_5_11.png",
+    "skills/gui_icon_skill_005_5_12.png": "assets/icons/skills/gui_icon_skill_005_5_12.png",
+    "skills/gui_icon_skill_005_5_14.png": "assets/icons/skills/gui_icon_skill_005_5_14.png",
+    "skills/gui_icon_skill_005_5_15.png": "assets/icons/skills/gui_icon_skill_005_5_15.png",
+    "skills/gui_icon_skill_005_5_4.png": "assets/icons/skills/gui_icon_skill_005_5_4.png",
+    "skills/gui_icon_skill_005_5_6.png": "assets/icons/skills/gui_icon_skill_005_5_6.png",
+    "skills/gui_icon_skill_005_5_7.png": "assets/icons/skills/gui_icon_skill_005_5_7.png",
+    "skills/gui_icon_skill_005_5_8.png": "assets/icons/skills/gui_icon_skill_005_5_8.png",
+    "skills/gui_icon_skill_005_5_9.png": "assets/icons/skills/gui_icon_skill_005_5_9.png",
+    "skills/gui_icon_skill_005_6_0.png": "assets/icons/skills/gui_icon_skill_005_6_0.png",
+    "skills/gui_icon_skill_005_6_1.png": "assets/icons/skills/gui_icon_skill_005_6_1.png",
+    "skills/gui_icon_skill_005_6_11.png": "assets/icons/skills/gui_icon_skill_005_6_11.png",
+    "skills/gui_icon_skill_005_6_12.png": "assets/icons/skills/gui_icon_skill_005_6_12.png",
+    "skills/gui_icon_skill_005_6_14.png": "assets/icons/skills/gui_icon_skill_005_6_14.png",
+    "skills/gui_icon_skill_005_6_15.png": "assets/icons/skills/gui_icon_skill_005_6_15.png",
+    "skills/gui_icon_skill_005_6_4.png": "assets/icons/skills/gui_icon_skill_005_6_4.png",
+    "skills/gui_icon_skill_005_6_6.png": "assets/icons/skills/gui_icon_skill_005_6_6.png",
+    "skills/gui_icon_skill_005_6_7.png": "assets/icons/skills/gui_icon_skill_005_6_7.png",
+    "skills/gui_icon_skill_005_6_8.png": "assets/icons/skills/gui_icon_skill_005_6_8.png",
+    "skills/gui_icon_skill_005_6_9.png": "assets/icons/skills/gui_icon_skill_005_6_9.png",
+    "skills/gui_icon_skill_005_7_0.png": "assets/icons/skills/gui_icon_skill_005_7_0.png",
+    "skills/gui_icon_skill_005_7_10.png": "assets/icons/skills/gui_icon_skill_005_7_10.png",
+    "skills/gui_icon_skill_005_7_11.png": "assets/icons/skills/gui_icon_skill_005_7_11.png",
+    "skills/gui_icon_skill_005_7_12.png": "assets/icons/skills/gui_icon_skill_005_7_12.png",
+    "skills/gui_icon_skill_005_7_14.png": "assets/icons/skills/gui_icon_skill_005_7_14.png",
+    "skills/gui_icon_skill_005_7_15.png": "assets/icons/skills/gui_icon_skill_005_7_15.png",
+    "skills/gui_icon_skill_005_7_3.png": "assets/icons/skills/gui_icon_skill_005_7_3.png",
+    "skills/gui_icon_skill_005_7_4.png": "assets/icons/skills/gui_icon_skill_005_7_4.png",
+    "skills/gui_icon_skill_005_7_7.png": "assets/icons/skills/gui_icon_skill_005_7_7.png",
+    "skills/gui_icon_skill_005_7_8.png": "assets/icons/skills/gui_icon_skill_005_7_8.png",
+    "skills/gui_icon_skill_005_7_9.png": "assets/icons/skills/gui_icon_skill_005_7_9.png",
+    "skills/gui_icon_skill_006_0_0.png": "assets/icons/skills/gui_icon_skill_006_0_0.png",
+    "skills/gui_icon_skill_006_0_3.png": "assets/icons/skills/gui_icon_skill_006_0_3.png",
+    "skills/gui_icon_skill_006_1_0.png": "assets/icons/skills/gui_icon_skill_006_1_0.png",
+    "skills/gui_icon_skill_006_1_3.png": "assets/icons/skills/gui_icon_skill_006_1_3.png",
+    "skills/gui_icon_skill_006_2_3.png": "assets/icons/skills/gui_icon_skill_006_2_3.png",
+    "skills/gui_icon_skill_006_3_0.png": "assets/icons/skills/gui_icon_skill_006_3_0.png",
+    "skills/gui_icon_skill_006_3_2.png": "assets/icons/skills/gui_icon_skill_006_3_2.png",
+    "skills/gui_icon_skill_006_3_3.png": "assets/icons/skills/gui_icon_skill_006_3_3.png",
+    "skills/gui_icon_skill_006_4_1.png": "assets/icons/skills/gui_icon_skill_006_4_1.png",
+    "skills/gui_icon_skill_006_4_2.png": "assets/icons/skills/gui_icon_skill_006_4_2.png",
+    "skills/gui_icon_skill_006_4_3.png": "assets/icons/skills/gui_icon_skill_006_4_3.png",
+    "skills/gui_icon_skill_006_5_1.png": "assets/icons/skills/gui_icon_skill_006_5_1.png",
+    "skills/gui_icon_skill_006_6_1.png": "assets/icons/skills/gui_icon_skill_006_6_1.png",
+    "skills/gui_icon_skill_006_7_2.png": "assets/icons/skills/gui_icon_skill_006_7_2.png",
+    "skills/gui_icon_skill_AR_BL_0_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_0_0.png",
+    "skills/gui_icon_skill_AR_BL_1_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_1_0.png",
+    "skills/gui_icon_skill_AR_BL_2_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_2_0.png",
+    "skills/gui_icon_skill_AR_BL_3_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_3_0.png",
+    "skills/gui_icon_skill_AR_BL_4_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_4_0.png",
+    "skills/gui_icon_skill_AR_BL_5_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_5_0.png",
+    "skills/gui_icon_skill_AR_BL_6_0.png": "assets/icons/skills/gui_icon_skill_AR_BL_6_0.png",
+    "skills/gui_icon_skill_AR_FF_0_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_0_0.png",
+    "skills/gui_icon_skill_AR_FF_1_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_1_0.png",
+    "skills/gui_icon_skill_AR_FF_2_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_2_0.png",
+    "skills/gui_icon_skill_AR_FF_3_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_3_0.png",
+    "skills/gui_icon_skill_AR_FF_4_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_4_0.png",
+    "skills/gui_icon_skill_AR_FF_5_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_5_0.png",
+    "skills/gui_icon_skill_AR_FF_6_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_6_0.png",
+    "skills/gui_icon_skill_AR_FF_7_0.png": "assets/icons/skills/gui_icon_skill_AR_FF_7_0.png",
+    "skills/gui_icon_skill_AR_MP_0_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_0_0.png",
+    "skills/gui_icon_skill_AR_MP_1_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_1_0.png",
+    "skills/gui_icon_skill_AR_MP_2_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_2_0.png",
+    "skills/gui_icon_skill_AR_MP_3_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_3_0.png",
+    "skills/gui_icon_skill_AR_MP_4_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_4_0.png",
+    "skills/gui_icon_skill_AR_MP_5_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_5_0.png",
+    "skills/gui_icon_skill_AR_MP_6_0.png": "assets/icons/skills/gui_icon_skill_AR_MP_6_0.png",
+    "skills/gui_icon_skill_AR_SG_0_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_0_0.png",
+    "skills/gui_icon_skill_AR_SG_0_1.png": "assets/icons/skills/gui_icon_skill_AR_SG_0_1.png",
+    "skills/gui_icon_skill_AR_SG_1_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_1_0.png",
+    "skills/gui_icon_skill_AR_SG_2_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_2_0.png",
+    "skills/gui_icon_skill_AR_SG_3_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_3_0.png",
+    "skills/gui_icon_skill_AR_SG_4_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_4_0.png",
+    "skills/gui_icon_skill_AR_SG_5_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_5_0.png",
+    "skills/gui_icon_skill_AR_SG_6_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_6_0.png",
+    "skills/gui_icon_skill_AR_SG_7_0.png": "assets/icons/skills/gui_icon_skill_AR_SG_7_0.png",
+    "skills/stardust_0_0.png": "assets/icons/skills/stardust_0_0.png",
+    "skills/stardust_0_1.png": "assets/icons/skills/stardust_0_1.png",
+    "skills/stardust_0_2.png": "assets/icons/skills/stardust_0_2.png",
+    "skills/stardust_1_0.png": "assets/icons/skills/stardust_1_0.png",
+    "skills/stardust_1_1.png": "assets/icons/skills/stardust_1_1.png",
+    "skills/stardust_1_2.png": "assets/icons/skills/stardust_1_2.png",
+    "skills/stardust_2_0.png": "assets/icons/skills/stardust_2_0.png",
+    "skills/stardust_2_1.png": "assets/icons/skills/stardust_2_1.png",
+    "skills/stardust_2_2.png": "assets/icons/skills/stardust_2_2.png",
+    "skills/stardust_3_0.png": "assets/icons/skills/stardust_3_0.png",
+    "skills/stardust_3_1.png": "assets/icons/skills/stardust_3_1.png",
+    "skills/stardust_3_2.png": "assets/icons/skills/stardust_3_2.png",
+    "skills/stardust_4_0.png": "assets/icons/skills/stardust_4_0.png",
+    "skills/stardust_4_1.png": "assets/icons/skills/stardust_4_1.png",
+    "skills/stardust_4_2.png": "assets/icons/skills/stardust_4_2.png",
+    "skills/stardust_5_0.png": "assets/icons/skills/stardust_5_0.png",
+    "skills/stardust_5_1.png": "assets/icons/skills/stardust_5_1.png",
+    "skills/stardust_5_2.png": "assets/icons/skills/stardust_5_2.png"
+  },
+  "unmatched": [
+    {
+      "path": "items/1000059.png",
+      "size": [
+        24,
+        96
+      ],
+      "rgbaSHA256": "cc99669cec6f9efffb593f34cdf150a4dfb7e679791b0c0a2135107911a5c658",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1010070.png",
+      "size": [
+        24,
+        72
+      ],
+      "rgbaSHA256": "31ca255d938b67668514e76797aa67dde946e0c046f584f0ee670513b1ee4dff",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1020004.png",
+      "size": [
+        24,
+        72
+      ],
+      "rgbaSHA256": "fff636b1b35796cbeede264d9f5f8cf2d11e7b9862ef101c14a955ec3f67f5f8",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1040054.png",
+      "size": [
+        24,
+        96
+      ],
+      "rgbaSHA256": "140f5ae316d42999eebe83038c42f02ed107ca871f35e8e23e8ec650c19c624c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1040055.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "cddad6c03438e010b7473fcb1012e53006b452d395f967e839c6fd2e055d6e0d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1050017.png",
+      "size": [
+        24,
+        72
+      ],
+      "rgbaSHA256": "c0fb593a4c2805589f880c4cef0c9f000c9397043c3eb7dd8cd24a53aafbfb6f",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1060011.png",
+      "size": [
+        48,
+        72
+      ],
+      "rgbaSHA256": "fa91e0b8a9a505f5c070790664ce7a6770e36db64a7f3a77f23f3620e1dbcca4",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1070014.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "72adfcd8fed8b43bc249d679287069d51af98b50e9feb9b88b866f9aca1e626d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1080048.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "52a561b3adc28135027b7d74fee7f32cf539270e0f46f358ffdbb7e6197d0493",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1090010.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "36777f9fe1e4cf693cf2cc688f08756480f8aae0f420f6a678b27401f5efe27b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1200043.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "8e5a21f4b005ff828a956ee98f65f6b1ea72090a0434779c524e87785c630f6f",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1210067.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "c944088d176b2354277f38482f3deed10b78201f1f9adc32cde3a22a0412513a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1220018.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "6c6a1d5c20474555fe5127ad48a00281a07f7dad8e54a6c23777dd3c168f24ef",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1230039.png",
+      "size": [
+        24,
+        96
+      ],
+      "rgbaSHA256": "5ae3f1ed583f3eef4dac4b93d801b10ffa2553703aeaf502a2a6eb7b6e8e6a03",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1250026.png",
+      "size": [
+        24,
+        96
+      ],
+      "rgbaSHA256": "bbb5038fdd375fded668fdd52acd7ad924a6ed7b088a0475d7115bc13cb59ca7",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1260020.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "36602c1d68618d3404d4a0f2496fd21ef1d1225c854de6ed47831111b817f6cc",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1270029.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "3c0e67eb9d65da3179571e4b1268f63a7100078ad1ccb3edbde05f03f4942a0e",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1280018.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "15ed445a5721b349b99d5ae1b0f6a6e206e59ae74b2788c79f4d8afb563c02d7",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1290021.png",
+      "size": [
+        48,
+        72
+      ],
+      "rgbaSHA256": "1530414e4dfc2f32ef0515dc4e3df396172a2273c919b614af09db7d1591f87a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1400011.png",
+      "size": [
+        48,
+        72
+      ],
+      "rgbaSHA256": "91e34ce6b26f3315408a690af3353dcd6a3a21ee6c8554c843e04e42fd9308e2",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1400012.png",
+      "size": [
+        48,
+        72
+      ],
+      "rgbaSHA256": "2b04520157d0b7e50ea5e47a9b6c666bc7076c8d6a28a6e228795e1808e3bf25",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1420006.png",
+      "size": [
+        24,
+        72
+      ],
+      "rgbaSHA256": "718cde410740a8919eb6e1ba639dff77f16950f0ee09544c39ba9fd39413d7bf",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1420007.png",
+      "size": [
+        24,
+        48
+      ],
+      "rgbaSHA256": "7c427097788b02f63c28effaf31f194d5bb593a3685ad1e5eb3122f2ddeef7dc",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1430005.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "7dccf6bcb9e1b19f889d31e9780b8ab18b679ec0ddd173b8aab590e01f4a6aa1",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1440006.png",
+      "size": [
+        48,
+        72
+      ],
+      "rgbaSHA256": "7ff41606c42f27abeaa4b9645a4112d24ad60fedeab8667212224f45610edb5f",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1460003.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "c2b0a8ad772b04c892300d9880aad6503a1ecd1e2ae4f07cc5adbb43187fa1a5",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1640004.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "9ca5fc33fefd56b45910df9d9b6a0f40771f68bb201a1bb3e91e2b8ee0f67f60",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/1650001.png",
+      "size": [
+        24,
+        72
+      ],
+      "rgbaSHA256": "cc2ea1ff10af7ab1e5b672c049e2ca5d443925e41e72bb27af64c463264d2294",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/19406.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "f72c4bfa71f3bc229cadb78482dee1de99f7a3049a95f9adb282ad286c3699c4",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/19407.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "84f2ea472ef66fc3d72cd7d66f0e216e20ba251f7b84d097cfe61651d97322eb",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/3100003.png",
+      "size": [
+        24,
+        48
+      ],
+      "rgbaSHA256": "90f59a915ac4d2751de2d2c4e0455500533f6bbcdd74e79d91ecd74fb06fe391",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/3100012.png",
+      "size": [
+        24,
+        48
+      ],
+      "rgbaSHA256": "90f59a915ac4d2751de2d2c4e0455500533f6bbcdd74e79d91ecd74fb06fe391",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/3160099.png",
+      "size": [
+        48,
+        48
+      ],
+      "rgbaSHA256": "4ecc2d68c36b98e552950e26e09f0a8e1c9b02d53d2cbf9b091f63b6c21a533f",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/3400040.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "4c95ff7769ef1ab0b88f6727c5c4e3c45a2d6d97b4ea61c2b9ab3ac161a8d630",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/3400041.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "d737aecf79089f9fc100fb2c92ef3268e24314119f0938b174819e6677a7feb9",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "items/41233.png",
+      "size": [
+        48,
+        96
+      ],
+      "rgbaSHA256": "ba5bdb006b142c9052b76d1e9c784c0d72e2b1fff6fe6ac581495ed4e31a528b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_0_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "c8f85713a702d1ff7c8db54350c3664ad5339e343d2fb1d89712af8b6c5cf7ae",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_0_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "535efc8a355c45084be77dc9f15c696d2d426441204e2a08383bb6bed1dc46a3",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_0_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6feb13cbf83b7eacc7653a01f52b2cd28bd2f4b290c9b3cc788bd8a779619daf",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_0_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "c1c5e4e3a1b879f881ac7980b433adc5c93b93fac0ae1a7da7dfb909bd8bcd3f",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_1_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9aa58c1ddb8a8bc3ef5c42ac9c8e3c5b1eed31349f3d60bad244535e1392bc31",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_1_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "bb2377f7b29db4973f6d5f3bdeccde839d07e5de69daf90d5e3ef97e572601fd",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_1_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "4971fb5c198a2a060de7fc1935ef67575a9d0c8792de7ffa33a8d013959b5c01",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_1_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "35c5e94004e4a9d37a5063bfdd5dbd6aa051679aea1cce7cff182d6e591bcdcd",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_2_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "fbdb3d71e38119ac0353af22ec5aafc6d0ce883129c9379c694316ce9355a50b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_2_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "ceca92bad2f5762a5a468b9dd4febe3973773eca7b8a65cfe4336821d6019158",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_2_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9475fe7937d72978ddb1d9c4f285f4294b8c3ad3e228355cb75bfaae20546c1c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_2_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d20ab893e1ed682f26efa5f9432e6cb67be78c0ed9c112f755afa8a7689f6f98",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_3_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "c7f298b94936d52d86712f820411fc9aee4d1ba5c01c1a6a858521cf1a503381",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_3_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d70552163235f9805d192bdf5a5dd39c0b0cffe348dd437123b2a461a8282527",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_3_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d5c1a4c6d18b24478fc09fd30b879dc3138832a7f5095bc01adf502afbbbc50b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_3_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6d5607a29918504569956a505f79b3e8c9ce25fc62bbeb1f58b984b51b99f651",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_4_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9e1e232db09dc75b91861481faf98192543703f9623e56557efe1a35b4da0e3e",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_4_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "f0b5d721aec605cc678a565a4c99363b8bc5753f8efddd1931d03313667ab39a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_4_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "b828699723e293bd0f6bef51f1e0e64f40c06b840492c94ac866f31c98aa78da",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name002_4_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "b474a846e13854a60801bf02d78a01589691319cd67627eeb067368d97408fd3",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_0_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "f967db5bf498b4e2951998a69e5043bb921923644b11fc8156fece80e58ed07b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_0_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "919bcd4e4ff02d810fdd6441f5941f30364d9a02d8b0703ece5e306d21f2184c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_0_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "4a3d48225fcf2ab5f42d05f464cafdc9346dd977807ea11c2792cacbc15853f2",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_0_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "aa891d30038740c55456293b6a01d0077edffdcbd9a676f7485e53bbfa61998d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_10_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9d186d5a53bfc2cf37b9bfe4d5ada974bb888e3ca5273409e681f689aa9f6b02",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_10_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "c391d12a0c783acb1f465937d63e453b3ac9d699dfffaedc1bf44dd6add7859c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_10_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "e2156a67e47f7151c5cff4d7a0e7d475f5f181090b62a4d79386ce9d4b4744e7",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_10_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9d2a0cb261d53a8ab2ea91357792e33ad7afbe267dc1e0c61b0227437451a86a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_11_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "cdc7eae19ccc7a104e92bc7ff80384d1576e791443b95393fd823c855851c692",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_11_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "fab65f553663ba0bc46513fc6825b6fb29a813fc949f68a02ab08680ffe655ca",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_11_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d9fa99f4a91813ed530e5c4fbf8dfbdfa198cf005b32c0869f3db608bada7711",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_11_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d85c2fbde08222b96cd9dca1c14bb903424f6a7293e43ecf82bdf4c42f1639ac",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_12_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6a409284abd1ffcf4402154f1c7163fe3f0d8fd44356f652ee0469f3c8d514eb",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_12_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "20a977dcb6a16cf94a279cf288ffcf4c826917db20e0935902194448345107f6",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_12_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "e214fb8350eddbaceeadbc4f54495772233de2135045e0aacf148bf02086be13",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_12_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "618ff40b511ca801ac7d07285d4799b3a5b355746df13c6599ec3e87fcb2b61a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_13_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "4a1e125a92c70937424a16ed8761b600656a6035de0655a37d0d65c63c55afaa",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_13_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d2d00bb7d17a8bbf97868f8bd48fb68bc1eeb1962267aafadafc291875edb959",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_13_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "2bac825cd748a27c7315a5a81a678c42e7b00f68519a7e512ee7fcc36e1a0409",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_13_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "7a663e5e5e8b060f7db94d6aaac8c5d2b74760345569f1688ab606e7dc0c90de",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_14_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "babb5df66e6757ed0bd1cc02a87bd9a1c1a85e226f481c90285d9fe337d13955",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_14_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "f65ed21e26ea4a7d91998c1ed37bae8bd5f546cc9ebc67bc0ca15e74db9dcb41",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_14_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "afa47765ed7f70cf713856f90131af6d5e265174c5790f45b983d746bfbc72ef",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_14_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "de571e0cc58394fa71b6a8074395bb4b4a97f62b6062ca965fb828ef2d152e55",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_15_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6a45af760288cf272e3a7ff5a36dc2d950e244d5aada35181be1c6a3e94c8049",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_15_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "73da2dcb32814cdabcb6e8bdeaff77784b114d24b7501cd7b712eb0d950e97bf",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_15_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "035b95576e9fb81b1640992a689537f965da14dbcda2dc1c3acf31e8d618c212",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_15_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "f28840cc46f1d13c2e302a26516ddf50b73b9ddb8bb2addc465af8611f23287d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_16_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "27051c5f21cb926e957ba07610c8c8e20eb69448b3a534cf4df0c224b51ac420",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_16_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "ce4aa378f4ee072a73ed3cdc0c87018deaf010c0580f148518e3f460bf78f97a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_16_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "a358a56d91368e178badd984019a11485e16eb15b1640e1dad9e8de4b3653f2d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_16_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "3195ef355c447564697834565d0e6d382d69deed3b67c7398162755278779462",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_17_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "a36524c4e3ce6fe7a3f655d00f3d706d56c4af666bd957a34e0c0f04d108d7dc",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_17_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "546fbc9fc23d57866275fc52604155c96f6001144e1f90fe435c202cbb776a13",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_17_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "344accf5b9a71d91d4580d7760f0cfafcf1a33245d1d74a95e8adac93bb1e270",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_17_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d624df04fd97eef489190a2a80820fcba29ffc7faf0580bb398fedec66754d10",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_18_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "144b3a662970979e1813cfe92f7e6539a77d00774967820770742109ad55c40c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_18_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "c75fde2dd369f92b205d949fc6c3c5c762320b5218f824dba604db191ec37f3a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_18_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "8c9e868da6caba11be09083ced530a6a1f7a2390df878227b9307da23219443f",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_18_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "20be6c79004e71d6552e61756748583889688bb90c7c9e088af30466264cf1ef",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_19_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "ab37256f8c584f36c52b42783c690654887e8dd9e6e1a44a096e321f8966ab0c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_19_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "57d87d2d523dfba54494d4c9fc86fe61344215c4c4c6eae66deca175d27a26c2",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_19_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "444c0614cd68cccc4c302b51934fb3cc33114fb71635e70188af4006f7151cad",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_19_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9144f60f1b1b47cc7650c6a8747a8fc8f70ea83911afd9b5d4c9788e696f6c36",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_1_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "10f5a9375c1fbc0626ece97ca86e7a26ac941665468de6dc867577f2bbad5aa6",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_1_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "17ff271327ad28f95da26eb2072e57cfca883549a0d7abfc5a99e4b98d7185f8",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_1_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "574a30d5995503b03d56b02b2a07c7cee864530eeee397d0f3b24e342f0a2307",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_1_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "0819c08948e0acfb03883375296f8779bbab63931b50a11bdb65ad72db6ed26b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_2_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9f0097f29c9961cdbab2bf586c202064959064967d3d2513ce1417362d07312a",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_2_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "e61fc87ac1c03fc290ae2e1d8b552f665977b1aa337ddc6bf3ad1337aeda1551",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_2_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "893579add604d62aab925ceb6478dc9ce2783f4986a16a1f5206a0e1f7f42c82",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_2_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "171d27e0fb7fbdc1aaa66ccb01b5fcc040fb76d7684efcbc92c27fdbbafe0e31",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_3_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6ddf0ad21a258a3e42cfa1c82cc821b5eb2eedc50f5e7f84e0b81a8aa29f8359",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_3_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "a6bd41ba8b6afac62f2c7c0aa9ef10bc33b54431c5b6ce0215ef4cb0ed6b56b5",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_3_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "b0f3159796534c511af1ba759c979b95e132e90289be3dde7cf90b7ec4c90915",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_3_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "ef1bcd43a581541f216c563b8b796c86ead1327db83b86599b58ccf0d427cb57",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_4_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "309c36fd233e0be4fa8f54203bdc1a58f8447b5dda47fdd86a0d0d50aabc544c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_4_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "830c72b28840c9457333d559926582229df9f71832e05a35e299412c52a234a6",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_4_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "cd72866b9b4b2f9eacea6792313b81ca6e8c2161a306aca727ce3be1a5c4984d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_4_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "b188bbffb60b21fc7bc14f4ce9573a0b0b7c6f9258a44dd12d3a7f9e6dc41744",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_5_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "b22d5b486c6a33d1183683f1906dfaf74ca82ceb54ca05e4057300171212e5db",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_5_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "a494c30a87b2d93ed0466d5f65213e12a09071d58d8402e393e09a5a80f2627c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_5_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "41b2fc72bf0abc4a2410fb5989846d3c03c00077b19d1c4b9e87b81fb426ecb3",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_5_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "583aa7023c111614857d471f7bd6f0f79ff2b54858c7b817cc2e63ddb25de2eb",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_6_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "e1e3b6f4f7b31b02e0a63383d4daa23552f96d826611813e0f0f7a5ea33e299e",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_6_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "261ca969692f1941dc38a43ae8390fb534fc95628c8a5b953d77033dfa865eea",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_6_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "498590d6041648be1faca04dce68f7231b5d62de23b23b0cc74538f5946ac91e",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_6_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "def186cced90afd636234db06d04afa0713fb535c550403590ea9cd85f08cfe3",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_7_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6e56ddcbd9f0c412d7fe4d0c3396c94485fb391fee2e59071cc2674056939536",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_7_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "31455e206bc07c2820c7ef02c2b546b44d7a75192d3812472294e760ec1a3dfb",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_7_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "6e6425766e86a40a4caab96da1ea6e67d9c778c9d84bc27735b1fa866b117b06",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_7_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "92d276f7d3b5aef48250cf23a5ad0246d00642e46300024546c057213027423c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_8_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "0b3b513d7fc3ec597db4482dc350add7f8dea65586654fa7e857aafdc52f3c21",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_8_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "3adf3254c60481319c37d85d0be450624611747f52f556339b5a91023a16eb52",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_8_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "c3df9dc09cf630ae628b612d94f844164c37658bd55880205bc0b38067dfb529",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_8_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "9a35d951470b4000607cff1d2685b771e5694b8f9f7550fa35875be1a815d4c6",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_9_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "8812024ddd541a915ba4982a4d51dbecc3b087cf5f1784ddea5329b7df587d4c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_9_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "86a6e499f7b5cad1ec0185884650d63c5565908fe2d6ee83c2d82c0bf34a321d",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_9_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "2f0dfb4d2158d6f618b31cd97ae89f70114d2f96434b7ec2019bb6df1afb2d12",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_9_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "8af26d7dec62d7a6702381231d70973b9b702a3f7708db7671dc395f73e7c600",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_circle_0_0.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "3e0a3222b035f1e8a6b08d4f649a2657a57faddc1c5571d7422163cd5648e198",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_circle_0_1.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "e6a38904c55cabc0d92ed04d4c0c8017978198cb96a4e393ed48a5a384b33a68",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_circle_0_2.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "d34dd9bf43cdc7c24bb31b1840d19fb71d38344809d9458b7c54c56557086931",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_circle_0_3.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "b84856fe7c9883c7aa9bbec600d21f92d9a221650b5a3d6d5234720687aa753e",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_circle_0_4.png",
+      "size": [
+        49,
+        49
+      ],
+      "rgbaSHA256": "8a70e3b6e53ff0929938165c7e3ec520298f4a6aff1871acf2fc6920b6946e49",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_0_0.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "648c7db0fde87bcd5dc8909f36656601cc515b3523827aedf01e5e4126573899",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_0_1.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "f498803b34feaa65ec9f9815e70d00210e26c4c99f6eef8994d1ba1951d9fcee",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_0_2.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "c10b3b9c360f1c1b4d09ccf233e0cbe5b32e282655cea57430a030ebf0511ce5",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_0_3.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "ba7ec720f698b171d1e695944bbb9908572a8a949e66c8f1b367168e59e6073c",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_1_0.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "12d39f2d1419a617ef472590b3bc152ae330ec3a2ff340ee7f2c9abd4597b14b",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_1_1.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "70a1546e3d6c756f4aa17c6c232eb9b84b67cc9ebae90d67b286825294854595",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_1_2.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "a45dc8a10a3266ae2001106e2e4ac279a4f5e709c1cab7454104cb3b1c539965",
+      "sameNameAtlasKeys": []
+    },
+    {
+      "path": "talents/gui_icon_name_multi_class_1_3.png",
+      "size": [
+        48,
+        49
+      ],
+      "rgbaSHA256": "96ba62aced02c15e7f235cdaa364240f4fe7fea3595840840bf9e8bd62df26ac",
+      "sameNameAtlasKeys": []
+    }
+  ],
+  "skipped": [
+    {
+      "path": "Midir.png",
+      "reason": "color/orientation metadata; review manually"
+    },
+    {
+      "path": "redirect/BashComboMax.png",
+      "reason": "color/orientation metadata; review manually"
+    },
+    {
+      "path": "redirect/redoubled.png",
+      "reason": "color/orientation metadata; review manually"
+    }
+  ]
+}

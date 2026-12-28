@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname,'..');
+const settings = fs.readFileSync(path.join(root,'src/components/SettingsView.vue'),'utf8');
+const capture = settings.match(/<v-window-item value="capture">([\s\S]*?)<\/v-window-item>/)?.[1];
+assert(capture && capture.indexOf('</v-form>') < capture.indexOf('<PacketDiagnostics'));
+const diag = fs.readFileSync(path.join(root,'src/components/PacketDiagnostics.vue'),'utf8');
+assert(diag.includes("action('start')") && diag.includes("action('stop')") && diag.includes("action('mark')"));
+assert(diag.includes('href="/api/packet-diagnostics/download"'));
+assert(diag.includes("'X-Midir-Diagnostics':'1'"));
+assert(diag.includes('clearInterval(timer)'));
+assert(diag.includes('Raw data can contain'));
+assert(diag.includes('120 seconds or 32 MiB'));
+assert(diag.includes("['0x7926']") && diag.includes("['0x7936']"));
+console.log('Packet diagnostics Capture settings controls, lifecycle and private download wiring passed.');

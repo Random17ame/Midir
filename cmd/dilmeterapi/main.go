@@ -21,6 +21,11 @@ import (
 	"time"
 
 	"github.com/Marcentus/Midir/constants"
+	"github.com/Marcentus/Midir/internal/databaselayout"
+	"github.com/Marcentus/Midir/internal/discordshare"
+	"github.com/Marcentus/Midir/internal/reportshare"
+ "github.com/Marcentus/Midir/internal/packetdiag"
+	"github.com/Marcentus/Midir/internal/sessionsdb"
 	"github.com/Marcentus/Midir/packet"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -115,6 +120,31 @@ func main() {
 	portFlag := flag.String("port", "", "Comma-separated list of game server ports to capture from.")
 	recordPcap := flag.Bool("record-pcap", false, "Enable to record raw packet capture (.pcapng) files for sessions.")
 	flag.Parse()
+	// Maintenance commands never start capture, truncate debug.log or initialize
+	// another database. The explicit offline confirmation is required.
+	switch flag.Arg(0) {
+	case "relocate-databases", "recover-session-catalog":
+		if flag.NArg() != 2 || flag.Arg(1) != "confirm-offline" {
+			log.Fatal("Close all Midir instances and database viewers, then repeat the command with confirm-offline.")
+		}
+		if flag.Arg(0) == "recover-session-catalog" {
+			path, err := sessionsdb.RecoverLibrary(context.Background(), ".", func() bool { return true })
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Println("Session catalog quarantined:", path)
+			return
+		}
+		for _, kind := range []databaselayout.Kind{databaselayout.Players, databaselayout.Leaderboards} {
+			moved, err := databaselayout.Relocate(context.Background(), ".", kind)
+			if err != nil {
+				log.Fatal("Relocation stopped: ", err)
+			}
+			log.Printf("%s relocated=%t", kind.Filename, moved)
+		}
+		log.Println("Relocation complete. Do not run an older Midir executable against this organized data directory.")
+		return
+	}
 
 	setupDebugLogging()
 	defer func() {
@@ -134,6 +164,7 @@ func main() {
 		<-c
 		logger.Println("Shutdown signal received, saving player cache...")
 		playerCache.Save()
+ packetdiag.Live.Stop()
 		os.Exit(0)
 	}()
 
@@ -190,6 +221,12 @@ func main() {
 	}
 }
 
+// startupPromiscuousMode preserves the saved user choice for CLI NIC capture.
+// Missing settings and offline file playback always use non-promiscuous mode.
+func startupPromiscuousMode(nicName, fileName string, cfg *CaptureConfig) bool {
+	return nicName != "" && fileName == "" && cfg != nil && cfg.Promiscuous
+}
+
 func run(ctx context.Context, nicName string, fileName string, exitlagEnabled, mudfishEnabled bool, filter string, recordPcap bool) {
 	activePcapRecord = recordPcap
 
@@ -207,14 +244,22 @@ func run(ctx context.Context, nicName string, fileName string, exitlagEnabled, m
 
 	logger.Println("Initializing Database...")
 	InitDB()
+	if err := sm.openSessionLibrary(ctx, "."); err != nil {
+		logger.Printf("Session catalog unavailable; using recording fallback: %v", err)
+	}
 
 	isLive := fileName == ""
 	pub := newEventPublisher(ctx, globalPacketCh, sm, isLive)
 	globalPub = pub
+	go pub.autoSaveLoop()
 	playerCache.OnPlayerUpdate = pub.QueuePlayerUpdate
 
 	if nicName != "" || fileName != "" {
-		err := startPacketCapture(nicName, fileName, exitlagEnabled, mudfishEnabled, filter, true, true)
+		// The UI has an explicit opt-in for promiscuous capture. CLI NIC capture
+		// must honor the same saved preference rather than silently enabling it.
+		// File playback does not open a live NIC and never needs promiscuous mode.
+		promiscuous := startupPromiscuousMode(nicName, fileName, loadConfig())
+		err := startPacketCapture(nicName, fileName, exitlagEnabled, mudfishEnabled, filter, promiscuous, true)
 		if err != nil {
 			logger.Println("Failed to start capture from CLI arguments:", err)
 		}
@@ -247,11 +292,11 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 	r.Mount("/api/data", dataRouter())
 
 	// Fileserver for our embedded images
-	imagesFS, err := fs.Sub(staticData, "static_data/images")
+	imagesHandler, err := gameImagesHandler()
 	if err != nil {
 		logger.Fatal(err)
 	}
-	r.Handle("/images/*", http.StripPrefix("/images/", http.FileServer(http.FS(imagesFS))))
+	r.Handle("/images/*", imagesHandler)
 
 	// WebSocket handler
 	r.Handle("/ws", websocket.Handler(func(ws *websocket.Conn) {
@@ -287,9 +332,12 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 		}
 	}))
 
-	r.Mount("/api/sessions", sessionRouter(sm))
+	r.Mount("/api/sessions", sessionRouter(sm, pub))
 	r.Mount("/api/state", stateRouter(pub, sm))
 	r.Mount("/api/setup", setupRouter())
+
+	// Lazy-open the separate leaderboard database on demand.
+	lifecycle := mountLeaderboardRoutes(r, pub, sm, ".", leaderboardAuthorities(port))
 
 	// --- CORRECTED STATIC FILE HANDLER ---
 	// This serves the compiled Vue app from the 'static' directory.
@@ -311,7 +359,17 @@ func startWebServer(pub *eventPublisher, sm *SessionManager) {
 		logger.Printf("  -> http://%s:%d", localAddr.IP.String(), port)
 	}
 	go func() {
-		err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", port), r)
+		err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", port), packetdiag.Wrap(reportshare.Wrap(discordshare.Wrap(r, "discord-webhooks.json", port), "share-links.json", port), packetdiag.Live, port, diagnosticCaptureMetadata))
+		if sm.sessionLibrary != nil {
+			if closeErr := sm.sessionLibrary.Close(); closeErr != nil {
+				logger.Printf("Session catalog close: %v", closeErr)
+			}
+		}
+		if lifecycle != nil {
+			if closeErr := lifecycle.Close(); closeErr != nil {
+				logger.Printf("Leaderboard close: %v", closeErr)
+			}
+		}
 		if err != nil {
 			messagebox(fmt.Sprintf("ListenAndServe failed: %v", err))
 			logger.Fatalln(err)

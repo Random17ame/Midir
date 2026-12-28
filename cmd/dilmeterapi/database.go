@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/Marcentus/Midir/internal/databaselayout"
 	_ "modernc.org/sqlite"
 )
 
@@ -17,8 +19,22 @@ const dbFile = "dilmeter.db"
 
 // InitDB initializes the SQLite database, runs migrations, and handles JSON import.
 func InitDB() {
-	var err error
-	db, err = sql.Open("sqlite", dbFile)
+	dir, err := databaselayout.Resolve(".", databaselayout.Players)
+	if err != nil {
+		log.Fatal("Player database location: ", err)
+	}
+	// Refuse orphaned sidecars instead of creating a new empty player database.
+	present, err := databaselayout.Present(dir, databaselayout.Players)
+	if err != nil {
+		log.Fatal(err)
+	}
+	path := filepath.Join(dir, dbFile)
+	if present {
+		if _, err := os.Stat(path); err != nil {
+			log.Fatal("Player database main file missing: ", err)
+		}
+	}
+	db, err = sql.Open("sqlite", path)
 	if err != nil {
 		log.Fatal(err)
 	}

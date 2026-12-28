@@ -20,16 +20,18 @@ import (
 var activeExitlag bool
 var activeMudfish bool
 var activePromiscuous bool
+var activeCaptureFilter string
 var autodetectCancel context.CancelFunc
 var autodetectMu sync.Mutex
 
 const configFile = "settings.json"
 
 type CaptureConfig struct {
-	NicName     string `json:"nicName"`
-	ExitLag     bool   `json:"exitlag"`
-	Mudfish     bool   `json:"mudfish"`
-	Promiscuous bool   `json:"promiscuous"`
+	NicName                string `json:"nicName"`
+	ExitLag                bool   `json:"exitlag"`
+	Mudfish                bool   `json:"mudfish"`
+	Promiscuous            bool   `json:"promiscuous"`
+	PreCombatBufferSeconds int    `json:"preCombatBufferSeconds"`
 }
 
 func loadConfig() *CaptureConfig {
@@ -41,10 +43,22 @@ func loadConfig() *CaptureConfig {
 	if err := json.Unmarshal(data, &config); err != nil {
 		return nil
 	}
+	if config.PreCombatBufferSeconds < 0 {
+		config.PreCombatBufferSeconds = 0
+	}
+	if config.PreCombatBufferSeconds > 30 {
+		config.PreCombatBufferSeconds = 30
+	}
 	return &config
 }
 
 func saveConfig(config *CaptureConfig) {
+	if config.PreCombatBufferSeconds < 0 {
+		config.PreCombatBufferSeconds = 0
+	}
+	if config.PreCombatBufferSeconds > 30 {
+		config.PreCombatBufferSeconds = 30
+	}
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err == nil {
 		os.WriteFile(configFile, data, 0644)
@@ -79,6 +93,12 @@ func setupRouter() http.Handler {
 			"exitlag":     exitlag,
 			"mudfish":     mudfish,
 			"promiscuous": promiscuous,
+			"preCombatBufferSeconds": func() int {
+				if cfg != nil {
+					return cfg.PreCombatBufferSeconds
+				}
+				return 0
+			}(),
 		})
 	})
 
@@ -125,6 +145,9 @@ func setupRouter() http.Handler {
 
 		// Save the requested settings permanently
 		saveConfig(&config)
+		if globalPub != nil {
+			globalPub.preCombatBufferSeconds.Store(int32(config.PreCombatBufferSeconds))
+		}
 
 		filter := buildPcapFilter("", "", config.ExitLag, config.Mudfish)
 
@@ -151,6 +174,9 @@ func setupRouter() http.Handler {
 
 		// Save settings, but preserve current aggregator/session data.
 		saveConfig(&config)
+		if globalPub != nil {
+			globalPub.preCombatBufferSeconds.Store(int32(config.PreCombatBufferSeconds))
+		}
 
 		filter := buildPcapFilter("", "", config.ExitLag, config.Mudfish)
 
@@ -313,6 +339,7 @@ func stopPacketCaptureSync() {
 	activeExitlag = false
 	activeMudfish = false
 	activePromiscuous = false
+ activeCaptureFilter = ""
 }
 
 func startPacketCapture(nicName string, fileName string, exitlagEnabled, mudfishEnabled bool, filter string, promiscuous bool, clearSession bool) error {
@@ -356,6 +383,7 @@ func startPacketCapture(nicName string, fileName string, exitlagEnabled, mudfish
 	activeExitlag = exitlagEnabled
 	activeMudfish = mudfishEnabled
 	activePromiscuous = promiscuous
+ activeCaptureFilter = filter
 
 	go func() {
 		defer close(captureDone) // Critical: Always signal done whenever goroutine exits!

@@ -119,15 +119,16 @@
 <script lang="ts" setup>
 import { inject, ref, computed } from "vue";
 import { getMabiNameColor } from "@/util";
-import { fightSummary, hiddenPlayers } from "@/store";
-import { PlayerDamageTakenStats, DamageTakenDetails } from "@/protocols";
+import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL } from "@/utils/petLabels";
+import { fightSummary, hiddenPlayers, selectedTargetId } from "@/store";
+import { scopedDamageTaken } from "@/utils/damageTakenScope";
+import { PlayerDamageTakenStats } from "@/protocols";
 
 const skillNameMap = inject("skillNameMap");
 const expanded = ref<string[]>([]);
 
 const playerDisplayData = computed(() => {
-  if (!fightSummary.damageTaken) return [];
-  return Object.values(fightSummary.damageTaken)
+  return scopedDamageTaken(fightSummary, selectedTargetId.value)
     .filter((p) => p.totalDamage > 0)
     .sort((a, b) => b.totalDamage - a.totalDamage);
 });
@@ -144,7 +145,7 @@ const formatNumber = (num: number | undefined | null): string => {
 // REMOVED formatDuration and formattedEncounterDuration computed property
 
 const getSkillName = (skillId: number): string => {
-  if (skillId === 9999) return "Pets";
+  if (skillId === PET_DAMAGE_SKILL_ID) return PET_DAMAGE_SKILL_LABEL;
   return skillNameMap.value[skillId]?.name || `Unknown Skill: ${skillId}`;
 };
 
@@ -155,12 +156,9 @@ const getSkillImageSrc = (skillId: number): string => {
 const getBreakdownDetails = (
   playerData: PlayerDamageTakenStats
 ): any[] => {
-  return Object.values(playerData.breakdown)
-    .sort((a, b) => b.totalDamage - a.totalDamage)
-    .map((item) => ({
-      ...item,
-      key: `${item.attackerName}-${item.skillId}`,
-    }));
+  return Object.entries(playerData.breakdown)
+    .map(([key, item]) => ({ ...item, key }))
+    .sort((a, b) => b.totalDamage - a.totalDamage);
 };
 
 const getRowProps = ({ item }: { item: PlayerDamageTakenStats }) => {

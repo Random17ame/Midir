@@ -1,3 +1,5 @@
+// Session HTTP endpoints support saved-session replay and Personal Best history.
+// The optional comparison-folder endpoint is read-only; never alter session files.
 package main
 
 import (
@@ -6,21 +8,31 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/Marcentus/Midir/packet"
 	"github.com/go-chi/chi/v5"
 )
 
-func sessionRouter(sm *SessionManager) http.Handler {
+func sessionRouter(sm *SessionManager, pub *eventPublisher) http.Handler {
 	r := chi.NewRouter()
-	r.Get("/", handleGetSessions(sm))
-	r.Post("/save", handleSaveSession(sm))
+	allowed := func() bool { return leaderboardUpdateReason(pub, sm) == "" }
+	r.Get("/", handleGetSessions(sm, allowed))
+	r.Get("/catalog", handleSessionCatalog(sm, allowed))
+	r.Get("/history", handlePersonalBestHistory(sm))
+	r.Get("/history/summary", handlePersonalBestHistorySummary(sm))
+	r.Post("/history/pick-folder", handlePersonalBestPickFolder())
+	r.Post("/save", handleSaveSession(sm, pub))
 	r.Post("/migrate-all", handleMigrateAllSessions(sm))
 	r.Route("/{sessionID}", func(r chi.Router) {
 		r.Put("/", handleRenameSession(sm))
 		r.Get("/log", handleGetSessionLog(sm))
+		r.Post("/reveal", handleRevealSessionFile(sm))
 		r.Delete("/", handleDeleteSession(sm))
 		r.Get("/summary", handleGetSessionSummary(sm))
 		r.Post("/migrate", handleMigrateSession(sm))
@@ -28,18 +40,30 @@ func sessionRouter(sm *SessionManager) http.Handler {
 	return r
 }
 
-func handleGetSessions(sm *SessionManager) http.HandlerFunc {
+func handleGetSessions(sm *SessionManager, allowed func() bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		sessions, err := sm.GetAllSessions()
+		result, err := sm.readSessionCatalog(r.Context(), allowed, false)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to get sessions: "+err.Error())
 			return
 		}
-		respondWithJSON(w, http.StatusOK, sessions)
+		w.Header().Set("Cache-Control", "no-store")
+		respondWithJSON(w, http.StatusOK, result.Sessions)
+	}
+}
+func handleSessionCatalog(sm *SessionManager, allowed func() bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		result, err := sm.readSessionCatalog(r.Context(), allowed, true)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to get session catalog: "+err.Error())
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		respondWithJSON(w, http.StatusOK, result)
 	}
 }
 
-func handleSaveSession(sm *SessionManager) http.HandlerFunc {
+func handleSaveSession(sm *SessionManager, pub *eventPublisher) http.HandlerFunc {
 	type saveRequest struct {
 		Name string `json:"name"`
 	}
@@ -52,24 +76,16 @@ func handleSaveSession(sm *SessionManager) http.HandlerFunc {
 		if req.Name == "" {
 			req.Name = "Saved Session"
 		}
-		if err := sm.SaveLiveSession(req.Name); err != nil {
+		saved, err := pub.manualSave(req.Name)
+		if err != nil && saved == nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to save session: "+err.Error())
 			return
 		}
-		if _, err := sm.StartLiveSession(); err != nil {
-			respondWithError(w, http.StatusInternalServerError, "Failed to start new live session after saving: "+err.Error())
-			return
+		if err != nil {
+			pub.Broadcast("system_warning", err.Error())
 		}
-		if globalPub != nil {
-			globalPub.aggregator.mu.RLock()
-			var activeEntities []*packet.EntityInfo
-			for _, entity := range globalPub.aggregator.entityCache {
-				activeEntities = append(activeEntities, entity)
-			}
-			globalPub.aggregator.mu.RUnlock()
-			sm.WriteEntityAppearEvents(activeEntities)
-		}
-		w.WriteHeader(http.StatusCreated)
+		pub.Broadcast("session_saved", saved)
+		respondWithJSON(w, http.StatusCreated, saved)
 	}
 }
 
@@ -122,7 +138,7 @@ func handleGetSessionSummary(sm *SessionManager) http.HandlerFunc {
 		sessionID := chi.URLParam(r, "sessionID")
 		logPath := filepath.Join(sm.logDirectory, sessionID)
 
-		summary, err := GenerateSummaryFromFile(logPath)
+		summary, err := generateSummaryFromFile(logPath, r.URL.Query().Get("naming") == "1")
 		if err != nil {
 			if os.IsNotExist(err) {
 				respondWithError(w, http.StatusNotFound, "Session not found")
@@ -170,36 +186,82 @@ func handleMigrateAllSessions(sm *SessionManager) http.HandlerFunc {
 }
 
 func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
+	return generateSummaryFromFile(logPath, false)
+}
+
+func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary, error) {
 	file, err := os.Open(logPath)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
 
-	// PASS 1: Get all entity appearances for name/race lookups later.
+	// PASS 1: Get entity appearances and the saved session summary. The summary
+	// is the durable snapshot of aggregate-only data such as overshield totals.
 	entitiesInLog := make(map[string]eventEntityAppear)
+	ownedIDs := make(map[string]bool)
+	ownerKeys := make(map[string]ownedIdentityKey)
+	ambiguousOwned := make(map[string]bool)
+	var savedSessionSummary *SessionSummaryData
+	identity := newLegacyRecordingIdentity()
 	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 64*1024), 32*1024*1024) // Session summaries can exceed the default 64 KiB scanner limit.
 	for scanner.Scan() {
 		var event eventBase
 		if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
+			identity.addLine(scanner.Bytes())
 			continue
 		}
-		if event.EventId == eventIdEntityAppear {
+		if event.EventId != eventIdSessionSummary {
+			identity.addLine(scanner.Bytes())
+		}
+		switch event.EventId {
+		case eventIdEntityAppear, eventIdOwnedEntityObservation:
 			var appearEvent eventEntityAppear
 			if err := json.Unmarshal(scanner.Bytes(), &appearEvent); err != nil {
 				continue
 			}
-			entitiesInLog[appearEvent.Id] = appearEvent
-			playerCache.UpdateFromAppear(appearEvent)
+			key := ownershipKey(appearEvent)
+			if prior, ok := ownerKeys[appearEvent.Id]; ok && prior != key {
+				ambiguousOwned[appearEvent.Id] = true
+			}
+			ownerKeys[appearEvent.Id] = key
+			if ownedAppearance(appearEvent) {
+				ownedIDs[appearEvent.Id] = true
+			}
+			// Identity-only snapshots fill missing appearances but never replace
+			// an actual appearance or mutate the persistent player cache.
+			if event.EventId == eventIdEntityAppear {
+				entitiesInLog[appearEvent.Id] = appearEvent
+				playerCache.UpdateFromAppear(appearEvent)
+			} else if old, ok := entitiesInLog[appearEvent.Id]; !ok || old.EventId == eventIdOwnedEntityObservation {
+				entitiesInLog[appearEvent.Id] = appearEvent
+			}
+		case eventIdSessionSummary:
+			var wrapper struct {
+				Summary SessionSummaryData `json:"summary"`
+			}
+			if err := json.Unmarshal(scanner.Bytes(), &wrapper); err == nil {
+				savedSessionSummary = &wrapper.Summary
+			}
 		}
 	}
 
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("could not read complete session: %w", err)
+	}
+
 	// Reset file reader to the beginning for the next pass.
-	file.Seek(0, 0)
+	if _, err := file.Seek(0, 0); err != nil {
+		return nil, err
+	}
 	scanner = bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 64*1024), 32*1024*1024) // Session summaries can exceed the default 64 KiB scanner limit.
 
 	// PASS 2: Collect all damage events AND track condition history
 	var allDamageEvents []eventDamage
+	ownedEntities := make([]OwnedEntityObservation, 0)
+	lastOwnedObservation := make(map[string]int)
 
 	// Condition Tracking Data Structures
 	conditionHistory := make(map[string]map[uint32][]ConditionInterval)
@@ -208,12 +270,16 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 	targetSeenAppear := make(map[string]bool)
 	targetDisappeared := make(map[string]bool)
 	targetSeenDead := make(map[string]bool)
-	// Skill Uses Data Structure
+	// Independent observed uses, NOT the per-second damage groups.
+	skillActivationsByPlayer := make(map[string][]SkillActivation)
+	skillObservationsByPlayer := make(map[string][]SkillObservation)
+	// Retained for legacy condition-stat calculations; not a cast counter.
 	skillUsesByPlayer := make(map[string][]SkillUseEvent)
 	// HP history tracking by Target/Entity ID
 	hpHistoryByTarget := make(map[string][]TargetHPPoint)
 	// Player deaths history by Player ID
 	playerDeaths := make(map[string][]int64)
+	playerRevives := make(map[string][]int64)
 
 	for scanner.Scan() {
 		line := scanner.Bytes()
@@ -223,11 +289,36 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 		}
 
 		switch baseEvent.EventId {
+		case eventIdSkillObservation:
+			var observation eventSkillObservation
+			if json.Unmarshal(line, &observation) == nil {
+				// A byte slice becomes a base64 string in Go JSON. Export numeric type codes.
+				fieldTypes := make([]int, len(observation.FieldTypes))
+				for i, code := range observation.FieldTypes {
+					fieldTypes[i] = int(code)
+				}
+				skillObservationsByPlayer[observation.Id] = append(skillObservationsByPlayer[observation.Id], SkillObservation{
+					AtMs: observation.AtMs, Opcode: observation.Opcode, SkillID: observation.SkillId,
+					Subtype: observation.Subtype, ActionType: observation.ActionType, ActorVerified: observation.ActorVerified, Fields: observation.Fields, FieldTypes: fieldTypes,
+				})
+			}
+		case eventIdSkillUse:
+			var use eventSkillUse
+			if err := json.Unmarshal(line, &use); err == nil {
+				atMs := use.AtMs
+				if atMs == 0 {
+					atMs = use.At * 1000
+				}
+				skillActivationsByPlayer[use.Id] = append(skillActivationsByPlayer[use.Id], SkillActivation{
+					AtMs: atMs, SkillID: use.SkillId, TargetID: use.TargetId,
+				})
+			}
+
 		case eventIdDamage:
 			var damageEvent eventDamage
 			if err := json.Unmarshal(line, &damageEvent); err == nil {
 				// Zero-out damage if the target has active invincibility conditions (494 or 277)
-				if active, exists := activeConditions[damageEvent.TargetId]; exists {
+				if active, exists := activeConditions[damageEvent.TargetId]; exists && damageEvent.Damage >= 0 {
 					if _, has494 := active[494]; has494 {
 						damageEvent.Damage = 0
 						damageEvent.ManaDamage = 0
@@ -252,7 +343,15 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 							if isMarionette {
 								damageEvent.Id = entity.OwnerId
 							} else {
-								// Pet
+								// Preserve the instance before crediting the owner. Never
+								// use race or custom name alone as an ownership join.
+								damageEvent.PetEntityID = damageEvent.Id
+								if !ambiguousOwned[damageEvent.Id] {
+									damageEvent.PetOwnerID = entity.OwnerId
+								}
+								damageEvent.PetEntityName = entity.Name
+								damageEvent.PetRaceID = entity.RaceId
+								damageEvent.PetName = knownRaceName(entity.RaceId)
 								damageEvent.Id = entity.OwnerId
 								damageEvent.SkillId = 9999
 							}
@@ -263,9 +362,17 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 				allDamageEvents = append(allDamageEvents, damageEvent)
 			}
 
+		case eventIdOwnedEntityObservation:
+			var appear eventEntityAppear
+			if json.Unmarshal(line, &appear) == nil && ownedIDs[appear.Id] {
+				collectOwnedEntity(&ownedEntities, lastOwnedObservation, appear)
+			}
 		case eventIdEntityAppear:
 			var appear eventEntityAppear
 			if err := json.Unmarshal(line, &appear); err == nil {
+				if ownedIDs[appear.Id] {
+					collectOwnedEntity(&ownedEntities, lastOwnedObservation, appear)
+				}
 				seenAppear[appear.Id] = true
 				targetSeenAppear[appear.Id] = true
 				targetDisappeared[appear.Id] = false
@@ -275,7 +382,12 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 					activeConditions[appear.Id] = make(map[uint32]ActiveCondition)
 				}
 				for _, cond := range appear.Conditions {
-					if _, exists := activeConditions[appear.Id][cond.CCId]; !exists {
+					if isMusicCondition(cond.CCId) {
+						if conditionHistory[appear.Id] == nil {
+							conditionHistory[appear.Id] = make(map[uint32][]ConditionInterval)
+						}
+						recordMusicApplication(activeConditions[appear.Id], conditionHistory[appear.Id], cond.CCId, ActiveCondition{Start: baseEvent.At, DisableAt: cond.DisableAt, MetaData: normalizeMetaData(cond.MetaData), AttackerID: parseUint64(cond.AttackerId)})
+					} else if _, exists := activeConditions[appear.Id][cond.CCId]; !exists {
 						activeConditions[appear.Id][cond.CCId] = ActiveCondition{
 							Start:      baseEvent.At,
 							MetaData:   normalizeMetaData(cond.MetaData),
@@ -314,6 +426,7 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 			var revive eventEntityRevive
 			if err := json.Unmarshal(line, &revive); err == nil {
 				targetSeenDead[revive.Id] = false
+				playerRevives[revive.Id] = append(playerRevives[revive.Id], baseEvent.At)
 			}
 
 		case eventIdCharacterConditionEnable:
@@ -322,7 +435,12 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 				if activeConditions[cond.Id] == nil {
 					activeConditions[cond.Id] = make(map[uint32]ActiveCondition)
 				}
-				if _, exists := activeConditions[cond.Id][cond.CCId]; !exists {
+				if isMusicCondition(cond.CCId) {
+					if conditionHistory[cond.Id] == nil {
+						conditionHistory[cond.Id] = make(map[uint32][]ConditionInterval)
+					}
+					recordMusicApplication(activeConditions[cond.Id], conditionHistory[cond.Id], cond.CCId, ActiveCondition{Start: baseEvent.At, DisableAt: cond.DisableAt, MetaData: normalizeMetaData(cond.MetaData), AttackerID: parseUint64(cond.AttackerId)})
+				} else if _, exists := activeConditions[cond.Id][cond.CCId]; !exists {
 					activeConditions[cond.Id][cond.CCId] = ActiveCondition{
 						Start:      baseEvent.At,
 						MetaData:   normalizeMetaData(cond.MetaData),
@@ -351,8 +469,6 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 				}
 			}
 
-
-
 		case eventIdEntityHPUpdate:
 			var hpUpdate eventEntityHPUpdate
 			if err := json.Unmarshal(line, &hpUpdate); err == nil {
@@ -365,11 +481,15 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 		}
 	}
 
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("could not read complete session: %w", err)
+	}
+
 	// STEP 1: Process the collected events to generate the main summary tables.
 	playerStats, damageTaken, talents, talentNames, talentColors, targets, startTime, endTime, targetTimestamps := processEventsForSummary(allDamageEvents, entitiesInLog)
 
-	// Ensure players who only used skills but did no damage are in playerStats
-	for playerIDStr := range skillUsesByPlayer {
+	// Ensure verified players who only used skills but dealt no damage can be reported.
+	for playerIDStr := range skillActivationsByPlayer {
 		if _, exists := playerStats[playerIDStr]; !exists {
 			playerID := parseUint64(playerIDStr)
 			if playerInfo, isPlayer := playerCache.Get(playerID); isPlayer {
@@ -385,11 +505,12 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 
 	// STEP 2: Generate graph data
 	graphDataByTarget := make(map[string]map[string][]GraphDataPoint)
-	if len(allDamageEvents) > 0 {
-		graphDataByTarget[""] = generateGraphDataFromEvents(allDamageEvents, startTime, endTime)
+	damageTimeline := damageOnlyTimeline(allDamageEvents)
+	if len(damageTimeline) > 0 {
+		graphDataByTarget[""] = generateGraphDataFromEvents(damageTimeline, startTime, endTime)
 		for targetId := range targets {
 			var targetDamageEvents []eventDamage
-			for _, de := range allDamageEvents {
+			for _, de := range damageTimeline {
 				if de.TargetId == targetId {
 					targetDamageEvents = append(targetDamageEvents, de)
 				}
@@ -399,6 +520,15 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 				targetEndTime := targetDamageEvents[len(targetDamageEvents)-1].At
 				graphDataByTarget[targetId] = generateGraphDataFromEvents(targetDamageEvents, targetStartTime, targetEndTime)
 			}
+		}
+	}
+
+	// Recipients with no outgoing attacks are still real report participants.
+	for id, taken := range damageTaken {
+		if _, exists := playerStats[id]; !exists {
+			playerStats[id] = &PlayerStats{ID: id, Name: taken.PlayerName,
+				OverallStats: newDamageBreakdown(), OverallHealing: newDamageBreakdown(),
+				DamageByTarget: make(map[string]DamageBreakdown), HealingByTarget: make(map[string]DamageBreakdown)}
 		}
 	}
 
@@ -423,10 +553,189 @@ func GenerateSummaryFromFile(logPath string) (*FightSummary, error) {
 		skillUsesByPlayer,
 		hpHistoryByTarget,
 		playerDeaths,
+		playerRevives,
 	)
 	summary.GraphData = graphDataByTarget
+	summary.DamageTakenEventsAvailable = true
+
+	// Older session logs do not contain SkillUse events. Rebuild the scatter
+	// chart from the durable damage events when loading a saved session.
+	attachSkillGroupsFromDamageEvents(&summary, allDamageEvents, startTime)
+	// Restore support-only participants before attaching observations.
+	applySavedSupportAndSkillData(&summary, savedSessionSummary)
+	finishOwnedEntities(ownedEntities, entitiesInLog, summary.Players, ambiguousOwned)
+	summary.OwnedEntities = ownedEntities
+	summary.OwnedEntitiesAvailable = true
+	for playerID, player := range summary.Players {
+		if uses := skillActivationsByPlayer[playerID]; len(uses) > 0 {
+			sort.SliceStable(uses, func(i, j int) bool { return uses[i].AtMs < uses[j].AtMs })
+			player.SkillActivations = uses
+			summary.Players[playerID] = player
+		}
+	}
+	for playerID, observations := range skillObservationsByPlayer {
+		if player, exists := summary.Players[playerID]; exists {
+			player.SkillObservations = observations
+			summary.Players[playerID] = player
+		}
+	}
+	if includeNaming {
+		attachSavedNamingActivity(&summary, allDamageEvents, entitiesInLog, savedSessionSummary)
+	}
+	if savedSessionSummary != nil && validRecordingID(savedSessionSummary.RecordingID) {
+		summary.RecordingID = savedSessionSummary.RecordingID
+	} else {
+		summary.RecordingID = identity.id()
+	}
 
 	return &summary, nil
+}
+
+// applySavedSupportAndSkillData restores values that are captured in the save
+// summary but cannot always be reconstructed from raw damage events (notably
+// overshield deltas). Player IDs are preferred; names support older save files.
+func applySavedSupportAndSkillData(summary *FightSummary, saved *SessionSummaryData) {
+	if summary == nil || saved == nil {
+		return
+	}
+	summary.HealingIncomplete = saved.HealingIncomplete
+	for _, stored := range saved.Players {
+		currentID := stored.ID
+		if currentID == "" {
+			for id, current := range summary.Players {
+				if current.Name == stored.Name {
+					currentID = id
+					break
+				}
+			}
+		}
+		if currentID == "" {
+			continue
+		}
+		current, exists := summary.Players[currentID]
+		if !exists {
+			current = PlayerStats{
+				ID: currentID, Name: stored.Name,
+				OverallStats:    newDamageBreakdown(),
+				OverallHealing:  newDamageBreakdown(),
+				HealingByTarget: make(map[string]DamageBreakdown),
+				DamageByTarget:  make(map[string]DamageBreakdown),
+			}
+		}
+		if stored.OverallHealing.TotalDamage > 0 || stored.OvershieldProvided > 0 || len(stored.HealingByTarget) > 0 {
+			current.OverallHealing = stored.OverallHealing
+			current.HealingByTarget = stored.HealingByTarget
+			current.OvershieldProvided = stored.OvershieldProvided
+			current.VeilCurrent = stored.VeilCurrent
+			current.VeilPeak = stored.VeilPeak
+			current.VeilDMR = stored.VeilDMR
+			current.VeilPeakDMR = stored.VeilPeakDMR
+		}
+		// Reconstructed packet evidence has authoritative TargetID and a
+		// single session time origin. Old saved summaries are targetless and
+		// may use a different start timestamp; restore only as a last resort.
+		if len(current.SkillUses) == 0 && len(stored.SkillUses) > 0 {
+			current.SkillUses = stored.SkillUses
+		}
+		summary.Players[currentID] = current
+	}
+}
+
+// attachSkillGroupsFromDamageEvents reconstructs the per-player timeline used by
+// DamageScatterChart and the independent packet-level timeline.
+// It ignores healing (negative damage) and groups hits by second for the
+// legacy chart while retaining AtMs, skill ID and target for the use timeline.
+func attachSkillGroupsFromDamageEvents(summary *FightSummary, events []eventDamage, encounterStart int64) {
+	if summary == nil {
+		return
+	}
+	type skillGroupKey struct {
+		timestamp int64
+		skillID   uint16
+		petRaceID uint32
+	}
+	groupsByPlayer := make(map[string]map[int64]*SkillGroupEvent)
+	skillsByGroup := make(map[string]map[skillGroupKey]int)
+	for _, event := range events {
+		if event.Damage <= 0 || event.Id == "" {
+			continue
+		}
+		timestamp := event.At - encounterStart
+		if timestamp < 0 {
+			timestamp = 0
+		}
+		if groupsByPlayer[event.Id] == nil {
+			groupsByPlayer[event.Id] = make(map[int64]*SkillGroupEvent)
+			skillsByGroup[event.Id] = make(map[skillGroupKey]int)
+		}
+		// Preserve the original packet-level evidence independently of plotting
+		// buckets. Use the post-attribution actor ID and target ID.
+		if player, ok := summary.Players[event.Id]; ok {
+			atMs := event.AtMs
+			if atMs <= 0 {
+				atMs = event.At * 1000
+			}
+			player.DamageEvents = append(player.DamageEvents, PreciseDamageEvent{
+				AtMs: atMs, SkillID: event.SkillId, TargetID: event.TargetId,
+				Damage: event.Damage, Critical: event.IsCritical, Delayed: event.IsDelayed,
+				PetRaceID: event.PetRaceID, PetName: event.PetName,
+				PetEntityID: event.PetEntityID, PetOwnerID: event.PetOwnerID, PetEntityName: event.PetEntityName,
+			})
+			summary.Players[event.Id] = player
+		}
+		group := groupsByPlayer[event.Id][timestamp]
+		if group == nil {
+			group = &SkillGroupEvent{Timestamp: timestamp, Skills: []SkillHitMeta{}}
+			groupsByPlayer[event.Id][timestamp] = group
+		}
+		damage := uint64(event.Damage)
+		group.TotalDmg += damage
+		key := skillGroupKey{timestamp: timestamp, skillID: event.SkillId, petRaceID: event.PetRaceID}
+		index, exists := skillsByGroup[event.Id][key]
+		if !exists {
+			group.Skills = append(group.Skills, SkillHitMeta{SkillID: event.SkillId, PetRaceID: event.PetRaceID, PetName: event.PetName})
+			index = len(group.Skills) - 1
+			skillsByGroup[event.Id][key] = index
+		}
+		targetIndex := -1
+		for i := range group.Targets {
+			if group.Targets[i].TargetID == event.TargetId && group.Targets[i].SkillID == event.SkillId && group.Targets[i].PetRaceID == event.PetRaceID {
+				targetIndex = i
+				break
+			}
+		}
+		if targetIndex < 0 {
+			group.Targets = append(group.Targets, TargetHitMeta{TargetID: event.TargetId, SkillID: event.SkillId, PetRaceID: event.PetRaceID, PetName: event.PetName})
+			targetIndex = len(group.Targets) - 1
+		}
+		targetHit := &group.Targets[targetIndex]
+		targetHit.Damage += damage
+		targetHit.HitCount++
+		if damage > targetHit.MaxDamage {
+			targetHit.MaxDamage = damage
+		}
+		if event.IsCritical {
+			targetHit.CritCount++
+		}
+		meta := &group.Skills[index]
+		meta.HitCount++
+		meta.Damage += damage
+		if damage > meta.MaxDamage {
+			meta.MaxDamage = damage
+		}
+		if event.IsCritical {
+			meta.CritCount++
+		}
+	}
+	for playerID, player := range summary.Players {
+		groups := groupsByPlayer[playerID]
+		player.SkillUses = make([]SkillGroupEvent, 0, len(groups))
+		for _, group := range groups {
+			player.SkillUses = append(player.SkillUses, *group)
+		}
+		sort.Slice(player.SkillUses, func(i, j int) bool { return player.SkillUses[i].Timestamp < player.SkillUses[j].Timestamp })
+		summary.Players[playerID] = player
+	}
 }
 
 // processEventsForSummary takes the raw list of damage events and entity data from a log file
@@ -463,9 +772,9 @@ func processEventsForSummary(allDamageEvents []eventDamage, entitiesInLog map[st
 		return
 	}
 
-	// The first and last events in the log determine the overall encounter time.
-	encounterStartTime = allDamageEvents[0].At
-	encounterEndTime = allDamageEvents[len(allDamageEvents)-1].At
+	// Healing is represented by negative damage. It is not an offensive
+	// observation and must never extend the damage clock or reduce DPS.
+	encounterStartTime, encounterEndTime = damageTimelineBounds(allDamageEvents)
 
 	// Request-scoped cache for player lookups
 	playerLookup := make(map[uint64]*PlayerInfo)
@@ -489,6 +798,59 @@ func processEventsForSummary(allDamageEvents []eventDamage, entitiesInLog map[st
 
 		// Update the shared combat timer for the specific target that was hit.
 		targetIDStr := damageEvent.TargetId
+		// --- Firewall Separation Engine for History Summary File Rebuilds ---
+		if damageEvent.Damage < 0 {
+			attackerIdStr := damageEvent.Id
+			skillId := damageEvent.SkillId
+			healAmount := -damageEvent.Damage
+
+			pStats, exists := playerStats[attackerIdStr]
+			if !exists {
+				var pName string
+				if entity, ok := entitiesInLog[attackerIdStr]; ok {
+					pName = entity.Name
+				} else {
+					pName = "Unknown Caster"
+				}
+				pStats = &PlayerStats{
+					ID:              attackerIdStr,
+					Name:            pName,
+					OverallStats:    newDamageBreakdown(),
+					OverallHealing:  newDamageBreakdown(),
+					HealingByTarget: make(map[string]DamageBreakdown),
+					DamageByTarget:  make(map[string]DamageBreakdown),
+				}
+				playerStats[attackerIdStr] = pStats
+			}
+
+			// Local utility object wrapper to initialize structure manipulation routines safely
+			// Older/mixed event streams can have a player record without support maps.
+			if pStats.OverallHealing.Skills == nil {
+				pStats.OverallHealing = newDamageBreakdown()
+			}
+			if pStats.HealingByTarget == nil {
+				pStats.HealingByTarget = make(map[string]DamageBreakdown)
+			}
+
+			a := NewAggregator()
+
+			tempHealPacket := &packet.CombatActionPacket{
+				Hit: &packet.CombatActionPacketHitInfo{
+					Damage: healAmount,
+				},
+			}
+
+			a.updateHealingBreakdown(&pStats.OverallHealing, tempHealPacket, skillId)
+
+			targetBreakdown, exists := pStats.HealingByTarget[targetIDStr]
+			if !exists {
+				targetBreakdown = newDamageBreakdown()
+			}
+			a.updateHealingBreakdown(&targetBreakdown, tempHealPacket, skillId)
+			pStats.HealingByTarget[targetIDStr] = targetBreakdown
+			continue // Safeguard: prevents healing calculations from contaminating offensive totals!
+		}
+
 		timestamps := targetTimestamps[targetIDStr]
 		if timestamps.StartTime == 0 {
 			timestamps.StartTime = damageEvent.At
@@ -534,6 +896,18 @@ func processEventsForSummary(allDamageEvents []eventDamage, entitiesInLog map[st
 			}
 
 			// Update the player's overall damage stats.
+			// Damage events can create a player record before any healing event.
+			// Ensure support maps exist before a later healing event writes to them.
+			if stats.OverallHealing.Skills == nil {
+				stats.OverallHealing = newDamageBreakdown()
+			}
+			if stats.HealingByTarget == nil {
+				stats.HealingByTarget = make(map[string]DamageBreakdown)
+			}
+			if stats.DamageByTarget == nil {
+				stats.DamageByTarget = make(map[string]DamageBreakdown)
+			}
+
 			updateBreakdownFromLog(&stats.OverallStats, &damageEvent)
 
 			// Update the player's damage stats against this specific target.
@@ -565,7 +939,7 @@ func generateGraphDataFromEvents(allDamageEvents []eventDamage, startTime, endTi
 	}
 
 	const graphInterval int64 = 2 // seconds - our sampling rate
-	const dpsWindow int64 = 15   // seconds - for the rolling DPS calculation
+	const dpsWindow int64 = 15    // seconds - for the rolling DPS calculation
 
 	graphData := make(map[string][]GraphDataPoint)
 
@@ -587,6 +961,9 @@ func generateGraphDataFromEvents(allDamageEvents []eventDamage, startTime, endTi
 	// Create a map for quick access to each player's damage events
 	playerEvents := make(map[string][]eventDamage)
 	for _, de := range allDamageEvents {
+		if de.Damage < 0 {
+			continue
+		}
 		if _, isPlayer := getPlayer(parseUint64(de.Id)); isPlayer {
 			playerEvents[de.Id] = append(playerEvents[de.Id], de)
 		}
@@ -826,10 +1203,10 @@ func updateDamageTakenFromLog(damageEvent *eventDamage, damageTakenInLog map[str
 	details, exists := stats.Breakdown[breakdownKey]
 	if !exists {
 		attackerName := "Unknown"
-		if entity, ok := entitiesInLog[damageEvent.Id]; ok {
-			attackerName = getRaceName(entity.RaceId)
-		} else if player, ok := playerCache.Get(parseUint64(damageEvent.Id)); ok {
+		if player, ok := playerCache.Get(parseUint64(damageEvent.Id)); ok {
 			attackerName = player.Name
+		} else if entity, ok := entitiesInLog[damageEvent.Id]; ok {
+			attackerName = getRaceName(entity.RaceId)
 		}
 		details = DamageTakenDetails{
 			AttackerID:   parseUint64(damageEvent.Id),
@@ -848,6 +1225,27 @@ func updateDamageTakenFromLog(damageEvent *eventDamage, damageTakenInLog map[str
 		details.MinDamage = damage
 	}
 	stats.Breakdown[breakdownKey] = details
+	// Do not treat healing or a missing/zero timestamp as a recorded incoming hit.
+	if hit, ok := preciseDamageTakenEvent(*damageEvent, details.AttackerName); ok {
+		stats.Events = append(stats.Events, hit)
+	}
+}
+
+func preciseDamageTakenEvent(event eventDamage, attackerName string) (PreciseDamageTakenEvent, bool) {
+	at, precision := event.AtMs, "millisecond"
+	if at <= 0 {
+		at, precision = event.At*1000, "second"
+	}
+	if at <= 0 || !(event.Damage >= 0 && event.ManaDamage >= 0) {
+		return PreciseDamageTakenEvent{}, false
+	}
+	return PreciseDamageTakenEvent{
+		AttackerID: event.Id, AttackerName: attackerName, SkillID: event.SkillId,
+		AtMs: at, TimestampPrecision: precision, Damage: event.Damage,
+		ManaDamage: event.ManaDamage, Critical: event.IsCritical, Delayed: event.IsDelayed,
+		PetRaceID: event.PetRaceID, PetName: event.PetName,
+		PetEntityID: event.PetEntityID, PetOwnerID: event.PetOwnerID, PetEntityName: event.PetEntityName,
+	}, true
 }
 
 func finalizeSummaryFromLog(
@@ -873,6 +1271,7 @@ func finalizeSummaryFromLog(
 	skillUsesByPlayer map[string][]SkillUseEvent,
 	hpHistoryByTarget map[string][]TargetHPPoint, // NEW
 	playerDeaths map[string][]int64, // NEW
+	playerRevives map[string][]int64,
 ) FightSummary {
 	summary := FightSummary{
 		Players:     make(map[string]PlayerStats),
@@ -890,6 +1289,7 @@ func finalizeSummaryFromLog(
 		finalizedPstats := *pStats
 		finalizedPstats.MissingAppearPacket = !seenAppear[pStats.ID]
 		finalizedPstats.Deaths = playerDeaths[pStats.ID]
+		finalizedPstats.Revives = playerRevives[pStats.ID]
 
 		playerSkillUses := skillUsesByPlayer[pStats.ID]
 
@@ -922,6 +1322,14 @@ func finalizeSummaryFromLog(
 		if color, ok := playerTalentColorsInLog[pStats.ID]; ok {
 			finalizedPstats.TalentColor = color
 		}
+		finalizedPstats.OverallHealing = pStats.OverallHealing
+		finalizedPstats.OvershieldProvided = pStats.OvershieldProvided
+		finalizedPstats.VeilCurrent = pStats.VeilCurrent
+		finalizedPstats.VeilPeak = pStats.VeilPeak
+		finalizedPstats.VeilDMR = pStats.VeilDMR
+		finalizedPstats.VeilPeakDMR = pStats.VeilPeakDMR
+		finalizedPstats.HealingByTarget = pStats.HealingByTarget
+
 		summary.Players[pStats.ID] = finalizedPstats
 		totalDamage += finalizedPstats.OverallStats.TotalDamage
 	}
@@ -989,6 +1397,115 @@ func handleDeleteSession(sm *SessionManager) http.HandlerFunc {
 		sessionID := chi.URLParam(r, "sessionID")
 		if err := sm.DeleteSession(sessionID); err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete session: "+err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// These endpoints are intentionally read-only. Selecting a comparison history
+// folder does not alter the directory where Midir writes new saved sessions.
+func personalBestHistoryDirectory(sm *SessionManager, r *http.Request) (string, error) {
+	folder := strings.TrimSpace(r.URL.Query().Get("folder"))
+	if folder == "" {
+		return sm.logDirectory, nil
+	}
+	abs, err := filepath.Abs(folder)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("not a directory")
+	}
+	return abs, nil
+}
+
+func handlePersonalBestHistory(sm *SessionManager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		folder, err := personalBestHistoryDirectory(sm, r)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid history directory: "+err.Error())
+			return
+		}
+		readOnlyManager := &SessionManager{logDirectory: folder}
+		list, err := readOnlyManager.GetAllSessions()
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Unable to read comparison sessions: "+err.Error())
+			return
+		}
+		respondWithJSON(w, http.StatusOK, list)
+	}
+}
+
+func handlePersonalBestHistorySummary(sm *SessionManager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		folder, err := personalBestHistoryDirectory(sm, r)
+		if err != nil {
+			respondWithError(w, http.StatusBadRequest, "Invalid history directory: "+err.Error())
+			return
+		}
+		name := r.URL.Query().Get("id")
+		// Only basenames of saved session files may be opened, never nested paths.
+		if name == "" || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) || !strings.HasSuffix(strings.ToLower(name), ".ndjson") || name == liveSessionFilename {
+			respondWithError(w, http.StatusBadRequest, "Invalid saved-session filename")
+			return
+		}
+		summary, err := GenerateSummaryFromFile(filepath.Join(folder, name))
+		if err != nil {
+			respondWithError(w, http.StatusNotFound, "Unable to read historical session: "+err.Error())
+			return
+		}
+		respondWithJSON(w, http.StatusOK, summary)
+	}
+}
+
+func handlePersonalBestPickFolder() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if runtime.GOOS != "windows" {
+			respondWithError(w, http.StatusNotImplemented, "Native folder selection is available on Windows only; enter a directory path instead.")
+			return
+		}
+		script := `Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = 'Select Midir Personal Best history folder'; if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dialog.SelectedPath }`
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-STA", "-Command", script)
+		output, err := cmd.Output()
+		folder := strings.TrimSpace(string(output))
+		if err != nil || folder == "" {
+			respondWithError(w, http.StatusBadRequest, "No history folder selected")
+			return
+		}
+		respondWithJSON(w, http.StatusOK, map[string]string{"folder": folder})
+	}
+}
+
+// Reveal a saved session's exact NDJSON in the native file manager.
+// Never accept arbitrary paths from the browser.
+func handleRevealSessionFile(sm *SessionManager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := chi.URLParam(r, "sessionID")
+		if id == "" || id == liveSessionFilename || filepath.Base(id) != id || strings.ContainsAny(id, `/\`) || !strings.HasSuffix(strings.ToLower(id), ".ndjson") {
+			respondWithError(w, http.StatusBadRequest, "Invalid saved session ID")
+			return
+		}
+		path := filepath.Join(sm.logDirectory, id)
+		if fi, err := os.Stat(path); err != nil || fi.IsDir() {
+			respondWithError(w, http.StatusNotFound, "Session file not found")
+			return
+		}
+		var cmd *exec.Cmd
+		switch runtime.GOOS {
+		case "windows":
+			cmd = exec.Command("explorer.exe", "/select,"+path)
+		case "darwin":
+			cmd = exec.Command("open", "-R", path)
+		default:
+			cmd = exec.Command("xdg-open", filepath.Dir(path))
+		}
+		if err := cmd.Start(); err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Unable to open file manager: "+err.Error())
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

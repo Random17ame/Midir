@@ -1,5 +1,6 @@
 import { FightSummary } from "./protocols";
 import { Session } from "./types";
+import { loadingCount } from "@/store";
 
 // A simple interface to describe the shape of our embedded JSON data.
 interface DataItem {
@@ -7,7 +8,6 @@ interface DataItem {
   iconUrl?: string;
 }
 
-let loadingCount: any;
 
 // --- SESSION API FUNCTIONS ---
 
@@ -16,10 +16,35 @@ export async function getSessions(): Promise<Session[]> {
   return data || [];
 }
 
+export interface SessionCatalogResponse {
+  sessions: Session[];
+  state: "current" | "deferred" | "stale" | "fallback";
+  message?: string;
+}
+export async function getSessionCatalog(): Promise<SessionCatalogResponse> {
+  return httpCall<SessionCatalogResponse>("/api/sessions/catalog", { disableLoading: true, reload: true });
+}
+
 export async function getSessionSummary(
-  sessionId: string
+  sessionId: string, naming = false
 ): Promise<FightSummary> {
-  return httpCall<FightSummary>(`/api/sessions/${sessionId}/summary`);
+  return httpCall<FightSummary>(`/api/sessions/${encodeURIComponent(sessionId)}/summary${naming ? "?naming=1" : ""}`);
+}
+
+// Read-only comparison history; a blank directory uses ordinary saved sessions.
+export async function getPersonalBestHistorySessions(folder: string): Promise<Session[]> {
+  if (!folder.trim()) return getSessions();
+  return httpCall<Session[]>(`/api/sessions/history?folder=${encodeURIComponent(folder.trim())}`);
+}
+
+export async function getPersonalBestHistoricalSummary(sessionId: string, folder: string): Promise<FightSummary> {
+  if (!folder.trim()) return getSessionSummary(sessionId);
+  return httpCall<FightSummary>(`/api/sessions/history/summary?folder=${encodeURIComponent(folder.trim())}&id=${encodeURIComponent(sessionId)}`);
+}
+
+export async function pickPersonalBestHistoryFolder(): Promise<string> {
+  const result = await httpCall<{ folder: string }>("/api/sessions/history/pick-folder", { method: "POST" });
+  return result.folder;
 }
 
 export async function getSessionLog(sessionId: string): Promise<string> {
@@ -31,8 +56,8 @@ export async function startSession(): Promise<Session> {
   return httpCall<Session>("/api/sessions/start", { method: "POST" });
 }
 
-export async function saveSession(newName: string): Promise<void> {
-  await fetchWithOpts("/api/sessions/save", {
+export async function saveSession(newName: string): Promise<Session> {
+  return httpCall<Session>("/api/sessions/save", {
     method: "POST",
     body: JSON.stringify({ name: newName }),
     headers: { "Content-Type": "application/json" },
@@ -53,6 +78,10 @@ export async function renameSession(
     body: JSON.stringify(payload),
     headers: { "Content-Type": "application/json" },
   });
+}
+
+export async function revealSessionFile(sessionId: string): Promise<void> {
+  await httpCall<void>(`/api/sessions/${encodeURIComponent(sessionId)}/reveal`, { method: "POST" });
 }
 
 export async function deleteSession(sessionId: string): Promise<void> {
@@ -76,8 +105,19 @@ export async function clearBackendState(): Promise<void> {
   });
 }
 
-export async function getLiveSummary(): Promise<FightSummary> {
-  return httpCall<FightSummary>("/api/state/summary");
+export async function getLiveSummary(forNaming = false): Promise<FightSummary> {
+  return httpCall<FightSummary>(forNaming ? "/api/state/summary?naming=1" : "/api/state/summary");
+}
+
+export async function getMinimalistMode(): Promise<{ enabled: boolean }> {
+  return httpCall<{ enabled: boolean }>("/api/state/minimalist", { disableLoading: true });
+}
+
+export async function setMinimalistMode(enabled: boolean): Promise<{ enabled: boolean }> {
+  return httpCall<{ enabled: boolean }>("/api/state/minimalist", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }), disableLoading: true,
+  });
 }
 
 // --- EMBEDDED DATA API FUNCTIONS ---
@@ -134,8 +174,6 @@ async function fetchWithOpts(
   url: string,
   opt?: HttpCallOpt
 ): Promise<Response> {
-  await setLoadingCount();
-
   try {
     if (!opt?.disableLoading) {
       loadingCount.value++;
@@ -162,11 +200,3 @@ async function fetchWithOpts(
   }
 }
 
-// Helper to avoid circular dependencies
-async function setLoadingCount() {
-  if (loadingCount) {
-    return;
-  }
-  const { loadingCount: _loadingCount } = await import("@/store");
-  loadingCount = _loadingCount;
-}

@@ -5,6 +5,7 @@ export interface SkillStats {
   count: number;
   critCount: number;
   totalDamage: number;
+  overshieldProvided?: number;
   totalDamageCrit: number;
   totalDamageNonCrit: number;
   maxDamage: number;
@@ -23,6 +24,8 @@ export interface ConditionMetaStats {
 
 // NEW: Interface for condition intervals
 export interface ConditionInterval {
+  /** Exact raw uint64 source identity, when available. */
+  attackerEntityId?: string;
   start: number;
   end: number;
   metaData: string;
@@ -43,10 +46,44 @@ export interface DamageBreakdown {
   critCount: number;
   dps: number;
   critRate: number;
+  overshieldProvided?: number;
   startTime?: number;
   endTime?: number;
   skills: { [skillId: number]: SkillStats };
   conditions?: { [id: number]: ConditionStats };
+}
+
+// Observed 0x6988 uses, distinct from damage-hit groups in `skillUses`.
+export interface SkillActivation {
+  atMs: number; // Absolute Unix milliseconds
+  skillId: number;
+  targetId?: string;
+}
+
+// Packet-level damage hits used by the portable Skill Use Timeline.
+export interface PreciseDamageEvent {
+  petEntityId?: string;
+  petOwnerId?: string;
+  petEntityName?: string;
+  atMs: number;
+  skillId: number;
+  targetId: string;
+  damage: number;
+  critical?: boolean;
+  delayed?: boolean;
+  petRaceId?: number;
+  petName?: string;
+}
+
+export interface SkillObservation {
+  atMs: number;
+  opcode: number;
+  skillId?: number;
+  subtype?: number;
+  actionType?: number;
+  actorVerified?: boolean;
+  fields?: string[];
+  fieldTypes?: number[];
 }
 
 export interface PlayerStats {
@@ -57,8 +94,19 @@ export interface PlayerStats {
   talentColor?: string;
   missingAppearPacket: boolean; // NEW: Cache warning flag
   overallStats: DamageBreakdown;
+  overallHealing: DamageBreakdown;
+  veilCurrent?: number;
+  veilPeak?: number;
+  veilDmr?: number;
+  veilPeakDmr?: number;
+  healingByTarget: { [targetID: string]: DamageBreakdown};
   damageByTarget: { [targetId: string]: DamageBreakdown };
+  skillUses?: any[];
+  skillActivations?: SkillActivation[];
+  skillObservations?: SkillObservation[];
+  damageEvents?: PreciseDamageEvent[];
   deaths?: number[];
+  revives?: number[];
 }
 
 // --- START: NEW INTERFACES FOR DAMAGE TAKEN ---
@@ -74,7 +122,25 @@ export interface DamageTakenDetails {
   maxDamage: number;
 }
 
+export interface PreciseDamageTakenEvent {
+  petEntityId?: string;
+  petOwnerId?: string;
+  petEntityName?: string;
+  attackerId: string;
+  attackerName: string;
+  skillId: number;
+  atMs: number;
+  timestampPrecision: 'millisecond' | 'second';
+  damage: number;
+  manaDamage: number;
+  critical: boolean;
+  delayed: boolean;
+  petRaceId?: number;
+  petName?: string;
+}
+
 export interface PlayerDamageTakenStats {
+  events?: PreciseDamageTakenEvent[];
   playerId: string;
   playerName: string;
   totalDamage: number;
@@ -129,7 +195,34 @@ export interface EntityState {
   entityTypeStr?: string;
 }
 
+export interface OwnedEntityObservation {
+  entityId: string;
+  name: string;
+  raceId: number;
+  raceName?: string;
+  ownerId?: string;
+  ownerName?: string;
+  secondaryOwnerId?: string;
+  secondaryOwnerName?: string;
+  entityType: number;
+  ownershipAmbiguous?: boolean;
+  firstObservedAt: number;
+  lastObservedAt: number;
+}
+
 export interface FightSummary {
+  ownedEntities?: OwnedEntityObservation[];
+  ownedEntitiesAvailable?: boolean;
+  damageTakenEventsAvailable?: boolean;
+  /** On-demand naming/share evidence; times are absolute Unix seconds. */
+  namingActivity?: Record<string, {at: number; relatedId?: string}[]>;
+  namingParticipantNames?: Record<string, string>;
+  recordingId?: string; // Durable export identity, not the session storage filename.
+  healingIncomplete?: boolean;
+  minimalistMode?: boolean;
+  liveChartPaused?: boolean;
+  /** A live-only Arcana presentation projection, never exportable evidence. */
+  liveCompact?: boolean;
   encounterDuration: number;
   startTime?: number;
   endTime?: number;
@@ -163,7 +256,7 @@ export interface GraphDataPoint {
 // --- NEW: WebSocket and Player Interfaces ---
 
 export interface WebSocketMessage {
-  type: "summary" | "player_update_batch" | "system_error" | "system_warning" | "packet_debug" | "packet_details" | "packet_status" | "autodetect_progress" | "autodetect_done";
+  type: "summary" | "session_saved" | "player_update_batch" | "system_error" | "system_warning" | "packet_debug" | "packet_details" | "packet_status" | "autodetect_progress" | "autodetect_done";
   data: any;
 }
 

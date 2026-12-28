@@ -47,15 +47,15 @@ func TestAggregator_SoftClear(t *testing.T) {
 		t.Errorf("Expected playerStats to be empty, got %d", len(agg.playerStats))
 	}
 
-	// Identity should be preserved
+	// Active entity identity should be preserved, but Arcana is session-scoped.
 	if _, ok := agg.entityCache[playerID]; !ok {
 		t.Errorf("Expected entityCache to preserve playerID")
 	}
 	if !agg.seenAppear[playerID] {
 		t.Errorf("Expected seenAppear to preserve/re-populate playerID after soft clear")
 	}
-	if _, ok := agg.playerTalentNames[playerID]; !ok {
-		t.Errorf("Expected playerTalentNames to preserve playerID")
+	if _, ok := agg.playerTalentNames[playerID]; ok {
+		t.Errorf("Expected playerTalentNames to reset on soft clear for new-session Arcana detection")
 	}
 	if _, ok := agg.playerSeenAppear[playerID]; !ok {
 		t.Errorf("Expected playerSeenAppear to preserve playerID")
@@ -747,7 +747,7 @@ func TestAggregator_PetDamageAttribution(t *testing.T) {
 
 	// Add player and pet to entityCache
 	agg.entityCache[playerID] = &packet.EntityInfo{Id: playerID, Name: "Bob", RaceId: 8001}
-	agg.entityCache[petID] = &packet.EntityInfo{Id: petID, Name: "Annwnaa", RaceId: 491006, OwnerId: playerID, EntityType: 2}
+	agg.entityCache[petID] = &packet.EntityInfo{Id: petID, Name: "SamplePet", RaceId: 491006, OwnerId: playerID, EntityType: 2}
 	agg.entityCache[enemyID] = &packet.EntityInfo{Id: enemyID, Name: "99999", RaceId: 2000}
 
 	// Process Effect packet from pet (e.g. Smash, skill ID 100)
@@ -826,7 +826,7 @@ func TestProcessEventsForSummary_PetAndPuppetDamage(t *testing.T) {
 	// Mock entitiesInLog
 	entitiesInLog := map[string]eventEntityAppear{
 		petIDStr: {
-			Name:    "Annwnaa",
+			Name:    "SamplePet",
 			RaceId:  491006,
 			OwnerId: playerIDStr,
 		},
@@ -858,6 +858,12 @@ func TestProcessEventsForSummary_PetAndPuppetDamage(t *testing.T) {
 			SkillId:    10, // Regular attack
 			Damage:     1500,
 			IsCritical: false,
+		},
+		{
+			eventBase: eventBase{EventId: eventIdDamage, Id: playerIDStr, At: 1005},
+			TargetId:  monsterIDStr,
+			SkillId:   0, // Healing packet currently does not identify the skill.
+			Damage:    -125,
 		},
 	}
 
@@ -898,6 +904,12 @@ func TestProcessEventsForSummary_PetAndPuppetDamage(t *testing.T) {
 	// Verify overall damage is 17000 (5000 pet + 12000 puppet)
 	if stats.OverallStats.TotalDamage != 17000 {
 		t.Errorf("Expected total damage of 17000, got %f", stats.OverallStats.TotalDamage)
+	}
+	if stats.OverallHealing.TotalDamage != 125 {
+		t.Errorf("Expected healing total of 125 after damage events, got %f", stats.OverallHealing.TotalDamage)
+	}
+	if _, ok := stats.HealingByTarget[monsterIDStr]; !ok {
+		t.Errorf("Expected target healing breakdown to be initialized after a damage-first event sequence")
 	}
 
 	// Verify pet hits and crits are excluded from player's overall hit/crit counts, while puppet is included
