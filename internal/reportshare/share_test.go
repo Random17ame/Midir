@@ -110,3 +110,33 @@ func TestReportShare(t *testing.T) {
 		t.Fatal("arbitrary service URL accepted")
 	}
 }
+
+
+// The local proxy must preserve the exact batch body and media type.
+func TestBatchReportShareProxy(t *testing.T) {
+	const worker = "https://midir.example.workers.dev"
+	key := strings.Repeat("a", 64)
+	s := &service{path: filepath.Join(t.TempDir(), "share-links.json"), port: "8030", busy: make(chan struct{}, 1)}
+	if err := s.save(config{URL: worker, Key: key}); err != nil {
+		t.Fatal(err)
+	}
+	payload := []byte{'P', 'K', 3, 4, 0, 255}
+	s.client = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		b, err := io.ReadAll(r.Body)
+		if err != nil || !bytes.Equal(b, payload) || r.Header.Get("Content-Type") != "application/zip" ||
+			r.Header.Get("Authorization") != "Bearer "+key || r.Header.Get("X-Report-Filename") != "Batch.zip" {
+			t.Fatal("bundle transport changed upload metadata or bytes")
+		}
+		return &http.Response{StatusCode: 201, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"reportCount":2}`))}, nil
+	})}
+	r := httptest.NewRequest("POST", "http://localhost:8030/api/share-links/reports", bytes.NewReader(payload))
+	r.RemoteAddr = "127.0.0.1:9000"
+	r.Header.Set("X-Midir-Share", "1")
+	r.Header.Set("Content-Type", "application/zip")
+	r.Header.Set("X-Report-Filename", "Batch.zip")
+	w := httptest.NewRecorder()
+	s.serve(w, r)
+	if w.Code != 201 || cleanHistoryFilename("Batch.zip") != "Batch.zip" {
+		t.Fatal("batch upload failed", w.Code, w.Body.String())
+	}
+}

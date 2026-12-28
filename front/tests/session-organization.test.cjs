@@ -36,11 +36,14 @@ o=u.renameMembership(o,h,legacyRenamed);assert.equal(u.sessionFolder(o,legacyRen
 const prefs=normalizeSessionNamePreferences({schedules:[{...newGroupSchedule(),label:'Thursday Party',days:[4],start:'18:00',end:'04:00'}]});
 const ids=s=>array(s).map(x=>x.id);const filters=u.emptySessionFilters();
 assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'',filters,prefs)),[d.id]);
-assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'Harmonic Saint',filters,prefs)),[a.id,b.id,d.id]);
+assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'Harmonic Saint',filters,prefs)),[d.id]);
+assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'Harmonic Saint',filters,prefs,true)),[a.id,b.id,d.id]);
 assert.deepEqual(ids(u.browseSessions(rows,o,'',true,'',filters,prefs)),rows.filter(x=>x.id!=='live').map(x=>x.id));
 assert.deepEqual(ids(u.browseSessions(rows,o,'',false,'',filters,prefs)),[c.id,g.id,v.id,p.id,sh.id,f.id,m.id,h.id]);
-assert.deepEqual(ids(u.browseSessions(rows,o,'',false,'',{content:['abyss','crom'],party:['4'],schedule:['0']},prefs)),[a.id,m.id]);
-assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'',{content:['abyss','crom'],party:['2'],schedule:[]},prefs)),[b.id]);
+assert.deepEqual(ids(u.browseSessions(rows,o,'',false,'',{content:['abyss','crom'],party:['4'],schedule:['0']},prefs)),[m.id]);
+assert.deepEqual(ids(u.browseSessions(rows,o,'',false,'',{content:['abyss','crom'],party:['4'],schedule:['0']},prefs,true)),[a.id,m.id]);
+assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'',{content:['abyss','crom'],party:['2'],schedule:[]},prefs)),[]);
+assert.deepEqual(ids(u.browseSessions(rows,o,'raid',false,'',{content:['abyss','crom'],party:['2'],schedule:[]},prefs,true)),[b.id]);
 assert(!u.matchesSession(a,'absent',{content:['abyss'],party:[],schedule:[]},prefs));
 const overnight=row('overnight',[7602],4,new Date(2026,11,25,1).getTime()/1000);
 const end=row('end',[7602],4,new Date(2026,11,25,4).getTime()/1000);
@@ -56,16 +59,16 @@ assert.throws(()=>u.decodeOrganization('{"version":2}'),/Invalid/);
 assert.throws(()=>u.decodeOrganization(JSON.stringify({version:1,folders:[{id:'a',name:'A',parentId:'b'},{id:'b',name:'B',parentId:'a'}],memberships:{}})),/hierarchy/);
 const conflict=u.createFolder(u.createFolder(u.createFolder(u.emptyOrganization(),'p','','Parent'),'x','p','Same'),'y','','Same');
 assert.throws(()=>u.removeFolder(conflict,'p'),/already exists/);
-console.log('Session organization: nested folders, move, rename identity, non-destructive removal, hierarchy guards, multi-content/party/schedule AND/OR, overnight, recursive search and unknown metadata passed.');
+console.log('Session organization: nested folders, move, rename identity, non-destructive removal, hierarchy guards, multi-content/party/schedule AND/OR, overnight, explicit recursive search and unknown metadata passed.');
 
 // Execute actual drawer setup organization block with deterministic storage and
 // refs, ensuring the UI persists mutations before changing visible state.
 const source=fs.readFileSync(path.join(__dirname,'../src/components/SessionPanel.vue'),'utf8');
 const block=source.slice(source.indexOf('    const organizationError='),source.indexOf('    const freshOptions'));
-const code=ts.transpileModule(block+'\nexport {organization,organizationBlocked,organizationError,currentFolder,allFolders,filteredSessions,sessionFilters,folderDialog,openNewFolder,saveFolder,openEditFolder,openMoveSessions,moveDialog,confirmMoveSessions,openRemoveFolder,removeFolderDialog,confirmRemoveFolder,navigateFolder,showAllSessions,goParent};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true}).outputText;
-function setupStorage(data=null,fail=false){
- const mod={exports:{}},storage={value:data,fail};
- vm.runInNewContext(code,{module:mod,exports:mod.exports,ref:value=>({value}),reactive:value=>value,computed:fn=>({get value(){return fn()}}),watch:()=>{},localStorage:{getItem:()=>storage.value,setItem:(_k,value)=>{if(storage.fail)throw Error('quota');storage.value=value;}},sessions:{value:rows},searchQuery:{value:''},sessionNamePreferences:{value:prefs},uuidv4:()=> 'new-id',batchScheduleChoices:()=>[],...u});
+const code=ts.transpileModule(block+'\nexport {organization,organizationBlocked,organizationError,currentFolder,allFolders,filteredSessions,sessionFilters,folderDialog,openNewFolder,saveFolder,openEditFolder,openMoveSessions,moveDialog,confirmMoveSessions,openRemoveFolder,removeFolderDialog,confirmRemoveFolder,navigateFolder,showAllSessions,goParent,includeSubfolders,foldersCollapsed,toggleFolders,dragSessionId,dragHover,startSessionDrag,endSessionDrag,dragOverFolder,dropOnFolder};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true}).outputText;
+function setupStorage(data=null,fail=false,collapsed=null){
+ const mod={exports:{}},storage={value:data,fail,collapsed};
+ vm.runInNewContext(code,{module:mod,exports:mod.exports,ref:value=>({value}),reactive:value=>value,computed:fn=>({get value(){return fn()}}),watch:()=>{},localStorage:{getItem:k=>k===u.SESSION_ORGANIZATION_KEY?storage.value:storage.collapsed,setItem:(k,value)=>{if(storage.fail)throw Error('quota');if(k===u.SESSION_ORGANIZATION_KEY)storage.value=value;else storage.collapsed=value;}},sessions:{value:rows},searchQuery:{value:''},sessionNamePreferences:{value:prefs},uuidv4:()=> 'new-id',batchScheduleChoices:()=>[],...u});
  return {v:mod.exports,storage};
 }
 let {v:ui,storage}=setupStorage();ui.openNewFolder();ui.folderDialog.name='Raid';ui.saveFolder();
@@ -78,3 +81,24 @@ storage.fail=true;ui.openMoveSessions(a);ui.moveDialog.folderId='';ui.confirmMov
 assert.equal(setupStorage('corrupt').v.organizationBlocked.value,true);
 assert(source.includes('aria-label="Filter sessions"')&&source.includes('title="Move to folder"')&&source.includes('aria-label="Parent folder"'));
 console.log('Session drawer persistence, navigation, filter controls, reload, quota failure and corrupt-data protection passed.');
+
+// Collapse is persisted separately, so it cannot change folder memberships.
+storage.fail=false;const beforeCollapse=storage.value;ui.toggleFolders();assert(ui.foldersCollapsed.value);assert.equal(storage.value,beforeCollapse);assert.equal(setupStorage(storage.value,false,storage.collapsed).v.foldersCollapsed.value,true);
+// Real drawer handlers accept only the active internal saved session, and
+// commit the same stable identity membership as the explicit Move dialog.
+const dragEvent=()=>({preventDefault(){this.prevented=true},stopPropagation(){},dataTransfer:{setData(k,v){this.type=k;this.data=v}}});
+ui.navigateFolder('');const drag=dragEvent();ui.startSessionDrag(drag,c);assert.equal(ui.dragSessionId.value,c.id);assert.equal(drag.dataTransfer.data,'move');
+ui.dragOverFolder(drag,'new-id');assert.equal(ui.dragHover.value,'new-id');
+ui.dropOnFolder(drag,'new-id');assert.equal(u.sessionFolder(ui.organization.value,c),'new-id');assert(!ui.dragSessionId.value);assert(!ids(ui.filteredSessions.value).includes(c.id));
+ui.navigateFolder('new-id');assert(ids(ui.filteredSessions.value).includes(c.id));ui.startSessionDrag(dragEvent(),c);ui.dropOnFolder(dragEvent(),'');assert.equal(u.sessionFolder(ui.organization.value,c),'');
+ui.startSessionDrag(dragEvent(),c);storage.fail=true;ui.dropOnFolder(dragEvent(),'new-id');assert.match(ui.organizationError.value,/Unable to save/);assert.equal(u.sessionFolder(ui.organization.value,c),'');storage.fail=false;
+ui.startSessionDrag(dragEvent(),{id:'live',name:'Live',startTime:1});assert(!ui.dragSessionId.value);
+assert.throws(()=>u.moveDraggedSession(ui.organization.value,rows,'absent',''),/no longer available/);assert.throws(()=>u.moveDraggedSession(ui.organization.value,rows,c.id,'absent'),/no longer exists/);
+const scoped=u.folderScopedSessions(rows,ui.organization.value,u.folderScope('new-id'));assert.deepEqual(ids(scoped),[a.id]);
+assert(!ids(u.folderScopedSessions(rows,ui.organization.value,u.folderScope())).includes(a.id));
+let picked=u.updateSessionSelection([], [c.id],true);picked=u.updateSessionSelection(picked,[a.id],true);
+assert.deepEqual(array(picked),[c.id,a.id]);picked=u.updateSessionSelection(picked,[c.id],false);assert.deepEqual(array(picked),[a.id]);
+const picker=fs.readFileSync(path.join(__dirname,'../src/components/SessionSelectionBrowser.vue'),'utf8');
+assert(source.includes('v-model="batchDialog.ids" v-model:scope="batchFolderScope"')&&source.includes('v-model="batchDelete.ids" v-model:scope="deleteFolderScope"'));
+assert(picker.includes('Review selected')&&picker.includes('folderScopedSessions(props.sessions,props.organization,props.scope)')&&picker.includes('updateSessionSelection'));
+console.log('Folder collapse persistence, exact drag/drop, failed move safety, scope and cross-folder selection passed.');

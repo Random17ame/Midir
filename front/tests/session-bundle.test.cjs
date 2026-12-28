@@ -112,7 +112,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.l');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.n');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();

@@ -66,19 +66,25 @@ console.log('Batch date/scheduler selection: inclusive/open bounds, DST, overnig
 // This does not mount Vue or Vuetify.
 const source=fs.readFileSync(path.join(__dirname,'../src/components/SessionPanel.vue'),'utf8');
 const block=source.slice(source.indexOf('    const batchInventory = ref<Session[]>'),source.indexOf("    type DialogKind = 'single' | 'batch';"));
-const compiled=ts.transpileModule(block+'\nexport {batchSearch,batchExportChoices,batchDateDivider,batchFilter,batchInventory,batchLoading,batchInventoryCurrent,batchMatch,refreshBatchInventory,applyBatchSelection,openBatchExport};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+const compiled=ts.transpileModule(block+'\nexport {batchFolderScope,batchScopedInventory,batchFilter,batchInventory,batchLoading,batchInventoryCurrent,batchMatch,refreshBatchInventory,applyBatchSelection,openBatchExport};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
 assert(!compiled.diagnostics.some(d=>d.category===ts.DiagnosticCategory.Error));
+const org=load('sessionOrganization');
 const mod={exports:{}}, row=(id,day)=>({id:id+'.ndjson',name:id,startTime:+new Date(2026,11,day,20)/1000});
-const rows=[row('first',6),row('second',7)],sessions={value:rows},batchDialog={ids:[],visible:false,running:false,progress:''},pending=[];
-vm.runInNewContext(compiled.outputText,{module:mod,exports:mod.exports,ref:value=>({value}),reactive:value=>value,computed:fn=>({get value(){return fn()}}),watch:()=>{},sessionNamePreferences:{value:normalizeSessionNamePreferences()},batchDialog,sessions,freshOptions:()=>({split:false,privacy:false}),getSessionCatalog:()=>new Promise(resolve=>pending.push(resolve)),...load('batchSessionSelection')},{filename:'SessionPanel.batch.js'});
+const rows=[row('first',6),row('second',7)],sessions={value:rows},organization={value:org.emptyOrganization()},batchDialog={ids:[],visible:false,running:false,progress:''},pending=[];
+vm.runInNewContext(compiled.outputText,{module:mod,exports:mod.exports,ref:value=>({value}),reactive:value=>value,computed:fn=>({get value(){return fn()}}),watch:()=>{},sessionNamePreferences:{value:normalizeSessionNamePreferences()},batchDialog,sessions,organization,currentFolder:{value:''},allFolders:{value:false},includeSubfolders:{value:false},folderScope:org.folderScope,folderScopedSessions:org.folderScopedSessions,freshOptions:()=>({split:false,privacy:false}),getSessionCatalog:()=>new Promise(resolve=>pending.push(resolve)),...load('batchSessionSelection')},{filename:'SessionPanel.batch.js'});
 (async()=>{
  const v=mod.exports;v.openBatchExport();v.batchFilter.from='2026-12-06';v.batchFilter.through='2026-12-06';v.applyBatchSelection();assert.equal(batchDialog.ids.length,0);
- pending.shift()({sessions:rows,state:'current'});await new Promise(resolve=>setImmediate(resolve));assert(v.batchInventoryCurrent.value);assert.equal(v.batchExportChoices.value[0].value,'second.ndjson');v.batchSearch.value='first';assert.equal(v.batchDateDivider('first.ndjson',0),v.batchExportChoices.value[1].dayLabel);
- for(const value of [undefined,null,0,{},['first.ndjson']]) assert.equal(v.batchDateDivider(value,0),'');
- assert.equal(v.batchDateDivider('missing.ndjson',0),'');v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['first.ndjson']);
+ pending.shift()({sessions:rows,state:'current'});await new Promise(resolve=>setImmediate(resolve));assert(v.batchInventoryCurrent.value);assert.equal(v.batchScopedInventory.value.length,2);v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['first.ndjson']);
  v.batchFilter.from=v.batchFilter.through='2026-12-07';v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['second.ndjson']);
  const refresh=v.refreshBatchInventory();pending.shift()({sessions:[],state:'stale'});await refresh;assert(!v.batchInventoryCurrent.value);v.batchFilter.from=v.batchFilter.through='2026-12-06';v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['second.ndjson']);
  const a=v.refreshBatchInventory(),b=v.refreshBatchInventory(),old=pending.shift(),newer=pending.shift();newer({sessions:[rows[0]],state:'current'});await b;old({sessions:rows,state:'current'});await a;assert.equal(v.batchInventory.value.length,1);assert.equal(batchDialog.ids.length,0);v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['first.ndjson']);
  batchDialog.running=true;v.batchFilter.from=v.batchFilter.through='2026-12-07';v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['first.ndjson']);
- console.log('Batch dialog operations: matching selection replacement, stale catalog guard, out-of-order refresh and running export guard passed.');
+ batchDialog.running=false;v.batchInventory.value=rows;
+ organization.value=org.moveSessions(org.createFolder(organization.value,'archive','','Archive'),[rows[1]],'archive');
+ v.batchFolderScope.value=org.folderScope();v.batchFilter.from='2026-12-06';v.batchFilter.through='2026-12-07';
+ assert.deepEqual(Array.from(v.batchMatch.value.ids),['first.ndjson']);v.applyBatchSelection();
+ v.batchFolderScope.value=org.folderScope('archive');assert.deepEqual(Array.from(v.batchMatch.value.ids),['second.ndjson']);
+ assert.deepEqual(Array.from(batchDialog.ids),['first.ndjson'],'navigation does not replace selection');v.applyBatchSelection();assert.deepEqual(Array.from(batchDialog.ids),['second.ndjson']);
+ v.batchFolderScope.value=org.folderScope('',true);assert.deepEqual(Array.from(v.batchMatch.value.ids),['first.ndjson','second.ndjson']);
+ console.log('Batch dialog operations: matching selection replacement, stale catalog guard, out-of-order refresh, running export and folder scope passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,59 +1,6 @@
 # Midir — Changelog
 
-A concise record of **what changed and why**. Features are grouped by purpose rather than by individual hotfix. Source references appear as numbered notes at the end. For current packet layouts, skill-observation rules, and HTML data contracts, see [Skill and Export Reference](docs/SKILL-AND-EXPORT-REFERENCE.md).
-
-## Damage Taken target scoping (64.l)
-
-- The live and saved-session Damage Taken tab follows the selected combat target or encounter group. Player damage totals, HP/mana amounts, contribution percentages, bars and expanded attack rows update together; selecting all targets restores session totals.
-- Live incoming damage groups by exact attacker instance and skill, matching saved replay, including repeated enemies with the same name. Composite keys preserve 64-bit IDs without JS numeric rounding.
-- Portable reports intersect selected-source views with any explicit export target scope. Exact enemy-instance views include all recorded hits from that instance, including those outside the outgoing engagement clock; all-source attempt views remain time-windowed. No packet or evidence-schema changes.
-
-## Incoming damage in portable reports (64.k)
-
-- Switch between Damage Dealt and Damage Taken in standalone HTML and session-bundle reports; the latter has HP/mana totals, recipient-colored hit scatter, chart filters, zoom, and player-level attacker/skill breakdowns.
-- Rebuild incoming events from saved raw damage records for both packet eras; retain exact string IDs, observed skill ID, HP/mana damage, timestamp precision, and critical/delayed flags. Include incoming-only participants; never infer hits from aggregate statistics.
-- Encounter selection scopes incoming events by source instance and attempt time (all-source windows include adds). Existing dealt views, packet recognition, and Companion v1 schema remain unchanged. Re-export original recordings to add the new evidence.
-
-## Saved session folders and filters (64.j)
-
-- Add Resonant Litany (59009) to the shared Harmonic Saint Arcana evidence registry. Existing verified-actor and skill-use rules stay intact; no healing/overshield or packet interpretation changes.
-- Organize saved sessions into persistent, nested local folders. Create, rename, move folders, move individual or multiple sessions, navigate with a parent button and clickable path, or flatten the catalog with All sessions. Removing a folder promotes its contents instead of deleting recordings.
-- Filter the session drawer alongside search by content family, recorded party count, enabled schedule or unscheduled/unknown metadata. Combine categories; search/filter within the current folder and its descendants. Catalog-only race evidence preserves Crom Abyss versus Normal/Basic and identifies confirmed Primeval Winter and Gate 4; uncertain records remain unrecognized rather than guessed.
-- Folder metadata is stored separately in the local profile and prefers stable recording IDs; no file relocation, database migration, replay scan, or export format change.
-
-## Crom Abyss encounter enemies and Folamh retries (64.i)
-
-- Group one Barrier and Giga Glas with the first Folamh attempt, and subsequent Folamh retries within the same Abyss run. New Barrier/Glas evidence or competing difficulty evidence establishes a separate run; room-only attempts still work.
-- Move Abyssal Barrier, Giga Glas and Folamh’s Apparitions out of minor-enemy groups into the appropriate attempt. Preserve individual boss-only and enemy-only selections.
-- Add per-instance damage, engagement DPS and contribution share cards below the standalone report, with a second selectable exact-hit scatter and per-player skill breakdown. No new boss encounter list entries; boss-only DPS remains isolated.
-- Validated grouping against the December 24 recording (one run, three Folamh attempts, seven intermediate entities). No packet or Companion schema changes.
-
-## Portable report player damage bars (64.h)
-
-- Player-name headers in standalone HTML and session ZIP reports fill proportionally to the highest total-damage player in the current view, matching the Damage Dealt full-row meter. The fill retains the existing Arcana colors and mixed gradients, and minimizing or reordering player panels does not rescale it. Zero damage leaves the header unfilled.
-- Recalculates for each encounter/target and player scope; no changes to recorded damage, packet handling, or evidence schemas. Re-export existing recordings to update their standalone viewers.
-
-## Crom Abyss room-only attempts (64.g)
-
-- Recognize the unique Abyssal Barrier (193814) or confirmed Folamh (193810) as local difficulty evidence. Group associated room enemies and shared Disciples into numbered Abyss folders even without boss damage; preserve normal/basic Crom classification outside the anchored context. Separate inactivity-delimited attempts.
-- Reuse the same target membership for the live/saved target picker and selected HTML/ZIP exports. Portable reports expose exact run scopes without inventing boss HP, a defeat, or a clear. Existing raw events, packet interpretation and Companion v1 evidence schemas are unchanged.
-
-## Saved skill evidence (64.f)
-
-- Restore support-only participants before attaching observations. Use verified combat-attacker skills for full-session Arcana classification. Export numeric effect type codes so the existing typed skill lookup resolves correctly. Re-export directly from saved NDJSON. [^76]
-
-## Live combat and historical recordings (64.e)
-
-- Live combat-action damage, healing hints and skill observations now use `0x7936` exclusively. Opening or exporting older recordings preserves their saved damage and `0x7926` observations. Regression fixtures exercise Blast, Veil, Blow, Flare and Redoubled Offensive alongside ordinary post-patch damage. [^76]
-
-## December 17 combat packet compatibility (64.d)
-
-- Decode legacy `0x7926` and new `0x7936` combat packs (clear or encrypted damage), with typed length, selector and nested-action validation. Route both through existing live damage, saved events and healing hints; no change to session database or damage schema. Retain the outer opcode in actor-verified skill observations and resolve both formats in portable HTML/ZIP exports. Diagnostics display both opcode counts; malformed modern packs are rejected without legacy fallback. Live validation remains pending. [^76]
-
-## Packet diagnostics (64.c)
-
-- Optional two-minute, 32 MiB local packet trace for missing damage after protocol changes. Records reassembled input, decoded and unknown opcodes, frame and nested combat parser outcomes, hit candidates, event gate and drop telemetry. Independent of normal session saving; disabled by default. See [Packet diagnostics](docs/PACKET-DIAGNOSTICS.md).
-- Correct malformed combat-field error indices and incomplete short-frame validation and byte accounting to avoid diagnostic-time panics; bound initial message allocation for corrupt element counts. No new damage format is assumed.
+A concise cumulative record of **what changed and why** across this development branch. Features are grouped by purpose rather than by individual hotfix or archive suffix. Source references appear as numbered notes at the end. For current packet layouts, skill-observation rules, and HTML data contracts, see [Skill and Export Reference](docs/SKILL-AND-EXPORT-REFERENCE.md).
 
 ## Build and dependency maintenance
 
@@ -71,6 +18,8 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 - **Frontend dependency maintenance:** Raise Vue and Vite to patched compatible release ranges; require patched transitive dependency families identified by the npm audit, and approve only the reviewed `esbuild` installation script version. Build scripts synchronize the frontend lockfile during installation. Replace two ineffective dynamic imports with static imports, keeping loading state and condition-combination behavior unchanged. [^21]
 
 ## Session library
+
+- **Session folders and filters:** Create, rename, move and nest local folders; drag recordings between folders, ancestors and root or move them in bulk. Collapse the folder section and browse/search/filter the current folder by content, party count and schedule, with optional descendants or All sessions. Removing a folder promotes contents without deleting recordings; folder assignments follow stable recording identity and do not alter files. [^77]
 
 - **Persistent session catalog:** Maintain compact session metadata in independent SQLite storage, reuse unchanged headers, synchronize saves/renames/deletes/migrations and defer expensive drawer reconciliation during combat. Preserve direct-file fallback and full replay from NDJSON. [^69]
 - **Database organization:** Store player, leaderboard and session databases in separate subdirectories; relocate legacy databases explicitly while stopped, with integrity, WAL and conflict checks. [^69]
@@ -96,12 +45,11 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 - **Encounter-scoped death flags:** Damage Dealt now displays saved death flags only within the selected target or grouped encounter’s observed time bounds; the complete-session view retains every flag. Missing time evidence does not borrow unrelated session deaths. The Damage Graph is unchanged. [^26]
 
-- **Pet Race ID context:** Preserve verified pet Race IDs and race names on pet-attributed hit evidence. Scatter and portable HTML event labels identify the pet type when known, falling back to **Pets**; overall pet damage stays combined under skill `9999`. No buff/debuff conclusions are inferred from damage. [^25]
-
-- **Pet damage labeling:** Display synthetic category `9999` as **Pet / Summon Effects** in aggregate skill tables and Companion metadata; individual scatter events retain the verified pet name or generic **Pets** fallback. Attribution and recorded IDs are unchanged. [^24]
+- **Pet damage context and labeling:** Preserve verified pet Race IDs/names for individual hit labels (generic **Pets** when unknown), and combine aggregate skill `9999` under **Pet / Summon Effects**. Never infer buff/debuff effects from damage. [^24] [^25]
 
 - **Arcana appearance consistency:** Respect customized Appearance Settings colors in multi-Arcana gradients and encounter views. Use each recognized skill’s Arcana color for its damage bar, while shared skills inherit the player’s scoped solid color or mixed gradient in the application and HTML report; keep damage lengths unchanged. [^20]
 
+- **Damage Taken:** Scope incoming damage to the selected target or encounter, with HP/mana totals, contribution bars, and exact attacker-instance and skill breakdowns in live and saved views. [^78]
 - **Damage analysis:** Added interactive damage scatter, boss HP timelines, per-player skill breakdowns, and collapsible, reorderable player panels to make damage patterns easier to compare. [^1]
 - **Ghost Runner:** Added a reference pace based on the median of nonzero 15-second damage buckets, shown on the graph and optionally as comparison fills in Damage Dealt. It represents a typical productive stretch, not an ideal rotation. [^1]
 - **Death markers:** Added timeline markers and approximate damage/skill context around deaths. Values reconstructed from saved samples are estimates, not exact death-time snapshots. [^1]
@@ -127,15 +75,17 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 - **Pre-combat skill buffer:** Added an optional 0–30-second window (off by default) that carries up to 512 recent skill-use events into a new combat encounter, capturing preparation without continuously recording inactive combat. [^14]
 - **Pet and puppet damage:** Attributed recognized pets and puppets to their owners so their damage contributes to the appropriate player totals; pet damage uses a dedicated skill category. [^15]
 - **Enemy attack separation:** Named recognized boss attacks and exact-entity-matched minor-enemy sources (including numerically named Glenn Gwyllgi), with corroborated Race ID fallbacks; kept enemy attacks outside player DPS and Companion damage records. [^16]
+- **Combat packet compatibility:** Use the December 17 combat-action format for live capture and new recordings, including validated plaintext/encrypted damage; retain older saved damage and legacy observations for replay/export. Preserve passive damage and support-player attribution, with typed effect fields and no inferred casts. [^76]
+- **Packet diagnostics:** Optional local, bounded packet trace for parser regressions, with reassembly, opcode, nested-action, attribution and drop telemetry. Harden frame and nested-field validation against malformed data; diagnostics remain off by default and independent of normal recording. [^79]
 - **Removed temporary diagnostics:** Retired the experimental healing diagnostic recorder and its UI. Historical diagnostic recordings remain independent files. [^2]
 
-## Portable HTML export and Companion data
+## Portable HTML exports and embedded evidence
 
-- **Temporary share links:** Optional independently deployed Cloudflare Worker/private R2 service, with browser-only dashboard setup, code copying, random upload-key generation, optional CLI package and management beside Discord Sharing. Explicit uploads, an automatically loaded searchable active-link list with original filenames for new local uploads, copying/reopening without re-upload, timed expiry, revocation, compact Open Graph clear/participant previews and original HTML downloads from a slim hosted viewer header. Private session uploads blocked because display masking is not anonymization. No scoring or evidence changes. [^75]
+- **Temporary share links:** Optional independently deployed Cloudflare Worker/private R2 service, with browser-only dashboard setup, code copying, random upload-key generation, optional CLI package and management beside Discord Sharing. Explicit uploads, an automatically loaded searchable active-link list with original filenames for new local uploads, copying/reopening without re-upload, timed expiry, revocation, compact Open Graph clear/participant previews and original HTML downloads from a slim hosted viewer header. Batch exports can share all included reports in one link with report navigation, individual HTML and original ZIP downloads, and unified expiry/revocation. Batch support requires Worker service v2; existing single links remain compatible. Private session uploads blocked because display masking is not anonymization. No scoring or evidence changes. [^75] [^81]
 - **Gate 1 giant field:** Reuse the Gate 3 halo presentation for the observed 70% and 25% giant waves; zero-HP-confirmed targets receive contributor tags and popovers within their own attempt. Keep all-target damage and existing Gate 3 behavior intact. [^75]
 - **Discord sharing:** Send ZIP-only session, batch, comparison and historical ranking exports through saved webhooks. Optional confirmed-clear and participant summaries honor split and private session selections, with no chart or damage values. Configure and test destinations locally, send from trusted LAN browsers, preserve local downloads on failure and never embed webhook credentials in reports. [^72]
 
-- **Batch export quick selection:** Select saved recordings by inclusive local date range or current Group Run Scheduler rules, including individual overnight run windows. Preview the match count, replace the selection and refine manually in a newest-first list with subtle local-date dividers, with schedule-aware ZIP filenames using group labels and exported run dates, without changing report evidence. [^71]
+- **Batch export quick selection:** Select saved recordings by inclusive local date range or current Group Run Scheduler rules, including individual overnight run windows. Navigate folders in export and deletion pickers, retain selections across folders and review selected recordings. Date/schedule shortcuts preview matching counts within the chosen folder scope, replace the selection and allow manual refinement in a newest-first list with local-date dividers, with schedule-aware ZIP filenames using group labels and exported run dates, without changing report evidence. [^71] [^77]
 
 - **Per-player Time Shift overlay:** Show an optional checkbox only when the current encounter contains recorded Time Shift evidence for that player. Shade the recorded active interval in their scoped Arcana color, show use timestamps separately, and retain the existing Time Shift evidence and scoring contracts. Respect chart filters, encounter bounds and Private names. [^50]
 - **Player music timelines:** Add an optional music timeline above the expanded player skill breakdown in standalone HTML reports. Align recorded Battlefield Overture, Vivace, March Song and Enduring Melody intervals with the scatter chart, dynamically allocating lanes for simultaneous songs and retaining replacement values. Split active music intervals when new metadata is observed during live aggregation or NDJSON reconstruction. Preserve existing Companion v1 condition fields, private display names, and single/bulk export compatibility. [^47]
@@ -150,9 +100,11 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 - **Exporter interaction and Gate 3 halo field:** Persist manually arranged player order across encounter selections (initially descending DPS), allow player reports to be fully minimized and individually restored, and add total-hit/highest-five/lowest-hit hover details from recorded evidence. Encounter All targets shows primary DPS with a subdued boss-only DPS value; boss-only selections retain their existing DPS. Gate 3 adds a collapsible three-phase halo field beneath player reports with zero-HP-confirmed halos, spawn-batch round colors, individual contribution leaderboards, and marker-local tooltips. Exclude positively identified off-phase Shards from Gate 3's all-target view without altering raw Companion evidence. [^29]
 
+- **Incoming damage reports:** Switch between dealt and taken scatter views with player-level HP/mana and attacker/skill breakdowns, recipient colors, filters and zoom. Scope incoming hits by exact source instance or attempt window and preserve recorded timing and legacy precision. [^78]
+- **Player header bars:** Fill each player header proportionally to the leading player’s damage in the selected view, preserving Arcana colors and mixed gradients through reordering/minimizing. [^82]
 - **Self-contained reports:** Added portable HTML reports with damage scatter, boss HP search, Arcana-colored player panels, drag and keyboard reordering, and embedded Companion-compatible data. The separate JSON download control was retired; its data remains in the HTML. [^5]
 - **Target-aware reporting:** Added boss-only and all-target scopes using recorded entity IDs, with separate damage and HP calculations. Gate 1 exports preserve both Vertrag forms’ raw HP histories as well as the continuous logical timeline. Missing historical target details cannot be reconstructed. [^5] [^6]
-- **Skill evidence export:** Added distinct streams for explicit skill uses, damage hits, and typed skill observations (`0x6988`, `0x7926`, `0x9093`, `0x9095`), allowing the Companion to correlate evidence without inventing cast counts. [^4]
+- **Skill evidence export:** Added distinct streams for explicit skill uses (`0x6988`), damage hits, and typed skill observations (legacy `0x7926`, current `0x7936`, `0x9093`, `0x9095`), with restored support-only observations and numeric effect type codes; include Resonant Litany in Harmonic Saint attribution without changing healing or shield rules. [^4] [^76] [^80]
 - **Clearer report controls:** Replaced duplicate encounter entries with an encounter selector and a separate target-scope selector; labeled outcomes **Cleared** or **Attempted**; removed the visible Skill Use Timeline and redundant boss chart checkboxes while retaining the underlying data. [^5]
 - **Encounter compatibility:** Embedded logical boss encounters, phase HP, death/revival evidence, entity provenance, per-encounter Arcana evidence, mixed-color/multi-icon Arcana summaries, and conservative clear evidence without removing older Companion fields. [^5] [^20]
 
@@ -162,7 +114,8 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 - **Bri Leith — Gate 3:** Grouped Shards of Solace using observed HP families and timing near boss thresholds, keeping ambiguous entities outside named wave groups. [^7]
 - **Glenn Bearna:** Separated Unfinished Reverie (`7585`, 100%→10%) from the shared 100%→0% boss encounter comprising Reverie (`7586`, 100%→60%) and The Winter Tyrant (`7587`, 60%→0%). Kept all-boss and individual views. Cailleach (`7575`, 100%→90%) and her entrance barriers belong to the opening encounter; Icicle Sprites belong with minor enemies. [^8]
 - **Crom Bas:** Grouped Irusan (`193364`) with the recorded Glas variant—Completed (`193358`) or Giga (`193359`). Merch Diafol and all colored Disciples are selectable mechanics, excluded from boss HP. [^9]
-- **High-tier dungeon grouping:** Kept Crom Bas Abyss Folamh (`193810`) and Bri Leith Gate 4 Midir the Lost (`7615`) as boss-only, attempt-bounded selections. Grouped known associated enemies by name and approximate run segment under provisional Minor Enemies folders, without asserting HP phases or mechanics. Additional possible boss forms remain unassigned. [^7] [^19]
+- **Crom Bas Abyss:** Use local Barrier, Giga Glas or Folamh evidence to identify runs (including room-only attempts), without overriding Normal/Basic on shared-race evidence alone. Group pre-boss Barrier and Glas once with the first Folamh attempt and subsequent retries within the run; associate Apparitions to their active attempt. Show intermediate enemies separately from minor and boss-only damage, with per-instance contribution, DPS, exact-hit scatter and skill breakdowns in reports. [^83]
+- **Bri Leith — Gate 4:** Keep Midir the Lost (`7615`) boss-only and attempt-bounded; provisionally group known associated enemies without asserting unverified phases or mechanics. [^7] [^19]
 - **Unified dungeon runs:** Combined each Crom Bas or Glenn Bearna run's bosses, opening encounters (where present), and minor enemies into a numbered run folder while retaining individual selections. Run assignment follows recorded entities and timing rather than assuming every similarly named enemy belongs to one attempt. Shared-race Phantasm Wraiths no longer create false Crom Bas combat segments. [^10]
 - **Fahmes Ruin:** Organized independently enterable stages into selectable stage and sequential level views. Each level aggregates its recorded enemies, including overlapping waves, without imposing an invented boss or stage-clear packet. Complete 150-enemy stages retain all five level selections even when delayed spawns defeat the initial timing heuristic. [^18]
 - **Alby Shineseeker:** Organized enemies into five waves, from rats and bats through Cichol's Followers, with individual-wave and complete-run views. The final-wave status reflects the defeat of recorded Followers, not a separate dungeon-clear packet. [^11]
@@ -320,4 +273,18 @@ A concise record of **what changed and why**. Features are grouped by purpose ra
 
 [^75]: [`REPORT-SHARING-SETUP.md`](docs/REPORT-SHARING-SETUP.md), [`tools/report-sharing/`](tools/report-sharing/), [`internal/reportshare/`](internal/reportshare/), [`ReportShareSettings.vue`](front/src/components/ReportShareSettings.vue), [`ReportShareDialog.vue`](front/src/components/ReportShareDialog.vue), [`reportShare.ts`](front/src/utils/reportShare.ts), [`portableReport.ts`](front/src/utils/portableReport.ts), and [`exporter-scopes.test.cjs`](front/tests/exporter-scopes.test.cjs).
 
-[^76]: [Upstream Root50199/Midir combat decoder fix](https://github.com/Root50199/Midir/commit/7d5a8e73e9c848f520939d9f4485980a2451cff6) (MIT, original license retained), [parser regression](packet/combatCompatibility_test.go), [live/saved regression](cmd/dilmeterapi/combat_compatibility_test.go), [Companion handoff](docs/COMPANION-HANDOFF.md).
+[^76]: [Upstream Root50199/Midir combat decoder fix](https://github.com/Root50199/Midir/commit/7d5a8e73e9c848f520939d9f4485980a2451cff6) (MIT, original license retained), [parser regression](packet/combatCompatibility_test.go), [live/saved regression](cmd/dilmeterapi/combat_compatibility_test.go), [skill and export reference](docs/SKILL-AND-EXPORT-REFERENCE.md).
+
+[^77]: Session organization and folder-scoped selection: [`sessionOrganization.ts`](front/src/utils/sessionOrganization.ts), [`SessionPanel.vue`](front/src/components/SessionPanel.vue), [`SessionSelectionBrowser.vue`](front/src/components/SessionSelectionBrowser.vue), [`session-organization.test.cjs`](front/tests/session-organization.test.cjs), [`batch-session-selection.test.cjs`](front/tests/batch-session-selection.test.cjs).
+
+[^78]: Incoming damage evidence and scope: [`DamageTakenBySource.vue`](front/src/components/DamageTakenBySource.vue), [`damageTakenScope.ts`](front/src/utils/damageTakenScope.ts), [`portableReport.ts`](front/src/utils/portableReport.ts), [`aggregator.go`](cmd/dilmeterapi/aggregator.go), [`httpHandlerSession.go`](cmd/dilmeterapi/httpHandlerSession.go), [`damage-taken.test.cjs`](front/tests/damage-taken.test.cjs).
+
+[^79]: [Packet diagnostics](docs/PACKET-DIAGNOSTICS.md), [`internal/packetdiag/`](internal/packetdiag/), [`combatActionPacket.go`](packet/combatActionPacket.go), [`combatActionDiagnostics_test.go`](packet/combatActionDiagnostics_test.go), [`packet-diagnostics.test.cjs`](front/tests/packet-diagnostics.test.cjs).
+
+[^80]: Harmonic Saint skill evidence: [`talents.json`](cmd/dilmeterapi/static_data/talents.json), [`arcanaEncounter.ts`](front/src/utils/arcanaEncounter.ts), [`arcana-scopes.test.cjs`](front/tests/arcana-scopes.test.cjs).
+
+[^81]: Batch sharing: [`reportShare.ts`](front/src/utils/reportShare.ts), [`worker.mjs`](tools/report-sharing/worker.mjs), [`worker.test.mjs`](tools/report-sharing/worker.test.mjs), [`report-share-batch.test.cjs`](front/tests/report-share-batch.test.cjs), [setup guide](docs/REPORT-SHARING-SETUP.md).
+
+[^82]: Player headers: [`portableReport.ts`](front/src/utils/portableReport.ts) and [`exporter-scopes.test.cjs`](front/tests/exporter-scopes.test.cjs).
+
+[^83]: Abyss runs and supplemental enemy reports: [`abyssEncounter.ts`](front/src/utils/abyssEncounter.ts), [`targetGrouping.ts`](front/src/utils/targetGrouping.ts), [`reportEncounters.ts`](front/src/utils/reportEncounters.ts), [`portableReport.ts`](front/src/utils/portableReport.ts), [`abyss-grouping.test.cjs`](front/tests/abyss-grouping.test.cjs).

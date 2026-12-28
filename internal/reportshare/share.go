@@ -1,4 +1,4 @@
-// Package reportshare proxies explicit HTML uploads to a user's dedicated Worker.
+// Package reportshare proxies explicit HTML or ZIP uploads to a user's dedicated Worker.
 package reportshare
 
 import (
@@ -208,7 +208,7 @@ func (s *service) serve(w http.ResponseWriter, r *http.Request) {
 	var endpoint string
 	var body io.Reader
 	switch {
-	case path == "test" && r.Method == "GET" && host:
+	case path == "test" && r.Method == "GET" && (host || c.LAN):
 		endpoint = "/api/status"
 	case path == "reports" && r.Method == "GET" && host:
 		endpoint = "/api/reports"
@@ -240,7 +240,15 @@ func (s *service) serve(w http.ResponseWriter, r *http.Request) {
 	req.Header.Set("Authorization", "Bearer "+c.Key)
 	if body != nil {
 		req.ContentLength = r.ContentLength
-		req.Header.Set("Content-Type", "text/html; charset=utf-8")
+		contentType := r.Header.Get("Content-Type")
+		if contentType == "" {
+			contentType = "text/html; charset=utf-8"
+		}
+		if contentType != "application/zip" && contentType != "text/html; charset=utf-8" {
+			fail(w, 415, "Expected HTML report or session ZIP.")
+			return
+		}
+		req.Header.Set("Content-Type", contentType)
 		for _, k := range []string{"X-Report-Days", "X-Report-Title", "X-Report-Description", "X-Report-Filename"} {
 			v := r.Header.Get(k)
 			if len(v) > 6000 {

@@ -80,27 +80,30 @@
         <v-divider></v-divider>
         <div class="px-3 py-2">
           <div class="d-flex align-center ga-1">
-            <v-btn icon="mdi-arrow-up" size="x-small" variant="text" title="Parent folder" aria-label="Parent folder" :disabled="allFolders || !currentFolder" @click="goParent" />
-            <v-btn icon="mdi-home-outline" size="x-small" variant="text" title="Root folder" aria-label="Root folder" @click="navigateFolder('')" />
+            <v-btn icon="mdi-arrow-up" size="x-small" variant="text" title="Parent folder (drop a session here to move it up)" aria-label="Parent folder" :disabled="allFolders || !currentFolder" @click="goParent" :class="{'session-drop-active':dragHover===parentFolder && !!dragSessionId && !!currentFolder && !allFolders}" @dragover="dragOverFolder($event,parentFolder)" @dragleave="leaveFolder($event,parentFolder)" @drop="dropOnFolder($event,parentFolder)" />
+            <v-btn icon="mdi-home-outline" size="x-small" variant="text" title="Root folder (drop a session here to move it out of folders)" aria-label="Root folder" @click="navigateFolder('')" :class="{'session-drop-active':dragHover==='' && !!dragSessionId}" @dragover="dragOverFolder($event,'')" @dragleave="leaveFolder($event,'')" @drop="dropOnFolder($event,'')" />
             <v-spacer />
-            <v-btn icon="mdi-folder-plus-outline" size="x-small" variant="text" title="New folder" aria-label="New folder" :disabled="organizationBlocked" @click="openNewFolder" />
+            <v-btn icon="mdi-folder-plus-outline" size="x-small" variant="text" title="New folder" aria-label="New folder" :disabled="organizationBlocked" @click="openNewFolder()" />
             <v-btn icon="mdi-folder-move-outline" size="x-small" variant="text" title="Move sessions" aria-label="Move sessions" :disabled="organizationBlocked" @click="openMoveSessions()" />
             <v-btn :color="allFolders ? 'primary' : undefined" icon="mdi-format-list-bulleted" size="x-small" variant="text" title="All sessions" aria-label="All sessions" @click="showAllSessions" />
           </div>
           <div class="folder-breadcrumb d-flex flex-wrap align-center ga-1 text-caption" aria-label="Current folder">
             <span v-if="allFolders" class="font-weight-bold">All sessions</span>
             <template v-else>
-              <button type="button" class="folder-crumb" @click="navigateFolder('')">Sessions</button>
+              <button type="button" class="folder-crumb" @click="navigateFolder('')" :class="{'session-drop-active':dragHover==='' && !!dragSessionId}" @dragover="dragOverFolder($event,'')" @dragleave="leaveFolder($event,'')" @drop="dropOnFolder($event,'')">Sessions</button>
               <template v-for="f in currentPath" :key="f.id">
-                <v-icon size="12">mdi-chevron-right</v-icon><button type="button" class="folder-crumb text-truncate" :title="f.name" @click="navigateFolder(f.id)">{{ f.name }}</button>
+                <v-icon size="12">mdi-chevron-right</v-icon><button type="button" class="folder-crumb text-truncate" :title="f.name" @click="navigateFolder(f.id)" :class="{'session-drop-active':dragHover===f.id}" @dragover="dragOverFolder($event,f.id)" @dragleave="leaveFolder($event,f.id)" @drop="dropOnFolder($event,f.id)">{{ f.name }}</button>
               </template>
             </template>
           </div>
           <div v-if="organizationError" role="alert" class="text-caption text-warning">{{ organizationError }}</div>
-          <div v-if="!allFolders && visibleFolders.length" class="session-folder-list">
-            <div v-for="f in visibleFolders" :key="f.id" class="d-flex align-center ga-1 folder-row">
-              <button type="button" class="folder-open d-flex align-center ga-2 flex-grow-1" :title="f.name" @click="navigateFolder(f.id)">
-                <v-icon color="amber-lighten-2" size="20">mdi-folder</v-icon><span class="text-truncate">{{ f.name }}</span>
+          <button v-if="visibleFolders.length" type="button" class="folder-section-toggle" :aria-expanded="!foldersCollapsed" aria-controls="saved-folder-list" @click="toggleFolders">
+            <v-icon size="17">{{ foldersCollapsed ? 'mdi-chevron-right' : 'mdi-chevron-down' }}</v-icon><span>Folders ({{visibleFolders.length}})</span>
+          </button>
+          <div id="saved-folder-list" v-show="!foldersCollapsed" class="session-folder-list">
+            <div v-for="f in visibleFolders" :key="f.id" class="d-flex align-center ga-1 folder-row" :class="{'session-drop-active':dragHover===f.id}" @dragover="dragOverFolder($event,f.id)" @dragleave="leaveFolder($event,f.id)" @drop="dropOnFolder($event,f.id)">
+              <button type="button" class="folder-open d-flex align-center ga-2 flex-grow-1" :title="folderDisplayName(f)" @click="navigateFolder(f.id)">
+                <v-icon color="amber-lighten-2" size="20">mdi-folder</v-icon><span class="text-truncate">{{ folderDisplayName(f) }}</span>
                 <span class="text-caption text-medium-emphasis ml-auto" title="Total saved sessions in folder and subfolders">{{ folderCounts.get(f.id) || 0 }}</span>
               </button>
               <v-menu location="bottom end">
@@ -113,7 +116,11 @@
               </v-menu>
             </div>
           </div>
-          <div class="text-caption text-medium-emphasis">{{ filteredSessions.length }} saved sessions<span v-if="(searchQuery || activeFilterCount) && !allFolders"> · including subfolders</span></div>
+          <div v-if="dragSessionId" class="text-caption text-primary">Drop on a folder, breadcrumb, or root.</div>
+          <div class="d-flex align-center flex-wrap ga-1">
+            <span class="text-caption text-medium-emphasis">{{ filteredSessions.length }} saved sessions</span><v-spacer/>
+            <v-checkbox v-if="!allFolders" v-model="includeSubfolders" label="Include subfolders" density="compact" hide-details class="folder-recursive" />
+          </div>
         </div>
         <v-divider />
         <div v-if="pendingSessionSave" class="px-3 py-3" role="status" aria-live="polite">
@@ -133,7 +140,7 @@
           <v-list v-else density="compact" nav class="fill-height pa-0 overflow-hidden">
             <v-virtual-scroll
               :items="filteredSessions"
-              :item-height="allFolders || searchQuery || activeFilterCount ? 135 : 115"
+              :item-height="allFolders || includeSubfolders ? 135 : 115"
               height="100%"
             >
               <template v-slot="{ item }">
@@ -141,9 +148,10 @@
                   :key="item.id"
                   :active="activeSessionId === item.id"
                   @click="selectSession(item.id)"
+                  :draggable="!organizationBlocked" @dragstart="startSessionDrag($event,item)" @dragend="endSessionDrag"
                   class="session-item py-2 align-start"
                   :class="{ 'can-migrate': !item.summary && item.id !== 'live' }"
-                  :style="{height: allFolders || searchQuery || activeFilterCount ? '135px' : '115px'}"
+                  :style="{height: allFolders || includeSubfolders ? '135px' : '115px'}"
                 >
                   <div class="d-flex flex-column w-100 justify-start">
                     <!-- Top Row: Name | Datetime -->
@@ -161,7 +169,7 @@
                       </div>
                     </div>
                     
-                    <div v-if="(allFolders || searchQuery || activeFilterCount) && sessionLocation(item)" class="text-caption text-medium-emphasis text-truncate mb-1" :title="sessionLocation(item)"><v-icon size="12">mdi-folder-outline</v-icon> {{ sessionLocation(item) }}</div>
+                    <div v-if="(allFolders || includeSubfolders) && sessionLocation(item)" class="text-caption text-medium-emphasis text-truncate mb-1" :title="sessionLocation(item)"><v-icon size="12">mdi-folder-outline</v-icon> {{ sessionLocation(item) }}</div>
                     <!-- Middle Row: Players & Enemies -->
                     <div v-if="item.summary" class="d-flex" style="gap: 16px;">
                       <!-- Players Column -->
@@ -289,6 +297,7 @@
     <v-card-title>Batch Export Sessions</v-card-title>
     <v-card-text>
       <p class="text-body-2 mb-3">Choose saved sessions to export in one ZIP. Each HTML report can be opened independently or imported directly from the ZIP into Companion. The currently loaded session will not change.</p>
+      <SessionSelectionBrowser v-model="batchDialog.ids" v-model:scope="batchFolderScope" :sessions="batchInventory" :organization="organization" :disabled="batchDialog.running || batchLoading" />
       <v-sheet rounded="lg" border class="pa-3 mb-3">
         <div class="d-flex align-center justify-space-between mb-2">
           <span class="text-subtitle-2">Quick selection</span>
@@ -312,21 +321,9 @@
         <p v-if="batchFilterError && (batchFilter.from || batchFilter.through)" class="text-caption text-error mt-2" role="alert">{{ batchFilterError }}</p>
         <div class="d-flex align-center flex-wrap ga-2 mt-3">
           <v-btn color="primary" variant="tonal" size="small" :disabled="batchDialog.running || batchLoading || !batchInventoryCurrent || !batchMatch.ids.length" @click="applyBatchSelection">Select {{ batchMatch.ids.length }} matching</v-btn>
-          <span class="text-caption text-medium-emphasis">Replaces selection; adjust below.</span>
+          <span class="text-caption text-medium-emphasis">Matches in the folder scope above; replaces the entire selection.</span>
         </div>
       </v-sheet>
-      <v-autocomplete v-model="batchDialog.ids" v-model:search="batchSearch" :disabled="batchDialog.running || batchLoading" label="Sessions (search or adjust selection)" :items="batchExportChoices" :custom-filter="batchChoiceMatchesSearch" :filter-keys="['title']" item-title="title" item-value="value" multiple clearable density="comfortable">
-        <template #selection="{ index }"><span v-if="index === 0">{{ batchDialog.ids.length }} selected</span></template>
-        <template #item="{ props, index }">
-          <v-list-item v-bind="props" role="option">
-            <template #prepend="{ isSelected }"><v-checkbox-btn :model-value="isSelected" :ripple="false" tabindex="-1" aria-hidden="true" /></template>
-            <template #title>
-              <span v-if="batchDateDivider(props.value,index)" class="batch-date-divider" aria-hidden="true"><span>{{ batchDateDivider(props.value,index) }}</span></span>
-              <span>{{ props.title }}</span>
-            </template>
-          </v-list-item>
-        </template>
-      </v-autocomplete>
       <div class="d-flex flex-wrap align-center ga-4">
         <v-checkbox :model-value="batchDialog.split" :disabled="batchDialog.running || !batchDialog.ids.length" label="Split Report" density="compact" hide-details @update:model-value="toggleReportOption('batch','split',$event)"></v-checkbox>
         <v-checkbox :model-value="batchDialog.privacy" :disabled="batchDialog.running || !batchDialog.ids.length" label="Private" density="compact" hide-details @update:model-value="toggleReportOption('batch','privacy',$event)"></v-checkbox>
@@ -339,7 +336,7 @@
       <v-progress-linear v-if="batchDialog.running" indeterminate class="mt-2"></v-progress-linear>
       <p v-if="batchDialog.progress" class="text-caption">{{ batchDialog.progress }}</p>
     </v-card-text>
-    <v-card-actions><v-spacer/><v-btn variant="text" :disabled="batchDialog.running" @click="batchDialog.visible=false">Cancel</v-btn><v-btn variant="tonal" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading" @click="saveBatchExport(true)">Share to Discord</v-btn><v-btn color="primary" :loading="batchDialog.running" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading" @click="saveBatchExport()">Download ZIP</v-btn></v-card-actions>
+    <v-card-actions><v-spacer/><v-btn variant="text" :disabled="batchDialog.running" @click="batchDialog.visible=false">Cancel</v-btn><v-btn variant="tonal" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading" @click="saveBatchExport(true)">Share to Discord</v-btn><v-btn variant="tonal" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading || batchDialog.privacy" title="Public report links are unavailable for Private exports" @click="saveBatchExport(false,true)">Create Share Link</v-btn><v-btn color="primary" :loading="batchDialog.running" :disabled="!batchDialog.ids.length || batchDialog.running || batchLoading" @click="saveBatchExport()">Download ZIP</v-btn></v-card-actions>
   </v-card></v-dialog>
   <v-dialog v-model="playerSelection.visible" persistent max-width="520px"><v-card>
     <v-card-title>{{ playerSelection.kind === 'split' ? 'Split Report' : 'Private' }}</v-card-title>
@@ -356,10 +353,10 @@
     </v-card-text>
     <v-card-actions><v-spacer/><v-btn variant="text" @click="playerSelection.visible=false">Cancel</v-btn><v-btn color="primary" :disabled="playerSelection.loading || !!playerSelection.error || (!playerSelection.selected.length && !(playerSelection.kind==='privacy' && playerSelection.all))" @click="confirmPlayerSelection">Confirm</v-btn></v-card-actions>
   </v-card></v-dialog>
-  <v-dialog v-model="batchDelete.visible" max-width="600px"><v-card>
+  <v-dialog v-model="batchDelete.visible" :persistent="batchDelete.running" max-width="600px"><v-card>
     <v-card-title>Batch Delete Saved Sessions</v-card-title>
     <v-card-text>
-      <v-select v-model="batchDelete.ids" label="Select sessions to delete" :items="batchChoices" item-title="title" item-value="value" multiple chips closable-chips density="comfortable"></v-select>
+      <SessionSelectionBrowser v-model="batchDelete.ids" v-model:scope="deleteFolderScope" :sessions="sessions" :organization="organization" :disabled="batchDelete.running" />
       <p class="text-body-2">Permanently delete {{ batchDelete.ids.length }} saved session(s), including matching packet captures? This cannot be undone.</p>
       <p v-if="batchDelete.progress" class="text-caption">{{ batchDelete.progress }}</p>
     </v-card-text>
@@ -417,12 +414,13 @@ import { sessions, activeSessionId, isNavDrawerOpen, pendingSessionSave, fightSu
 import { Session } from "@/types";
 import { EntityState, ActiveCondition } from "@/protocols";
 import { computed } from "vue";
+import SessionSelectionBrowser from "./SessionSelectionBrowser.vue";
 import { skillNameMap, selectedTargetId, sessionNamePreferences } from "@/store";
-import { batchScheduleChoices, selectBatchSessions, buildBatchSessionChoices, batchChoiceMatchesSearch, batchChoiceDateDivider, captureBatchNaming, type ScheduledBatchNaming, type BatchSelectionFilter } from "@/utils/batchSessionSelection";
+import { batchScheduleChoices, selectBatchSessions, captureBatchNaming, type ScheduledBatchNaming, type BatchSelectionFilter } from "@/utils/batchSessionSelection";
 import { v4 as uuidv4 } from 'uuid';
-import { SESSION_ORGANIZATION_KEY, emptyOrganization, decodeOrganization, folderPath, folderLabel, childFolders, withinFolder, sessionFolder, createFolder, editFolder, removeFolder, moveSessions, renameMembership, isPastSession, CONTENT_CHOICES, partyCount, emptySessionFilters, filterCount, browseSessions, type SessionOrganization, type SessionFolder } from "@/utils/sessionOrganization";
+import { SESSION_ORGANIZATION_KEY, SESSION_FOLDER_COLLAPSED_KEY, folderScope, folderScopedSessions, moveDraggedSession, emptyOrganization, decodeOrganization, folderPath, folderLabel, childFolders, withinFolder, sessionFolder, createFolder, editFolder, removeFolder, moveSessions, renameMembership, isPastSession, CONTENT_CHOICES, partyCount, emptySessionFilters, filterCount, browseSessions, type SessionOrganization, type SessionFolder } from "@/utils/sessionOrganization";
 import { eligibleReportPlayers, playerNameKey, resolveReportSelection } from "@/utils/reportPlayers";
-import { openReportLink } from "@/utils/reportShare";
+import { openReportLink, openBatchReportLink } from "@/utils/reportShare";
 import { shareReportFile, openDiscordShare } from "@/utils/discordShare";
 import { sessionShareEvidence, sessionShareSummary, type SessionShareEvidence } from "@/utils/discordSummary";
 import { exportPortableReport, buildPortableReportHTML } from "@/utils/portableReport";
@@ -432,6 +430,7 @@ import { getReportNaming, reportDownloadName, batchReportDownloadName, type Repo
 
 export default defineComponent({
   name: "SessionPanel",
+  components: {SessionSelectionBrowser},
   setup() {
     const appEvent = inject("appEvent");
 
@@ -451,11 +450,41 @@ export default defineComponent({
       catch {throw new Error('Unable to save folders. Local storage may be full or disabled.');}
       organization.value=next;organizationError.value='';
     };
-    const currentFolder=ref(''), allFolders=ref(false);
+    const currentFolder=ref(''), allFolders=ref(false), includeSubfolders=ref(false);
+    const foldersCollapsed=ref(false);
+    try {foldersCollapsed.value=localStorage.getItem(SESSION_FOLDER_COLLAPSED_KEY)==='1';} catch { /* optional presentation preference */ }
+    const toggleFolders=()=>{foldersCollapsed.value=!foldersCollapsed.value;try{localStorage.setItem(SESSION_FOLDER_COLLAPSED_KEY,foldersCollapsed.value?'1':'0');}catch{/* folder data remains unchanged */}};
+    const dragSessionId=ref(''),dragHover=ref<string|null>(null);
+    const endSessionDrag=()=>{dragSessionId.value='';dragHover.value=null;};
+    const startSessionDrag=(event:DragEvent,session:Session)=>{
+      if(organizationBlocked.value||!isPastSession(session)||!event.dataTransfer){event.preventDefault();return;}
+      dragSessionId.value=session.id;dragHover.value=null;
+      event.dataTransfer.effectAllowed='move';
+      event.dataTransfer.clearData?.();
+      // No file path or personal data is exposed to another drop destination.
+      event.dataTransfer.setData('application/x-midir-session','move');
+    };
+    const dragOverFolder=(event:DragEvent,id:string)=>{
+      if(!dragSessionId.value||organizationBlocked.value)return;
+      event.preventDefault();event.stopPropagation();dragHover.value=id;if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+    };
+    const leaveFolder=(event:DragEvent,id:string)=>{
+      if(event.relatedTarget && event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement)?.contains(event.relatedTarget))return;
+      if(dragHover.value===id)dragHover.value=null;
+    };
+    const dropOnFolder=(event:DragEvent,id:string)=>{
+      if(!dragSessionId.value)return;
+      event.preventDefault();event.stopPropagation();
+      const dragged=dragSessionId.value;endSessionDrag();
+      try {const next=moveDraggedSession(organization.value,sessions.value,dragged,id);if(next!==organization.value)commitOrganization(next);}
+      catch(error){organizationError.value=error instanceof Error?error.message:'Could not move recording.';}
+    };
     const currentPath=computed(()=>folderPath(organization.value,currentFolder.value));
-    const visibleFolders=computed(()=>childFolders(organization.value,currentFolder.value));
+    const folderDisplayName=(f:SessionFolder)=>allFolders.value?folderLabel(organization.value,f.id):f.name;
+    const visibleFolders=computed(()=>allFolders.value?[...organization.value.folders].sort((a,b)=>folderDisplayName(a).localeCompare(folderDisplayName(b))):childFolders(organization.value,currentFolder.value));
     const navigateFolder=(id:string)=>{currentFolder.value=id;allFolders.value=false;};
-    const goParent=()=>navigateFolder(currentPath.value.at(-1)?.parentId||'');
+    const parentFolder=computed(()=>currentPath.value.at(-1)?.parentId||'');
+    const goParent=()=>navigateFolder(parentFolder.value);
     const showAllSessions=()=>{allFolders.value=true;};
     const sessionLocation=(s:Session)=>{const id=sessionFolder(organization.value,s);return id?folderLabel(organization.value,id):'';};
     const filtersOpen=ref(false),sessionFilters=reactive(emptySessionFilters());
@@ -465,7 +494,7 @@ export default defineComponent({
     const partyChoices=computed(()=>[...new Set(sessions.value.filter(isPastSession).map(partyCount).filter((n):n is number=>n!==null))].sort((a,b)=>a-b).map(n=>({value:String(n),title:n===1?'1 (Solo)':n+' players'})).concat({value:'unknown',title:'Unknown count'}));
     const scheduleChoices=computed(()=>[{value:'scheduled',title:'Any enabled schedule'},...batchScheduleChoices(sessionNamePreferences.value).filter(c=>c.value!==''),{value:'unscheduled',title:'Outside enabled schedules'},{value:'unknown',title:'Unknown recording time'}]);
     watch(scheduleChoices,choices=>{sessionFilters.schedule=sessionFilters.schedule.filter(id=>choices.some(c=>c.value===id));});
-    const filteredSessions=computed(()=>browseSessions(sessions.value,organization.value,currentFolder.value,allFolders.value,searchQuery.value||'',sessionFilters,sessionNamePreferences.value));
+    const filteredSessions=computed(()=>browseSessions(sessions.value,organization.value,currentFolder.value,allFolders.value,searchQuery.value||'',sessionFilters,sessionNamePreferences.value,includeSubfolders.value));
     const folderCounts=computed(()=>{
       const counts=new Map<string,number>();
       for(const s of sessions.value.filter(isPastSession))for(const f of folderPath(organization.value,sessionFolder(organization.value,s)))counts.set(f.id,(counts.get(f.id)||0)+1);
@@ -538,7 +567,6 @@ export default defineComponent({
       }catch(e){alert(e instanceof Error?e.message:'Unable to export report.');}finally{exportDialog.running=false;}
     };
     const batchDialog = reactive({ visible:false, ids:[] as string[], running:false, progress:'', ...freshOptions() });
-    const batchChoices = computed(() => sessions.value.filter(s=>s.id !== 'live').map(s=>({title:s.name + ' ('+new Date(s.startTime*1000).toLocaleString()+')',value:s.id})));
     // A fresh metadata-only inventory per dialog. Never scan full combat data
     // for selection, and do not silently claim a stale drawer is complete.
     const batchInventory = ref<Session[]>([]);
@@ -546,21 +574,17 @@ export default defineComponent({
     const batchFilter = reactive<BatchSelectionFilter>({kind:'dates',from:'',through:'',group:'',occurrence:''});
     let batchInventoryRequest = 0;
     let batchNaming: ScheduledBatchNaming | undefined;
-    const batchSearch = ref('');
-    const batchExportChoices = computed(() => buildBatchSessionChoices(batchInventory.value));
-    const batchVisibleChoices = computed(() => batchSearch.value ? batchExportChoices.value.filter(c=>batchChoiceMatchesSearch(c.title,batchSearch.value)>=0) : batchExportChoices.value);
-    // Vuetify exposes item-slot values as unknown; only saved string IDs are valid.
-    const batchDateDivider = (value:unknown,index:number): string =>
-      typeof value === 'string' ? batchChoiceDateDivider(batchExportChoices.value,batchVisibleChoices.value,value,index) : '';
+    const batchFolderScope=ref(folderScope());
+    const batchScopedInventory=computed(()=>folderScopedSessions(batchInventory.value,organization.value,batchFolderScope.value));
     const batchGroups = computed(() => batchScheduleChoices(sessionNamePreferences.value));
     const batchResult = computed(() => {
-      try { return { ...selectBatchSessions(batchInventory.value,sessionNamePreferences.value,batchFilter), error:'' }; }
+      try { return { ...selectBatchSessions(batchScopedInventory.value,sessionNamePreferences.value,batchFilter), error:'' }; }
       catch(error) { return {ids:[] as string[],occurrences:[],error:error instanceof Error?error.message:'Invalid dates.'}; }
     });
     const batchMatch = computed(()=>batchResult.value);
     const batchFilterError = computed(()=>batchResult.value.error);
     const batchOccurrences = computed(()=>[{value:'',title:'All matching run windows'},...batchResult.value.occurrences.map(o=>({value:o.value,title:`${o.title} (${o.count})`}))]);
-    watch(()=>[batchFilter.kind,batchFilter.from,batchFilter.through,batchFilter.group],()=>{batchFilter.occurrence='';},{flush:'sync'});
+    watch(()=>[batchFilter.kind,batchFilter.from,batchFilter.through,batchFilter.group,batchFolderScope.value.folderId,batchFolderScope.value.all,batchFolderScope.value.recursive],()=>{batchFilter.occurrence='';},{flush:'sync'});
     watch(batchGroups, groups=>{if(!groups.some(g=>g.value===batchFilter.group))batchFilter.group='';});
     watch(batchOccurrences, choices=>{if(!choices.some(c=>c.value===batchFilter.occurrence))batchFilter.occurrence='';});
     const refreshBatchInventory = async () => {
@@ -592,7 +616,7 @@ export default defineComponent({
       if(ids.length!==batchDialog.ids.length || ids.some(id=>!batchDialog.ids.includes(id)))batchDialog.ids=[...ids];
     };
     const openBatchExport = () => {
-      batchNaming=undefined;batchDialog.ids=[];batchDialog.progress='';batchSearch.value='';Object.assign(batchDialog,freshOptions());
+      batchNaming=undefined;batchDialog.ids=[];batchDialog.progress='';batchFolderScope.value=folderScope(currentFolder.value,allFolders.value,includeSubfolders.value);Object.assign(batchDialog,freshOptions());
       batchInventory.value=sessions.value.slice();batchDialog.visible=true;void refreshBatchInventory();
     };
     type DialogKind = 'single' | 'batch';
@@ -644,7 +668,7 @@ export default defineComponent({
       }
       playerSelection.visible=false;
     };
-    const saveBatchExport = async (share = false) => {
+    const saveBatchExport = async (share = false, link = false) => {
       if (batchDialog.running || batchLoading.value || !batchDialog.ids.length) return;
       batchDialog.running=true; batchDialog.progress='';
       const skipped: string[]=[]; const reports: (BundleReport & {sourceId:string; naming:ReportNaming})[]=[];
@@ -654,14 +678,15 @@ export default defineComponent({
       const nameMap:Record<number,string>={};
       for(const [id,value] of Object.entries(skillNameMap.value)) nameMap[Number(id)]=value.name;
       try {
+        if(link&&privacy)throw new Error('Private reports cannot be hosted; embedded evidence may identify players.');
         for(const id of ids) {
           const session=batchInventory.value.find(s=>s.id===id);
           if(!session) {skipped.push(id+': missing session');continue;}
           batchDialog.progress=`Generating ${reports.length + skipped.length + 1} of ${ids.length}: ${session.name}`;
           try {
-            const summary=share?await getSessionSummary(id,true):await getSessionSummary(id);
+            const summary=(share||link)?await getSessionSummary(id,true):await getSessionSummary(id);
             const {scope,privateIds}=resolveReportSelection(summary,split,included,privacy,privateAll,privateNames);
-            const evidence=share?sessionShareEvidence(summary,scope,privateIds,'',privacy&&privateAll,privacy?privateNames:[]):undefined;
+            const evidence=(share||link)?sessionShareEvidence(summary,scope,privateIds,'',privacy&&privateAll,privacy?privateNames:[]):undefined;
             reports.push({...prepareBundleReport(summary,session.name,id,scope,nameMap,privateIds,privacy),sourceId:id,naming:getReportNaming(summary,'',session.startTime)});
             if(evidence)shareEvidence.push(evidence);
           }catch(error){skipped.push(`${session.name}: ${error instanceof Error?error.message:'cannot read saved session'}`);}
@@ -670,15 +695,17 @@ export default defineComponent({
         batchDialog.progress='Packaging and validating bundle…';
         const {blob}=await makeSessionBundle(reports);
         const filename=batchReportDownloadName(reports.map(r=>({id:r.sourceId,naming:r.naming})),scheduledNaming);
-        if(share)openDiscordShare({blob,filename:privacy?reportDownloadName(reports.map(r=>r.naming),'zip'):filename,summary:sessionShareSummary(shareEvidence,!!scheduledNaming)});
+        if(link)openBatchReportLink(filename,blob,sessionShareSummary(shareEvidence,!!scheduledNaming),reports.length);
+        else if(share)openDiscordShare({blob,filename:privacy?reportDownloadName(reports.map(r=>r.naming),'zip'):filename,summary:sessionShareSummary(shareEvidence,!!scheduledNaming)});
         else {const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
         batchDialog.visible=false;
-        if(skipped.length)alert(`${reports.length} reports exported; ${skipped.length} skipped:\n${skipped.join('\n')}`);
+        if(skipped.length)alert(`${reports.length} reports prepared; ${skipped.length} skipped:\n${skipped.join('\n')}`);
       } catch(error) {alert(error instanceof Error?error.message:'Batch export failed');}
       finally{batchDialog.running=false;batchDialog.progress='';}
     };
     const batchDelete = reactive({visible:false, ids:[] as string[], running:false, progress:''});
-    const openBatchDelete = () => {batchDelete.ids=[];batchDelete.progress='';batchDelete.visible=true;};
+    const deleteFolderScope=ref(folderScope());
+    const openBatchDelete = () => {batchDelete.ids=[];batchDelete.progress='';deleteFolderScope.value=folderScope(currentFolder.value,allFolders.value,includeSubfolders.value);batchDelete.visible=true;};
     const showFile = async (session:Session) => {
       try {await revealSessionFile(session.id);} catch(e) {alert(e instanceof Error?e.message:'Unable to locate saved file.');}
     };
@@ -968,10 +995,11 @@ export default defineComponent({
       sessions, catalogLoading, catalogMessage, fetchSessions,
       pendingSessionSave,
       selectedTargetId,
-      exportDialog, openExport, saveExport, batchDialog, batchChoices, batchExportChoices, batchSearch, batchChoiceMatchesSearch, batchDateDivider, batchFilter, batchGroups, batchOccurrences, batchMatch, batchFilterError, batchLoading, batchInventoryCurrent, batchInventoryMessage, refreshBatchInventory, applyBatchSelection, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,
+      exportDialog, openExport, saveExport, batchDialog, batchFolderScope, batchInventory, batchFilter, batchGroups, batchOccurrences, batchMatch, batchFilterError, batchLoading, batchInventoryCurrent, batchInventoryMessage, refreshBatchInventory, applyBatchSelection, openBatchExport, saveBatchExport, playerSelection, openPlayerSelection, toggleReportOption, confirmPlayerSelection,
       searchQuery,
-      batchDelete, openBatchDelete, confirmBatchDelete, showFile,
-      filteredSessions, currentFolder, allFolders, currentPath, visibleFolders, navigateFolder, goParent, showAllSessions,
+      batchDelete, deleteFolderScope, openBatchDelete, confirmBatchDelete, showFile,
+      filteredSessions, organization, currentFolder, allFolders, includeSubfolders, foldersCollapsed, toggleFolders, currentPath, parentFolder, visibleFolders, folderDisplayName, navigateFolder, goParent, showAllSessions,
+      dragSessionId, dragHover, startSessionDrag, endSessionDrag, dragOverFolder, leaveFolder, dropOnFolder,
       folderCounts, sessionLocation, organizationBlocked, organizationError, filtersOpen, sessionFilters, clearFilters, activeFilterCount, contentChoices, partyChoices, scheduleChoices,
       folderDialog, folderDestinations, allFolderDestinations, openNewFolder, openEditFolder, saveFolder, removeFolderDialog, openRemoveFolder, confirmRemoveFolder,
       moveDialog, moveChoices, openMoveSessions, selectVisibleForMove, confirmMoveSessions,
@@ -1009,26 +1037,12 @@ export default defineComponent({
 .folder-open { min-width: 0; text-align: left; padding: 6px 3px; }
 .folder-open .text-truncate { min-width: 0; }
 
-.batch-date-divider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 0 6px;
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 1.35;
-  color: rgba(var(--v-theme-on-surface), 0.66);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.batch-date-divider::before,
-.batch-date-divider::after {
-  content: "";
-  flex: 1;
-  min-width: 0;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.18);
-}
-
+.folder-section-toggle { display:flex; align-items:center; gap:5px; width:100%; padding:4px 2px; text-align:left; font-size:12px; color:inherit; }
+.folder-section-toggle:hover { background:rgba(var(--v-theme-on-surface),.06); }
+.folder-recursive { flex:0 0 auto; }
+.folder-recursive :deep(.v-label) {font-size:11px}
+.folder-recursive :deep(.v-selection-control) {min-height:28px}
+.session-drop-active { outline:2px solid rgb(var(--v-theme-primary)); outline-offset:-2px; background:rgba(var(--v-theme-primary),.2)!important; }
 .modern-drawer {
   background: rgba(23, 27, 36, 0.75) !important;
   backdrop-filter: blur(16px);

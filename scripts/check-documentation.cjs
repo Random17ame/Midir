@@ -9,7 +9,7 @@ const required = [
   'docs/SKILL-AND-EXPORT-REFERENCE.md', 'docs/DATABASE-REFERENCE.md',
   'docs/ICON-ATLAS.md', 'docs/SESSION-BUNDLE-SPEC.md',
   'docs/SESSION-BUNDLE-VERIFICATION.md', 'docs/SESSION-BUNDLE-MANIFEST.schema.json',
-  'docs/COMPANION-HANDOFF.md', 'docs/README-macOS.md',
+  'docs/PACKET-DIAGNOSTICS.md', 'docs/REPORT-SHARING-SETUP.md', 'docs/README-macOS.md',
   'docs/reference/COMPANION-ICON-ATLAS-HANDOFF.md',
 ];
 for (const file of required) assert(fs.statSync(path.join(root, file)).isFile(), `Missing ${file}`);
@@ -23,6 +23,7 @@ function* walk(dir) {
 const relative = full => path.relative(root, full).split(path.sep).join('/');
 const documents = [...walk(root)].filter(full => /\.(md|markdown|mdown|rst|adoc|asciidoc)$/i.test(full));
 const errors = [];
+if (fs.existsSync(path.join(root, 'docs/COMPANION-HANDOFF.md'))) errors.push('Consumer handoff belongs outside the parser documentation');
 let links = 0;
 for (const full of documents) {
   const file = relative(full);
@@ -52,5 +53,11 @@ const refs = [...changelog.matchAll(/^\[\^(\d+)\]:/gm)].map(m => m[1]);
 const used = [...changelog.matchAll(/\[\^(\d+)\](?!:)/g)].map(m => m[1]);
 assert.equal(new Set(refs).size, refs.length, 'Duplicate changelog source note');
 for (const ref of used) if (!refs.includes(ref)) errors.push(`Missing changelog source note ${ref}`);
+for (const ref of refs) if (!used.includes(ref)) errors.push(`Unused changelog source note ${ref}`);
+const features = changelog.split(/^## Source references\s*$/m)[0];
+for (const line of features.split('\n')) {
+  if (/^## .*\(\d+\.[a-z]\)\s*$/i.test(line)) errors.push(`Release checkpoint heading in cumulative changelog: ${line}`);
+  if (/^- \*\*/.test(line) && !/\[\^\d+\]/.test(line)) errors.push(`Feature missing numbered source note: ${line}`);
+}
 assert(!errors.length, errors.join('\n'));
 console.log(`Documentation layout OK: ${documents.length} documents, ${links} local links, ${refs.length} numbered source notes.`);

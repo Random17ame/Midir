@@ -4,26 +4,26 @@ Midir is a Mabinogi combat parser and damage meter with a Go packet-processing
 backend and a Vue/TypeScript frontend. It is based on the
 [KR damage meter](https://gitlab.com/prilus/mabidilmeter).
 
-**Current release:** Midir-64.l.
+**Current release:** Midir-64.n.
 
 Live combat and new recordings use the December 17 combat-action format (`0x7936`). Historical recordings can be reopened and exported with their recorded `0x7926` skill evidence. A post-patch recording verified ordinary damage and multi-Arcana evidence. Re-export older recordings to include restored support-only observations and numeric effect field types. See [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) if damage is missing.
 
 ## Features
 
-- Live and saved damage, DPS, healing, skill breakdowns, boss HP, death flags and Ghost Runner comparisons.
+- Live and saved damage dealt/taken, DPS, healing, skill breakdowns, boss HP, death flags and Ghost Runner comparisons.
 - Evidence-based target, boss and dungeon-run selections; encounter-scoped Arcana, pet attribution and custom colors.
 - Persistent session library with compact metadata, nested organizing folders, content/party/schedule filters, and full recording replay on demand.
-- Self-contained interactive HTML reports with touchscreen scatter inspection, independent skill/hit selection, Pall, Time Shift and music overlays.
+- Self-contained interactive HTML reports with dealt/taken scatter views, touchscreen inspection, independent skill/hit selection, Pall, Time Shift and music overlays.
 - Independent 10-, 30- and 60-second boss-damage personal bests, ordinary and Time Shift boards, and Mixed rankings.
 
 Recognition of some dungeon runs and mechanics is provisional. Midir retains recorded evidence and does not invent missing hits, activations, clears or status effects.
 
 ### Organizing saved sessions
 
-- Use the folder-plus button in the Sessions drawer to create a folder or subfolder. Move recordings using each session's menu or the bulk Move sessions button. Folder menus also support renaming, moving, and removal.
-- The home and parent buttons and clickable breadcrumb navigate folders; All sessions flattens the collection. Search and active filters include descendants of the current folder, with a folder path on matching records.
+- Use the folder-plus button in the Sessions drawer to create a folder or subfolder. Drag recordings into a folder, onto the parent button, a breadcrumb or the home button to move them out to root. The individual session menu and bulk Move sessions button also work. Folder menus also support renaming, moving, and removal.
+- The home and parent buttons and clickable breadcrumb navigate folders; All sessions flattens the collection and makes every folder available as a drop destination. Collapse the folder section to reduce clutter; this preference persists. Search and filters apply to the current folder only unless Include subfolders or All sessions is enabled.
 - The filter button supports multiple content types, recorded party sizes and enabled schedules. Values within one category are alternatives; different categories and search combine. Schedule matching uses the current local-time naming schedules (including overnight windows), not the session title. Sessions without sufficient metadata remain available under unknown/unrecognized choices.
-- Folder membership is saved in the local application profile, not in the NDJSON files. Removing a folder promotes its sessions and subfolders to its parent; it never deletes recordings. Existing batch exports/deletes are independent of the drawer filters.
+- Folder membership is saved in the local application profile, not in the NDJSON files. Removing a folder promotes its sessions and subfolders to its parent; it never deletes recordings. Batch Export and Batch Delete start in the current folder scope with independent search and navigation. Selections remain checked when switching folders; use Review selected to verify them. Date/schedule export shortcuts replace the selection within the current picker folder scope; drawer content filters do not silently constrain batch selection.
 
 ### Personal Bests
 
@@ -41,14 +41,14 @@ New installations store player, leaderboard and session SQLite files in `databas
 
 ### Interactive session reports
 
-Expand a player for optional music and Time Shift overlays when evidence is available; Harmonic Saint panels can show Pall of Ruination. Music shows recorded BFO/Vivace strengths and bonus damage, March Song player speed, and Enduring Melody protective values (provisional interpretation). Re-export saved recordings to use updated viewer code. Reports open independently without Midir or a network connection.
+Switch between Damage Dealt and Damage Taken to inspect player damage and recorded incoming HP/mana events for the selected encounter or target. Crom Abyss reports include separate intermediate-enemy contribution panels. Expand a player for optional music and Time Shift overlays when evidence is available; Harmonic Saint panels can show Pall of Ruination. Music shows recorded BFO/Vivace strengths and bonus damage, March Song player speed, and Enduring Melody protective values (provisional interpretation). Re-export saved recordings to use updated viewer code. Reports open independently without Midir or a network connection.
 
 
-### Companion-compatible session bundles
+### Portable session bundles
 
 **Split Report / Private:** Both individual and batch exports support independent multi-player selection and display-name masking (all or selected players). Batch selections are matched by character name per saved recording. Private reports replace chosen visible player names with Arcana labels while keeping original names in the embedded Companion data; this is display-only and not data anonymization.
 
-Batch Export Sessions offers inclusive local date ranges and scheduled-run selection (choose a group, a specific run window, or all matching windows). Apply the matching recordings, then adjust manually in the newest-first list with local date dividers. Scheduled dates refer to the window start day, including overnight runs. Scheduled ZIP names include the group label and the first/last exported run dates. It produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](docs/SESSION-BUNDLE-SPEC.md), [Companion handoff](docs/COMPANION-HANDOFF.md), and [verification results](docs/SESSION-BUNDLE-VERIFICATION.md).
+Batch Export Sessions offers inclusive local date ranges and scheduled-run selection (choose a group, a specific run window, or all matching windows). Apply the matching recordings, then adjust manually in the newest-first list with local date dividers. Scheduled dates refer to the window start day, including overnight runs. Scheduled ZIP names include the group label and the first/last exported run dates. It produces one ZIP of complete standalone HTML reports with a root manifest, stable recording identity, scope, evidence schema versions, timestamps and optional SHA-256 integrity hashes. Open extracted reports independently or import the ZIP directly into Companion when its importer is available. Lossless native DEFLATE compresses entries where supported and beneficial, otherwise STORE is used. No viewer resources or combat evidence are removed. Existing individual exports and historical recordings remain supported. See the [bundle specification](docs/SESSION-BUNDLE-SPEC.md) and [verification results](docs/SESSION-BUNDLE-VERIFICATION.md).
 
 ### Discord sharing
 
@@ -58,7 +58,7 @@ Configure credentials via localhost on the capture computer. Other devices on th
 
 ### Temporary report links
 
-In **Settings → Share Links**, beside Discord Sharing, follow the browser-only dashboard instructions (or download the optional deployment package) to connect your own Cloudflare Worker and private R2 bucket. Create an expiring link for a standard session HTML or leaderboard comparison, copy it into a DM, and revoke it when needed. Active links load automatically at the top of Share Links settings; copy or open an existing link until expiry rather than upload again. Recipients view the report in their browser or download its original HTML from the slim viewer header. The link is accessible to anyone possessing it and includes embedded identities; hosted Private exports are not offered. See [setup, limits and privacy](docs/REPORT-SHARING-SETUP.md).
+In **Settings → Share Links**, beside Discord Sharing, follow the browser-only dashboard instructions (or download the optional deployment package) to connect your own Cloudflare Worker and private R2 bucket. Create an expiring link for a standard session HTML, leaderboard comparison or batch of session reports, copy it into a DM, and revoke it when needed. Batch sharing requires Worker service v2; the existing single-report links continue working. Active links load automatically at the top of Share Links settings; copy or open an existing link until expiry rather than upload again. Recipients view reports in their browser or download their original HTML. A batch link offers report selection and the original ZIP. The link is accessible to anyone possessing it and includes embedded identities; hosted Private exports are not offered. See [setup, limits and privacy](docs/REPORT-SHARING-SETUP.md).
 
 ### Automatic session saving
 
@@ -121,13 +121,11 @@ Project references and maintenance guides are under `docs/`. Keep only README an
 - [CHANGELOG.md](CHANGELOG.md) — cumulative feature and maintenance summary with numbered source references.
 - [SKILL-AND-EXPORT-REFERENCE.md](docs/SKILL-AND-EXPORT-REFERENCE.md) — packet, skill, encounter, scoring and export contracts.
 - [SESSION-BUNDLE-SPEC.md](docs/SESSION-BUNDLE-SPEC.md) with [manifest schema](docs/SESSION-BUNDLE-MANIFEST.schema.json) and [verification](docs/SESSION-BUNDLE-VERIFICATION.md) — offline interchange and regression checks.
-- [COMPANION-HANDOFF.md](docs/COMPANION-HANDOFF.md) — consumer integration requirements.
 - [DATABASE-REFERENCE.md](docs/DATABASE-REFERENCE.md) — independent databases, storage, APIs and maintenance.
 - [ICON-ATLAS.md](docs/ICON-ATLAS.md) — asset reconstruction and reproducible checks.
+- [PACKET-DIAGNOSTICS.md](docs/PACKET-DIAGNOSTICS.md) — opt-in troubleshooting for missing damage.
+- [REPORT-SHARING-SETUP.md](docs/REPORT-SHARING-SETUP.md) — optional hosted report links and service maintenance.
 - [README-macOS.md](docs/README-macOS.md) — dedicated macOS capture and packaging.
 
 Community: [Discord](https://discord.gg/4SbwPEC8Hh).
 
-### Packet diagnostics
-
-For missing damage after a game update, use the opt-in [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) under Settings → Capture.

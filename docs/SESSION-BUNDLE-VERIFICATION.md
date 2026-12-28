@@ -10,6 +10,13 @@ This document records representative verified behavior and reproducible checks, 
 - Music checks cover three overlapping songs, same-second replacement, unchanged refresh, missing/invalid/conflicting metadata, known-duration weighting, recorded zero bonus damage, March Song multiplier conversion and grouped Enduring Melody protection fields. March Song mapping was corroborated by recorded player-speed ranges; Enduring Melody labels/units remain provisional. Actual Windows `TestSavedMusicApplicationReplacement` passed.
 - Song of Tuan condition 1124 survives ordinary/split/private/target and bulk reports and recording-scoped comparison/CSV history, including intervals outside the winning burst. Missing evidence and source mismatch do not fabricate intervals. Achievement interpretation is outside Midir.
 
+- **Player damage header bars:** the generated HTML renderer is tested for damage-relative widths, manually reordered panels, minimizing/restoring the top player, recalculation on encounter change, zero-damage, solo and tied players. The standalone report was checked in headless Chromium at desktop (1280 px) and mobile (390 px) widths using synthetic figures; computed fill widths matched the expected ratios, switching scopes updated ratios, and minimize/restore preserved the scale. The 64.g baseline comparison also matched all combat payload and identity fields after normalizing the exporter version. No installed Companion viewer or live capture test was performed for this presentation change. Re-export prior recordings to obtain the updated viewer.
+
+**Incoming damage streams:** Incoming damage is additive to each report HTML JSON payload; ZIP schema is unchanged. Regression covers exact source IDs, receiver scope, millisecond/second timing, HP/mana separation, unavailable evidence, attempt filters and JavaScript syntax. See [incoming damage evidence](SKILL-AND-EXPORT-REFERENCE.md#incoming-damage-evidence) for limitations.
+
+
+**Source selection:** Damage Taken source-scoping regression covers exact 64-bit IDs, identical attacker names, group membership, scoped HP/mana totals, missing sources, explicit export target intersection and full-session restoration.
+
 ### Measured archive sizes
 
 Identical synthetic report/manifest content, uncompressed bytes and paths, with lossless compression applied at export (49.a baseline):
@@ -32,13 +39,11 @@ Not a compression CPU or real-library performance benchmark.
 
 See [Leaderboard database](DATABASE-REFERENCE.md#persistent-leaderboard), [Session database](DATABASE-REFERENCE.md#session-library-and-database-layout) and [Icon atlas](ICON-ATLAS.md) for specific contracts, test coverage, measured catalog allocation and complete image parity procedure. The supported Windows production build and selected actual-driver/runtime tests passed on Midir-59 Stage 2; non-live installation and relocation passed, and faster loading was reported. The atlas was verified against every matched source pixel and in offline browser fixtures, not yet in the installed compiled application. The earlier build reported a DEP0190 warning; its dependency origin was not traced.
 
-## Current regression status
+## Packet compatibility and saved evidence
 
-**64.h, player damage header bars:** the generated HTML renderer is tested for damage-relative widths, manually reordered panels, minimizing/restoring the top player, recalculation on encounter change, zero-damage, solo and tied players. The standalone report was checked in headless Chromium at desktop (1280 px) and mobile (390 px) widths using synthetic figures; computed fill widths matched the expected ratios, switching scopes updated ratios, and minimize/restore preserved the scale. The 64.g baseline comparison also matched all combat payload and identity fields after normalizing the exporter version. No installed Companion viewer or live capture test was performed for this presentation change. Re-export prior recordings to obtain the updated viewer.
+**Real post-patch session (December 18; corrected exporter 64.f):** the supplied 64.e export matched the NDJSON for all 460 positive hits and 204 explicit uses. Replay with 64.f recovered 12 support-player observations and resolved five typed effect candidates. All 1,596 player observations now match the source by actor, time, opcode, skill, action, verification flag, subtype, fields and normalized type codes. The remaining source observation addressed a monster. All ten cataloged Arcana were represented across players. Blast and Veil were disabled. Two Blow, 77 Flare and 21 Redoubled Offensive hits were recorded. This validates saved-to-export fidelity for the supplied run, not all live capture behavior.
 
-**64.f, real post-patch session:** the supplied 64.e export matched the NDJSON for all 460 positive hits and 204 explicit uses. Replay with 64.f recovered 12 support-player observations and resolved five typed effect candidates. All 1,596 player observations now match the source by actor, time, opcode, skill, action, verification flag, subtype, fields and normalized type codes. The remaining source observation addressed a monster. All ten cataloged Arcana were represented across players. Blast and Veil were disabled. See the [Companion handoff](COMPANION-HANDOFF.md) for importer acceptance criteria.
-
-**Midir-64.e:** The dispatch regression sends legacy combat traffic during an active recording and verifies the meter, event queue and healing hints. A separate pre-patch NDJSON fixture exercises opening historical damage and skill observations. Portable HTML and ZIP fixtures cover historical and current observation opcodes. The passive fixtures exercise Blast (58100), Veil (58104), Blow (58102), Flare (58101) and Redoubled Offensive (58009) on both typed effect routes, with checks for damage and attribution in the meter, recording, reopened session and portable exports. Live gameplay confirmation remains pending.
+**Live dispatch and passive regression (64.e):** The dispatch regression sends legacy combat traffic during an active recording and verifies the meter, event queue and healing hints. A separate pre-patch NDJSON fixture exercises opening historical damage and skill observations. Portable HTML and ZIP fixtures cover historical and current observation opcodes. The passive fixtures exercise Blast (58100), Veil (58104), Blow (58102), Flare (58101) and Redoubled Offensive (58009) on both typed effect routes, with checks for damage and attribution in the meter, recording, reopened session and portable exports. The real-session export above covers enabled passives in that recording; Blast/Veil and broader installed capture testing remain outstanding.
 
 **Midir-64.d (December 18, 2026):** full Go suite on Go 1.24.4/Linux with
 libpcap 1.10.5, full frontend regression suite, Vue typecheck and Vite production
@@ -51,11 +56,9 @@ actor/target/skill/timestamp/critical/mana attribution, event counts, support
 hints, original skill-evidence opcodes, and NDJSON reconstruction. The mixed
 HTML/ZIP fixture checks normalized skill candidates while preserving raw
 opcodes, evidence schema v1, unmodified explicit-use and hit counts, and
-manifest integrity. The Windows executable must still be run on the capture
-host; no actual post-patch game traffic, live NPCap operation, or Companion
-import has been tested.
+manifest integrity. At that checkpoint the Windows executable had not been run on the capture host and live Npcap operation had not been verified. The real-session export check above was performed later.
 
-**Live acceptance:** select an intact session from before December 17 at
+**Gameplay regression procedure:** select an intact session from before December 17 at
 11:00 a.m. EST (16:00 UTC), load/re-export it, and check previous ordinary
 damage and legacy observations. In a fresh post-patch run, record several
 active skills from multiple players, at least one passive damage source, and
@@ -66,10 +69,27 @@ explicit use/effect evidence. Only use this cutoff to select test recordings,
 never to infer packet layout. Incomplete saved sessions after the patch
 cannot recover absent damage from processed NDJSON alone. Use the bounded
 [packet diagnostic recorder](PACKET-DIAGNOSTICS.md) privately if missing
-damage persists. Final real-session Companion handoff follows capture and
-export verification.
+damage persists.
 
-Midir-64.b (historical): fifteen frontend regression suites and documentation layout/link checks passed on Node 22.16.0 with TypeScript 5.8.3. Batch selection covers inclusive/open local dates, overnight windows, DST, first-match priority, successful-report naming, filtered date dividers and stale-inventory guards. Leaderboard text contrast checks cover all registry colors and custom hex values against normal and conservative hover backgrounds; actual mounted visual testing remains unverified. Leaderboard filenames cover both boards, historical dates, personal history counts and Mixed. Session naming tests cover encounter-linked two-minute boundaries, received support, separated gates and exclusion of unrelated activity; the private recorded-event projection returned five expected participants. Gate 1 scope tests verify distinct all-target, combined boss and form selections, next-gate boundaries, scoped report totals and unchanged scoring. Discord tests cover confirmed clears, duplicate participants, private and split scopes, received-only actors, ZIP packaging, and pending-dialog protection. Isolated standard-library Go webhook tests on Go 1.23.2 exercise URL restrictions, local/LAN authorization, credential redaction, ZIP multipart delivery and size rejection using a mocked Discord transport. Saved naming recipient reconstruction has an added Go regression fixture. The supported Go 1.24.4 toolchain and Vue dependencies were unavailable here; full production compilation, mounted UI, saved reconstruction integration and live Discord delivery were not verified. No database or portable evidence schema changes.
+
+
+## Encounter grouping
+
+**Room-only runs and difficulty:** independently reconstructed the target race IDs and engagement timestamps from both supplied NDJSON files, matching the saved target race counts. The Abyss recording has two anchored runs (792 and 435 targets, one barrier each); the unrelated Elf remains outside both. The normal recording has one 152-target normal Crom run and no Abyss groups. Synthetic fixtures additionally cover basic/normal bosses, shared Disciples with competing difficulty evidence, unanchored mobs, Folamh-only boss scope, and exact selected/run HTML payloads without a fictitious boss clear. Run `front/tests/abyss-grouping.test.cjs` with optional `MIDIR_ABYSS_SESSION` and `MIDIR_NORMAL_SESSION` pointing to local private NDJSON recordings. Neither input recording is included in the source package. The test reconstructs grouping clocks, not the complete Go damage calculation.
+
+
+**Folamh retries and intermediate enemies:** `front/tests/abyss-grouping.test.cjs` validates synthetic barrier-only, normal/basic, three-retry, long-gap, target isolation and exact scope behavior. Optional private `MIDIR_ABYSS_RETRY_SESSION` verifies the recorded December 24 run: 847 associated targets, three distinct Folamh IDs and seven encounter-enemy IDs (2, 2, 3 assigned across the attempts). No capture is distributed.
+The same optional test accepts `MIDIR_ABYSS_RETRY_EXPORT_JSON` (the original standalone report's embedded JSON) and verifies all seven panel totals, encounter DPS and three independent boss-only totals against the exact hit stream. The renderer regression verifies card selection, hit target isolation, collapse and missing-exact-hit messaging. Browser visual QA requires a working Chromium installation.
+
+## Session organization
+
+**Folders, filters and Arcana attribution:** `front/tests/session-organization.test.cjs` covers persistent nested folder operations, stable IDs/legacy renames, removing folders without deleting files, invalid hierarchy and persistence failures, folder-local search, explicit recursive/all scope, mixed/difficulty-specific content, combined party and schedule filters, overnight windows and unknown metadata. `arcana-scopes.test.cjs` verifies Resonant Litany attribution from both historical and current verified actor evidence and explicit uses, and rejects recipient-only and unverified observations. No session-bundle schema changes.
+
+**Folder-scoped operations:** Folder-local search and selection scope, recursive/all opt-ins, cross-folder select/review, validated drag destinations, local metadata persistence and folder-scoped batch shortcuts are covered by frontend regression tests. Export schemas remain unchanged.
+
+## Report sharing
+
+**Hosted batch links:** Hosted batch links preserve the original ZIP and per-entry HTML bytes. Worker regression covers stored/deflated entries, Unicode names, report selection, malformed archive rejection, shared expiry/revocation and single-report compatibility.
 
 ## Reproduce checks
 
@@ -94,21 +114,16 @@ go test ./...
 
 Relevant identity/header lifecycle tests are `recordingIdentity_test.go`, `sessionHeader_test.go` and `recording_identity_integration_test.go`. The entire integrated Go suite and full Vue template typecheck passed in 64.d; installed personal exports and actual Companion ingestion remain unverified. Live encounter/save/clear interruption and capture performance still need gameplay verification. Isolated Go/SQL and targeted strict TypeScript checks are not substitutes for these. Do not bypass toolchain/security gates. Keep verification statements tied to the revision and test actually executed.
 
-Auto-save: standalone Go policy, encounter grouping and naming tests passed with the race detector on Go 1.23.2, including optional local projections of three raw Bri runs (no real recordings included in source). Each projection qualified for final-clear saving at G3 zero HP plus 30 seconds, not before. Synthetic Glenn and Shineseeker fixtures passed. Changed frontend scripts passed TypeScript syntax transpilation; production Vue compilation, the new production writer/rollover integration fixture, actual packet capture and live auto-save remain unverified because the supported Go 1.24.4 toolchain and Vue dependencies are unavailable.
+Auto-save: standalone Go policy, encounter grouping and naming tests passed with the race detector on Go 1.23.2, including optional local projections of three raw Bri runs (no real recordings included in source). Each projection qualified for final-clear saving at G3 zero HP plus 30 seconds, not before. Synthetic Glenn and Shineseeker fixtures passed. Changed frontend scripts passed TypeScript syntax transpilation; production Vue compilation, the new production writer/rollover integration fixture, actual packet capture and live auto-save were not verified at that checkpoint because the supported Go 1.24.4 toolchain and Vue dependencies were unavailable.
+
+
+
+## Earlier integrated checks
+
+Midir-64.b (historical): fifteen frontend regression suites and documentation layout/link checks passed on Node 22.16.0 with TypeScript 5.8.3. Batch selection covers inclusive/open local dates, overnight windows, DST, first-match priority, successful-report naming, filtered date dividers and stale-inventory guards. Leaderboard text contrast checks cover all registry colors and custom hex values against normal and conservative hover backgrounds; actual mounted visual testing remains unverified. Leaderboard filenames cover both boards, historical dates, personal history counts and Mixed. Session naming tests cover encounter-linked two-minute boundaries, received support, separated gates and exclusion of unrelated activity; the private recorded-event projection returned five expected participants. Gate 1 scope tests verify distinct all-target, combined boss and form selections, next-gate boundaries, scoped report totals and unchanged scoring. Discord tests cover confirmed clears, duplicate participants, private and split scopes, received-only actors, ZIP packaging, and pending-dialog protection. Isolated standard-library Go webhook tests on Go 1.23.2 exercise URL restrictions, local/LAN authorization, credential redaction, ZIP multipart delivery and size rejection using a mocked Discord transport. Saved naming recipient reconstruction has an added Go regression fixture. At that historical checkpoint the supported Go 1.24.4 toolchain and Vue dependencies were unavailable; full production compilation, mounted UI, saved reconstruction integration and live Discord delivery were not verified. No database or portable evidence schema changes.
 
 Midir-64.b additionally covers active-link retrieval, expiration and filename persistence across host restart, older links without local metadata, revocation and host-only listing, browser-only setup, embedded Worker code delivery and defeated Gate 1 giant waves, attempt isolation and contributor totals, mocked Worker upload/authentication/preview/byte-exact download/expiry/revocation, and isolated standard-library Go proxy authorization, setup ZIP and upload forwarding. Full production compilation, actual Cloudflare deployment, browser-rendered hosted reports and Discord link unfurl remain unverified.
 
-**64.g, Crom Abyss grouping:** independently reconstructed the target race IDs and engagement timestamps from both supplied NDJSON files, matching the saved target race counts. The Abyss recording has two anchored runs (792 and 435 targets, one barrier each); the unrelated Elf remains outside both. The normal recording has one 152-target normal Crom run and no Abyss groups. Synthetic fixtures additionally cover basic/normal bosses, shared Disciples with competing difficulty evidence, unanchored mobs, Folamh-only boss scope, and exact selected/run HTML payloads without a fictitious boss clear. Run `front/tests/abyss-grouping.test.cjs` with optional `MIDIR_ABYSS_SESSION` and `MIDIR_NORMAL_SESSION` pointing to local private NDJSON recordings. Neither input recording is included in the source package. The test reconstructs grouping clocks, not the complete Go damage calculation.
+## Current package validation
 
-
-**64.i, Abyss attempt and supplemental enemy evidence:** `front/tests/abyss-grouping.test.cjs` validates synthetic barrier-only, normal/basic, three-retry, long-gap, target isolation and exact scope behavior. Optional private `MIDIR_ABYSS_RETRY_SESSION` verifies the recorded December 24 run: 847 associated targets, three distinct Folamh IDs and seven encounter-enemy IDs (2, 2, 3 assigned across the attempts). No capture is distributed.
- The same optional test accepts `MIDIR_ABYSS_RETRY_EXPORT_JSON` (the original standalone report's embedded JSON) and verifies all seven panel totals, encounter DPS and three independent boss-only totals against the exact hit stream. The renderer regression verifies card selection, hit target isolation, collapse and missing-exact-hit messaging. Browser visual QA requires a working Chromium installation.
-
-
-**64.j, session organization and attribution:** `front/tests/session-organization.test.cjs` covers persistent nested folder operations, stable IDs/legacy renames, removing folders without deleting files, invalid hierarchy and persistence failures, recursive search, mixed/difficulty-specific content, combined party and schedule filters, overnight windows and unknown metadata. `arcana-scopes.test.cjs` verifies Resonant Litany attribution from both historical and current verified actor evidence and explicit uses, and rejects recipient-only and unverified observations. No session-bundle schema changes.
-
-
-**64.k:** Incoming damage is additive to each report HTML JSON payload; ZIP schema is unchanged. Regression covers exact source IDs, receiver scope, millisecond/second timing, HP/mana separation, unavailable evidence, attempt filters and JavaScript syntax. See Companion handoff for limitations.
-
-
-**64.l:** Damage Taken source-scoping regression covers exact 64-bit IDs, identical attacker names, group membership, scoped HP/mana totals, missing sources, explicit export target intersection and full-session restoration.
+The cumulative 64.n frontend regression suite, Vue typecheck and Vite production build passed on Node 24.24.0, including folder-local selection and drag handler tests, exact incoming source scoping, and mocked batch Share Links. Installed drag-and-drop, current Go compilation, current live capture and deployed Cloudflare/browser integration were not verified in this environment. The documentation cleanup does not change runtime code or evidence schemas. Historical test results above apply to the named checkpoints, not to unexecuted current builds.

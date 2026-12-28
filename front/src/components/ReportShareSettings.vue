@@ -11,13 +11,13 @@
   <div v-for="r in filteredReports" :key="r.id" class="py-2" style="border-bottom:1px solid rgba(var(--v-theme-on-surface),.12)">
    <div class="font-weight-medium text-body-2" style="overflow-wrap:anywhere">{{r.filename || r.title}}</div>
    <div v-if="r.filename" class="text-caption">{{r.title}}</div>
-   <div class="text-caption text-medium-emphasis">Expires {{new Date(r.expires).toLocaleString()}}</div>
+   <div class="text-caption text-medium-emphasis"><span v-if="r.reportCount">{{r.reportCount}} reports · </span>Expires {{new Date(r.expires).toLocaleString()}}</div>
    <v-text-field :model-value="r.url" readonly density="compact" variant="outlined" hide-details class="mt-2" aria-label="Share URL" @focus="selectURL"/>
    <div class="d-flex flex-wrap ga-1 mt-1"><v-btn size="small" variant="tonal" prepend-icon="mdi-content-copy" :disabled="busy" @click="copyReport(r)">{{copiedId===r.id?'Copied':'Copy link'}}</v-btn><v-btn size="small" variant="text" :disabled="busy" @click="openReport(r)">Open</v-btn><v-btn size="small" variant="text" :disabled="busy" @click="revoke(r)">Revoke</v-btn></div>
   </div>
  </v-card>
  <v-expansion-panels class="mb-4" v-model="setupPanel"><v-expansion-panel value="setup"><v-expansion-panel-title>Set up your own report service</v-expansion-panel-title><v-expansion-panel-text>
- <p class="text-body-2 my-2">Browser-only setup. No terminal, Node.js, or AI prompt required. Already connected? Skip these steps; your existing service and key still work.</p>
+ <p class="text-body-2 my-2">Browser-only setup. No terminal, Node.js, or AI prompt required. Already connected? To enable batch links, copy and deploy the updated Worker code in your existing Worker. Keep your bucket, key and bindings.</p>
  <ol class="ml-5 my-2 text-body-2">
   <li class="mb-2"><strong>Create storage.</strong> Open the <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare dashboard</a> and enable R2. Create a Standard bucket named <code>midir-private-reports</code>. Keep public access disabled.</li>
   <li class="mb-2"><strong>Create a Worker.</strong> Workers &amp; Pages → Create application → Hello World → Deploy. Name it <code>midir-report-sharing</code> or choose an unused name. Set a neutral workers.dev subdomain if asked. Skip AI or Git onboarding.</li>
@@ -58,7 +58,7 @@ function generateKey(){if(!config.value?.canManage||config.value.configured||key
 function copyKey(){void run(async()=>{if(!config.value?.canManage||!key.value)return;try{await navigator.clipboard.writeText(key.value);status.value='Upload key copied. Keep it private.';}catch{keyVisible.value=true;status.value='Select and copy the key manually.';}});}
 function downloadSetup(){void run(downloadShareSetup);}
 function save(){void run(async()=>{await saveShareConfig(url.value,key.value,lan.value);await load();status.value='Settings saved.';});}
-function test(){void run(async()=>{const s=await testShare();if(s.service!=='midir-report-sharing'||s.version!==1)throw new Error('Unexpected service version.');status.value='Connection verified.';});}
+function test(){void run(async()=>{const s=await testShare();if(s.service!=='midir-report-sharing'||![1,2].includes(s.version))throw new Error('Unexpected service version.');status.value=s.version===1?'Connection verified. Deploy the new Worker code to enable batch links.':'Connection verified. Batch links available.';});}
 function refresh(){void run(fetchReports);}
 function selectURL(e:FocusEvent){if(e.target instanceof HTMLInputElement)e.target.select();}
 function stillActive(r:SharedReport){now.value=Date.now();return activeReports.value.some(row=>row.id===r.id);}

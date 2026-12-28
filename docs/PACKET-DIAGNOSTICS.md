@@ -1,4 +1,4 @@
-# Packet diagnostics (64.e)
+# Packet diagnostics
 
 Use this when a game update appears to break the damage parser. This is a short, opt-in diagnostic capture, not a replacement for session logging or a new parser. It does not upload anything or change encounter/save/filter settings.
 
@@ -31,7 +31,7 @@ The recorder is disabled on startup, independent of resets and autosaves, and ca
 
 ## Diagnosis
 
-For 64.e, Settings shows separate legacy (0x7926) and new (0x7936)
+Settings shows separate legacy (0x7926) and new (0x7936)
 opcode counts. The user reports the switch on December 17, 2026 at
 11:00 a.m. EST (16:00 UTC). Live combat-action dispatch accepts 0x7936. The generic diagnostic histogram can count 0x7926 frames even though they supply no live meter or recording events. The new decoder reports
 invalid lengths, nested opcodes, selectors, damaged ciphertext and malformed

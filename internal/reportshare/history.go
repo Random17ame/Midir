@@ -128,7 +128,7 @@ func (s *service) decorateHistory(c config, raw []byte) []byte {
 }
 func cleanHistoryFilename(filename string) string {
 	filename = strings.TrimSpace(filename)
-	if len(filename) > 720 || !strings.HasSuffix(strings.ToLower(filename), ".html") {
+	if len(filename) > 720 || (!strings.HasSuffix(strings.ToLower(filename), ".html") && !strings.HasSuffix(strings.ToLower(filename), ".zip")) {
 		return ""
 	}
 	return filename

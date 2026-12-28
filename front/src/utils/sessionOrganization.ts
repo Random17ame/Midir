@@ -9,6 +9,9 @@ import { fahmesStageOf } from './fahmesRuin';
 
 export const SESSION_ORGANIZATION_KEY = 'midir-session-organization-v1';
 export const ROOT_FOLDER = '';
+export const SESSION_FOLDER_COLLAPSED_KEY = 'midir-session-folders-collapsed-v1';
+export interface FolderScope { folderId:string; all:boolean; recursive:boolean }
+export const folderScope = (folderId='',all=false,recursive=false):FolderScope => ({folderId,all,recursive});
 export interface SessionFolder { id:string; name:string; parentId:string }
 export interface SessionOrganization { version:1; folders:SessionFolder[]; memberships:Record<string,string> }
 export const emptyOrganization = ():SessionOrganization => ({version:1,folders:[],memberships:{}});
@@ -150,8 +153,22 @@ export function matchesSession(s:Session,query:string,filters:SessionFilters,pre
   }
   return true;
 }
-export function browseSessions(sessions:readonly Session[],o:SessionOrganization,folderId:string,all:boolean,query:string,filters:SessionFilters,prefs:SessionNamePreferences){
-  const recursive=all||!!query.trim()||filterCount(filters)>0;
-  return sessions.filter(s=>matchesSession(s,query,filters,prefs)&&
-    (all||(recursive?withinFolder(o,sessionFolder(o,s),folderId):sessionFolder(o,s)===folderId)));
+/** Folder visibility is explicit; searching/filtering never implicitly unhides archives. */
+export function folderScopedSessions(sessions:readonly Session[],o:SessionOrganization,scope:FolderScope){
+  return sessions.filter(s=>isPastSession(s)&&(scope.all||
+    (scope.recursive?withinFolder(o,sessionFolder(o,s),scope.folderId):sessionFolder(o,s)===scope.folderId)));
+}
+export function browseSessions(sessions:readonly Session[],o:SessionOrganization,folderId:string,all:boolean,query:string,filters:SessionFilters,prefs:SessionNamePreferences,recursive=false){
+  return folderScopedSessions(sessions,o,folderScope(folderId,all,recursive)).filter(s=>matchesSession(s,query,filters,prefs));
+}
+export function updateSessionSelection(selected:readonly string[],ids:readonly string[],include:boolean):string[]{
+  const result=new Set(selected);
+  for(const id of ids)if(include)result.add(id);else result.delete(id);
+  return [...result];
+}
+export function moveDraggedSession(o:SessionOrganization,sessions:readonly Session[],sessionId:string,folderId:string){
+  const row=sessions.find(s=>s.id===sessionId&&isPastSession(s));
+  if(!row)throw new Error('The dragged recording is no longer available.');
+  if(!exists(o,folderId))throw new Error('Destination folder no longer exists.');
+  return sessionFolder(o,row)===folderId?o:moveSessions(o,[row],folderId);
 }

@@ -1,6 +1,6 @@
 # Midir session bundle — interoperability specification v1
 
-**Producer:** Midir 64.l (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Intended consumer:** Midir Companion ZIP importing (developed separately; originally planned for 0.3.13). This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+**Producer:** Midir 64.n (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Scope:** Standalone HTML and offline session-bundle interchange. This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
 
 ## 1. Archive and payload formats
 
@@ -26,7 +26,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 {
   "format": "midir-session-bundle",
   "schemaVersion": 1,
-  "exporterVersion": "64.l",
+  "exporterVersion": "64.n",
   "createdAt": "2026-12-01T00:00:00.000Z",
   "sessionCount": 1,
   "sessions": [
@@ -50,7 +50,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 |---|---|
 | `format` | Exact string `midir-session-bundle`. |
 | `schemaVersion` | Integer `1`, manifest format version independent of application version. |
-| `exporterVersion` | Midir release string; `64.l` in this release. Do not interpret as a combat schema version. |
+| `exporterVersion` | Midir release string; `64.n` in this release. Do not interpret as a combat schema version. |
 | `createdAt` | ISO 8601 UTC archive creation instant, with milliseconds. Not recording time. |
 | `sessionCount` | Integer number of successfully included session entries (not necessarily distinct recording IDs). Equals `sessions.length`. |
 | `sessions` | Ordered array of entries; paths are exact case-sensitive ZIP names. |
@@ -62,7 +62,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 | `type` | Exact `combat-session`. Burst comparison reports are not session bundle entries. |
 | `payloadFormat` | `html-report` for current producer. `report-json` was emitted only by the retired Midir 49 data-only choice; retained in schema v1 for compatibility. |
 | `dataSchemaVersion` | Integer `1`: existing `companion.version`, **not** a new unified report schema. |
-| `dataSchemas` | Explicit version map for each existing stream (`companion`, `skillObservation`, `damageHit`, `skillUse`, `encounter`). All currently 1. Optional `timeShift: 1` describes the additive Time Shift stream in Midir 54+. Optional `damageTaken: 1` describes the incoming event stream in 64.k+. |
+| `dataSchemas` | Explicit version map for each existing stream (`companion`, `skillObservation`, `damageHit`, `skillUse`, `encounter`). All currently 1. Optional `timeShift: 1` describes the additive Time Shift stream in Midir 54+. Optional `damageTaken: 1` describes the incoming event stream when present. |
 | `startAt`, `endAt` | ISO 8601 UTC from saved summary `startTime` / `endTime` (recorded damage bounds, Unix seconds). Null if unavailable. No invented endpoint, no export/save clock substitution. |
 | `scope` | Object: `playerId` string for single-player export; null for whole-party or explicit multi-player export; optional `playerIds` (sorted unique string IDs, at least two) for explicit multi-player export; `targetId` string or null for all targets; `targetEntityIds` array of strings for a chosen group, otherwise empty. Current batch target scope is always all-targets. |
 | `healingIncomplete` | Boolean; true if incomplete healing was flagged in the saved recording. False means no incomplete flag, not independent proof of complete healing for old recordings. |
@@ -79,7 +79,7 @@ A saved report produced by Midir 49 or later includes the following top-level fi
 "exportMetadata": {
   "schemaVersion": 1,
   "id": "recording-00000000000000000000000000000001",
-  "exporterVersion": "64.l",
+  "exporterVersion": "64.n",
   "startAt": "2026-11-24T00:00:00.000Z",
   "endAt": "2026-11-24T00:01:30.000Z",
   "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},
@@ -97,7 +97,7 @@ The combat evidence schema versions remain unchanged. `exportMetadata.schemaVers
 |---|---|
 | `companion` | `format: midir-companion`, `version: 1`; targets, HP, conditions, players, skills, logical/canonical encounters, per-encounter Arcana and provenance. |
 | `damageHitEvents`, `damageHitSchemaVersion` | v1 precise positive hits; `atMs` absolute Unix ms, `relativeMs` relative to summary start, string IDs, damage, critical/delayed and available pet context. |
-| `damageTakenEvents`, `damageTakenPlayers`, `damageTakenSchemaVersion`, `damageTakenEvidence` | v1 recorded receiver-scoped incoming HP/mana damage, source ID and timing. See [Companion integration](COMPANION-HANDOFF.md#incoming-damage-evidence-64k). Missing/unavailable is not zero damage. |
+| `damageTakenEvents`, `damageTakenPlayers`, `damageTakenSchemaVersion`, `damageTakenEvidence` | v1 recorded receiver-scoped incoming HP/mana damage, source ID and timing. See [incoming damage evidence](SKILL-AND-EXPORT-REFERENCE.md#incoming-damage-evidence). Missing/unavailable is not zero damage. |
 | `skillUseEvents`, `skillUseSchemaVersion`, `skillUseEvidence` | v1 independent observed `0x6988` use events; not verified cast counts. Pre-pull relative times may be negative. |
 | `skillObservations`, `skillObservationSchemaVersion` | v1 raw typed skill observations; preserve candidate IDs, actor verification, fields and field types. |
 | `encounters`, `encounterSchemaVersion` | v1 canonical recognized attempts, entity IDs, bounds and completion evidence. Not additional fights on top of legacy logical encounters. |
@@ -138,11 +138,13 @@ These hashes are integrity/revision aids, not signatures, authentication, canoni
 
 ## 7. Compatibility and evolution
 
+- Local session folder membership, navigation and collapse state are not serialized. Hosted batch links preserve the original bundle ZIP and original report HTML; the transport does not create a different manifest or evidence schema.
+
 - The retired Midir 49 JSON-only producer option lacks original HTML; the universal HTML bundle preserves complete interactive reports. Pre-49 HTML-only ZIPs have no manifest. A present invalid manifest is not a legacy archive.
 - Ordinary reports preserve all original combat damage, including leaderboard-excluded skills. Condition 1124 (Song of Tuan) remains in `companion.players[].conditions` with existing session-relative interval, metadata and attacker fields. Time Shift v1 adds absolute Unix-ms recorded use/status evidence and derived classification intervals; see the [technical reference](SKILL-AND-EXPORT-REFERENCE.md). No classification envelope proves cooldown resets.
-- Replaying older recordings may reconstruct changed music metadata as separate intervals. Re-exporting a recording with new viewer code, evidence interpretation or exporter metadata may change its payload/file hashes; same identity and scope remain a revision, not another run.
-- Leaderboard `burst-data` HTML (ordinary/TS, individual/Mixed, personal, 10/30/60s) and ranking CSV are comparison artifacts, not session bundle entries or complete recording imports. Their scoring and derived evidence contracts are in the technical reference and [Companion handoff](COMPANION-HANDOFF.md). Older comparison scoring versions remain historical; regenerate for current rankings.
+- Replaying older recordings may restore missing support observations, normalize typed effect arrays, and reconstruct changed music metadata as separate intervals. Re-exporting a recording with new viewer code, evidence interpretation or exporter metadata may change its payload/file hashes; same identity and scope remain a revision, not another run.
+- Leaderboard `burst-data` HTML (ordinary/TS, individual/Mixed, personal, 10/30/60s) and ranking CSV are comparison artifacts, not session bundle entries or complete recording imports. Their scoring and derived evidence contracts are in the [technical reference](SKILL-AND-EXPORT-REFERENCE.md). Older comparison scoring versions remain historical; regenerate for current rankings.
 - SQLite indexes are internal derived storage. The icon atlas introduces no external viewer dependency. Do not include database or atlas sidecars in session bundles.
-- Midir and Companion release independently. Add compatible fields without changing existing semantics; incompatible manifest changes require a new `schemaVersion`. Combat schemas and scoring versions evolve separately. Do not alter the v1 identity algorithm; add explicit formats if needed.
+- The producer and consuming applications release independently. Add compatible fields without changing existing semantics; incompatible manifest changes require a new `schemaVersion`. Combat schemas and scoring versions evolve separately. Do not alter the v1 identity algorithm; add explicit formats if needed.
 
 Source: `front/src/utils/sessionBundle.ts`, `batchZip.ts`, `portableReport.ts`, `companionExport.ts`; `front/src/components/SessionPanel.vue`; `cmd/dilmeterapi/recordingIdentity.go`, `sessionHeader.go`, `sessionManager.go`, `httpHandlerSession.go`. See [verification](SESSION-BUNDLE-VERIFICATION.md) for tests and measured results.
