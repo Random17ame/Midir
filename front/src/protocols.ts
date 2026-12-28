@@ -24,6 +24,8 @@ export interface ConditionMetaStats {
 
 // NEW: Interface for condition intervals
 export interface ConditionInterval {
+  /** Exact raw uint64 source identity, when available. */
+  attackerEntityId?: string;
   start: number;
   end: number;
   metaData: string;
@@ -60,6 +62,9 @@ export interface SkillActivation {
 
 // Packet-level damage hits used by the portable Skill Use Timeline.
 export interface PreciseDamageEvent {
+  petEntityId?: string;
+  petOwnerId?: string;
+  petEntityName?: string;
   atMs: number;
   skillId: number;
   targetId: string;
@@ -118,6 +123,9 @@ export interface DamageTakenDetails {
 }
 
 export interface PreciseDamageTakenEvent {
+  petEntityId?: string;
+  petOwnerId?: string;
+  petEntityName?: string;
   attackerId: string;
   attackerName: string;
   skillId: number;
@@ -187,7 +195,24 @@ export interface EntityState {
   entityTypeStr?: string;
 }
 
+export interface OwnedEntityObservation {
+  entityId: string;
+  name: string;
+  raceId: number;
+  raceName?: string;
+  ownerId?: string;
+  ownerName?: string;
+  secondaryOwnerId?: string;
+  secondaryOwnerName?: string;
+  entityType: number;
+  ownershipAmbiguous?: boolean;
+  firstObservedAt: number;
+  lastObservedAt: number;
+}
+
 export interface FightSummary {
+  ownedEntities?: OwnedEntityObservation[];
+  ownedEntitiesAvailable?: boolean;
   damageTakenEventsAvailable?: boolean;
   /** On-demand naming/share evidence; times are absolute Unix seconds. */
   namingActivity?: Record<string, {at: number; relatedId?: string}[]>;

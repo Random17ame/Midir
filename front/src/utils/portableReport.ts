@@ -23,7 +23,7 @@ type ReportEnemy = {name:string;color:string;kind:'enemy';hits:ScatterHit[]};
 // Session is the container; encounters are individually selectable, with
 // timestamps expressed relative to the currently displayed fight window.
 // Existing companion JSON remains embedded unmodified for v1 importers.
-export const SESSION_EXPORTER_VERSION = '64.n';
+export const SESSION_EXPORTER_VERSION = '64.o';
 export type SessionExportMetadata = {
   schemaVersion: 1; id: string; exporterVersion: string;
   startAt: string | null; endAt: string | null;
@@ -272,7 +272,8 @@ export function buildPortableReportPayload(summary: FightSummary, title: string,
     relativeMs:Number(h.atMs)-Number(summary.startTime||0)*1000,
     targetId:String(h.targetId||''),damage:Number(h.damage),
     critical:!!h.critical,delayed:!!h.delayed,
-    ...(Number(h.skillId) === PET_DAMAGE_SKILL_ID && h.petRaceId ? {petRaceId:h.petRaceId,petName:h.petName || null}: {})
+    ...(Number(h.skillId) === PET_DAMAGE_SKILL_ID && h.petRaceId ? {petRaceId:h.petRaceId,petName:h.petName || null}: {}),
+    ...(h.petEntityId ? {petEntityId:h.petEntityId,petOwnerId:h.petOwnerId || null,petEntityName:h.petEntityName || null}: {})
   }))).filter(h=>Number.isFinite(h.atMs)&&h.atMs>0&&h.damage>0).sort((a,b)=>a.atMs-b.atMs);
   // Raw independent skill evidence, interpreted offline by the Companion.
   // This is intentionally NOT a confirmed cast counter.

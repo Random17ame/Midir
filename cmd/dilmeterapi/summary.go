@@ -2,12 +2,48 @@
 // Preserve backward-compatible fields used by Ghost Runner, Death Flags and healing.
 package main
 
+import (
+	"encoding/json"
+	"strconv"
+)
+
 // ConditionInterval represents a time range where a condition was active.
 type ConditionInterval struct {
 	Start      int64  `json:"start"`
 	End        int64  `json:"end"`
 	MetaData   string `json:"metaData"`
 	AttackerID uint64 `json:"attackerId"`
+}
+
+// Keep the legacy numeric field for the meter, and add an exact decimal
+// representation for export joins. JSON numbers cannot hold all uint64 IDs.
+func (c ConditionInterval) MarshalJSON() ([]byte, error) {
+	type alias ConditionInterval
+	exact := ""
+	if c.AttackerID != 0 {
+		exact = strconv.FormatUint(c.AttackerID, 10)
+	}
+	return json.Marshal(struct {
+		alias
+		AttackerEntityID string `json:"attackerEntityId,omitempty"`
+	}{alias(c), exact})
+}
+
+// OwnedEntityObservation is observed identity, not a verified summon cast or
+// continuous presence interval. Conflicting observations remain distinct.
+type OwnedEntityObservation struct {
+	EntityID string `json:"entityId"`
+	Name string `json:"name"`
+	RaceID uint32 `json:"raceId"`
+	RaceName string `json:"raceName,omitempty"`
+	OwnerID string `json:"ownerId,omitempty"`
+	OwnerName string `json:"ownerName,omitempty"`
+	SecondaryOwnerID string `json:"secondaryOwnerId,omitempty"`
+	SecondaryOwnerName string `json:"secondaryOwnerName,omitempty"`
+	EntityType uint8 `json:"entityType"`
+	OwnershipAmbiguous bool `json:"ownershipAmbiguous,omitempty"`
+	FirstObservedAt int64 `json:"firstObservedAt"`
+	LastObservedAt int64 `json:"lastObservedAt"`
 }
 
 // PresenceInterval represents a time range where an entity was alive and in the area.
@@ -113,6 +149,9 @@ type SkillObservation struct {
 }
 
 type PreciseDamageEvent struct {
+	PetEntityID string `json:"petEntityId,omitempty"`
+	PetOwnerID string `json:"petOwnerId,omitempty"`
+	PetEntityName string `json:"petEntityName,omitempty"`
 	AtMs      int64   `json:"atMs"`
 	SkillID   uint16  `json:"skillId"`
 	TargetID  string  `json:"targetId"`
@@ -196,6 +235,9 @@ type DamageTakenDetails struct {
 
 // PreciseDamageTakenEvent is replay-only observed incoming damage evidence.
 type PreciseDamageTakenEvent struct {
+	PetEntityID string `json:"petEntityId,omitempty"`
+	PetOwnerID string `json:"petOwnerId,omitempty"`
+	PetEntityName string `json:"petEntityName,omitempty"`
 	AttackerID         string  `json:"attackerId"`
 	AttackerName       string  `json:"attackerName"`
 	SkillID            uint16  `json:"skillId"`
@@ -267,6 +309,9 @@ type EntityState struct {
 
 // FightSummary's EncounterDuration now represents the time from the first to last damage event.
 type FightSummary struct {
+	// Saved replay only, including zero-damage and despawned summons.
+	OwnedEntities []OwnedEntityObservation `json:"ownedEntities,omitempty"`
+	OwnedEntitiesAvailable bool `json:"ownedEntitiesAvailable,omitempty"`
 	DamageTakenEventsAvailable bool `json:"damageTakenEventsAvailable,omitempty"`
 	// On-demand naming/share queries only; omitted from ordinary summaries and exports.
 	NamingActivity         map[string][]namingActivityPoint `json:"namingActivity,omitempty"`

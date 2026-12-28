@@ -101,6 +101,9 @@
               },
               "damageTaken": {
                 "const": 1
+              },
+              "ownedEntities": {
+                "const": 1
               }
             }
           },

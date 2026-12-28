@@ -199,6 +199,9 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 	// PASS 1: Get entity appearances and the saved session summary. The summary
 	// is the durable snapshot of aggregate-only data such as overshield totals.
 	entitiesInLog := make(map[string]eventEntityAppear)
+	ownedIDs := make(map[string]bool)
+	ownerKeys := make(map[string]ownedIdentityKey)
+	ambiguousOwned := make(map[string]bool)
 	var savedSessionSummary *SessionSummaryData
 	identity := newLegacyRecordingIdentity()
 	scanner := bufio.NewScanner(file)
@@ -213,13 +216,27 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 			identity.addLine(scanner.Bytes())
 		}
 		switch event.EventId {
-		case eventIdEntityAppear:
+		case eventIdEntityAppear, eventIdOwnedEntityObservation:
 			var appearEvent eventEntityAppear
 			if err := json.Unmarshal(scanner.Bytes(), &appearEvent); err != nil {
 				continue
 			}
-			entitiesInLog[appearEvent.Id] = appearEvent
-			playerCache.UpdateFromAppear(appearEvent)
+			key := ownershipKey(appearEvent)
+			if prior, ok := ownerKeys[appearEvent.Id]; ok && prior != key {
+				ambiguousOwned[appearEvent.Id] = true
+			}
+			ownerKeys[appearEvent.Id] = key
+			if ownedAppearance(appearEvent) {
+				ownedIDs[appearEvent.Id] = true
+			}
+			// Identity-only snapshots fill missing appearances but never replace
+			// an actual appearance or mutate the persistent player cache.
+			if event.EventId == eventIdEntityAppear {
+				entitiesInLog[appearEvent.Id] = appearEvent
+				playerCache.UpdateFromAppear(appearEvent)
+			} else if old, ok := entitiesInLog[appearEvent.Id]; !ok || old.EventId == eventIdOwnedEntityObservation {
+				entitiesInLog[appearEvent.Id] = appearEvent
+			}
 		case eventIdSessionSummary:
 			var wrapper struct {
 				Summary SessionSummaryData `json:"summary"`
@@ -243,6 +260,8 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 
 	// PASS 2: Collect all damage events AND track condition history
 	var allDamageEvents []eventDamage
+	ownedEntities := make([]OwnedEntityObservation, 0)
+	lastOwnedObservation := make(map[string]int)
 
 	// Condition Tracking Data Structures
 	conditionHistory := make(map[string]map[uint32][]ConditionInterval)
@@ -324,13 +343,15 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 							if isMarionette {
 								damageEvent.Id = entity.OwnerId
 							} else {
-								// Pet: preserve source identity before owner attribution.
-								if entity.RaceId != 0 {
-									name := getRaceName(entity.RaceId)
-									if !strings.HasPrefix(name, "Unknown Race (") {
-										damageEvent.PetRaceID, damageEvent.PetName = entity.RaceId, name
-									}
+								// Preserve the instance before crediting the owner. Never
+								// use race or custom name alone as an ownership join.
+								damageEvent.PetEntityID = damageEvent.Id
+								if !ambiguousOwned[damageEvent.Id] {
+									damageEvent.PetOwnerID = entity.OwnerId
 								}
+								damageEvent.PetEntityName = entity.Name
+								damageEvent.PetRaceID = entity.RaceId
+								damageEvent.PetName = knownRaceName(entity.RaceId)
 								damageEvent.Id = entity.OwnerId
 								damageEvent.SkillId = 9999
 							}
@@ -341,9 +362,17 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 				allDamageEvents = append(allDamageEvents, damageEvent)
 			}
 
+		case eventIdOwnedEntityObservation:
+			var appear eventEntityAppear
+			if json.Unmarshal(line, &appear) == nil && ownedIDs[appear.Id] {
+				collectOwnedEntity(&ownedEntities, lastOwnedObservation, appear)
+			}
 		case eventIdEntityAppear:
 			var appear eventEntityAppear
 			if err := json.Unmarshal(line, &appear); err == nil {
+				if ownedIDs[appear.Id] {
+					collectOwnedEntity(&ownedEntities, lastOwnedObservation, appear)
+				}
 				seenAppear[appear.Id] = true
 				targetSeenAppear[appear.Id] = true
 				targetDisappeared[appear.Id] = false
@@ -534,6 +563,9 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 	attachSkillGroupsFromDamageEvents(&summary, allDamageEvents, startTime)
 	// Restore support-only participants before attaching observations.
 	applySavedSupportAndSkillData(&summary, savedSessionSummary)
+	finishOwnedEntities(ownedEntities, entitiesInLog, summary.Players, ambiguousOwned)
+	summary.OwnedEntities = ownedEntities
+	summary.OwnedEntitiesAvailable = true
 	for playerID, player := range summary.Players {
 		if uses := skillActivationsByPlayer[playerID]; len(uses) > 0 {
 			sort.SliceStable(uses, func(i, j int) bool { return uses[i].AtMs < uses[j].AtMs })
@@ -647,6 +679,7 @@ func attachSkillGroupsFromDamageEvents(summary *FightSummary, events []eventDama
 				AtMs: atMs, SkillID: event.SkillId, TargetID: event.TargetId,
 				Damage: event.Damage, Critical: event.IsCritical, Delayed: event.IsDelayed,
 				PetRaceID: event.PetRaceID, PetName: event.PetName,
+				PetEntityID: event.PetEntityID, PetOwnerID: event.PetOwnerID, PetEntityName: event.PetEntityName,
 			})
 			summary.Players[event.Id] = player
 		}
@@ -1211,6 +1244,7 @@ func preciseDamageTakenEvent(event eventDamage, attackerName string) (PreciseDam
 		AtMs: at, TimestampPrecision: precision, Damage: event.Damage,
 		ManaDamage: event.ManaDamage, Critical: event.IsCritical, Delayed: event.IsDelayed,
 		PetRaceID: event.PetRaceID, PetName: event.PetName,
+		PetEntityID: event.PetEntityID, PetOwnerID: event.PetOwnerID, PetEntityName: event.PetEntityName,
 	}, true
 }
 

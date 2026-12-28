@@ -45,7 +45,7 @@ A concise cumulative record of **what changed and why** across this development 
 
 - **Encounter-scoped death flags:** Damage Dealt now displays saved death flags only within the selected target or grouped encounter’s observed time bounds; the complete-session view retains every flag. Missing time evidence does not borrow unrelated session deaths. The Damage Graph is unchanged. [^26]
 
-- **Pet damage context and labeling:** Preserve verified pet Race IDs/names for individual hit labels (generic **Pets** when unknown), and combine aggregate skill `9999` under **Pet / Summon Effects**. Never infer buff/debuff effects from damage. [^24] [^25]
+- **Pet damage context and labeling:** Preserve verified pet Race IDs/names for individual hit labels (generic **Pets** when unknown), and combine aggregate skill `9999` under **Pet / Summon Effects**. Export exact pet instance and owner IDs, names, races and ownership observations (including non-damaging/despawned pets) alongside lossless condition source IDs, without inferring ownership or debuff credit from damage. [^24] [^25] [^84]
 
 - **Arcana appearance consistency:** Respect customized Appearance Settings colors in multi-Arcana gradients and encounter views. Use each recognized skill’s Arcana color for its damage bar, while shared skills inherit the player’s scoped solid color or mixed gradient in the application and HTML report; keep damage lengths unchanged. [^20]
 
@@ -288,3 +288,5 @@ A concise cumulative record of **what changed and why** across this development 
 [^82]: Player headers: [`portableReport.ts`](front/src/utils/portableReport.ts) and [`exporter-scopes.test.cjs`](front/tests/exporter-scopes.test.cjs).
 
 [^83]: Abyss runs and supplemental enemy reports: [`abyssEncounter.ts`](front/src/utils/abyssEncounter.ts), [`targetGrouping.ts`](front/src/utils/targetGrouping.ts), [`reportEncounters.ts`](front/src/utils/reportEncounters.ts), [`portableReport.ts`](front/src/utils/portableReport.ts), [`abyss-grouping.test.cjs`](front/tests/abyss-grouping.test.cjs).
+
+[^84]: Owned entity and condition attribution: [`ownedEntityEvidence.go`](cmd/dilmeterapi/ownedEntityEvidence.go), [`httpHandlerSession.go`](cmd/dilmeterapi/httpHandlerSession.go), [`eventPublisher.go`](cmd/dilmeterapi/eventPublisher.go), [`summary.go`](cmd/dilmeterapi/summary.go), [`companionExport.ts`](front/src/utils/companionExport.ts), [`conditionSource.ts`](front/src/utils/conditionSource.ts), [`owned_entity_evidence_test.go`](cmd/dilmeterapi/owned_entity_evidence_test.go), [`session-bundle.test.cjs`](front/tests/session-bundle.test.cjs).

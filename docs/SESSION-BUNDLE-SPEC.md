@@ -1,6 +1,6 @@
 # Midir session bundle — interoperability specification v1
 
-**Producer:** Midir 64.n (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Scope:** Standalone HTML and offline session-bundle interchange. This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or NDJSON event schema. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
+**Producer:** Midir 64.o (universal HTML bundle introduced in 49.a; supersedes the 49 export choices). **Scope:** Standalone HTML and offline session-bundle interchange. This is an offline exchange contract, not a change to the capture protocol, Companion v1 combat schema, or existing NDJSON event semantics. New recordings may carry additive identity-only EventId 12 snapshots. See [manifest JSON Schema](SESSION-BUNDLE-MANIFEST.schema.json), and [Skill and Export Reference](SKILL-AND-EXPORT-REFERENCE.md).
 
 ## 1. Archive and payload formats
 
@@ -26,7 +26,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 {
   "format": "midir-session-bundle",
   "schemaVersion": 1,
-  "exporterVersion": "64.n",
+  "exporterVersion": "64.o",
   "createdAt": "2026-12-01T00:00:00.000Z",
   "sessionCount": 1,
   "sessions": [
@@ -36,7 +36,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
       "type": "combat-session",
       "payloadFormat": "html-report",
       "dataSchemaVersion": 1,
-      "dataSchemas": {"companion": 1, "skillObservation": 1, "damageHit": 1, "skillUse": 1, "encounter": 1, "timeShift": 1, "damageTaken": 1},
+      "dataSchemas": {"companion": 1, "skillObservation": 1, "damageHit": 1, "skillUse": 1, "encounter": 1, "timeShift": 1, "damageTaken": 1, "ownedEntities": 1},
       "startAt": "2026-11-24T00:00:00.000Z",
       "endAt": "2026-11-24T00:01:30.000Z",
       "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},
@@ -50,7 +50,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 |---|---|
 | `format` | Exact string `midir-session-bundle`. |
 | `schemaVersion` | Integer `1`, manifest format version independent of application version. |
-| `exporterVersion` | Midir release string; `64.n` in this release. Do not interpret as a combat schema version. |
+| `exporterVersion` | Midir release string; `64.o` in this release. Do not interpret as a combat schema version. |
 | `createdAt` | ISO 8601 UTC archive creation instant, with milliseconds. Not recording time. |
 | `sessionCount` | Integer number of successfully included session entries (not necessarily distinct recording IDs). Equals `sessions.length`. |
 | `sessions` | Ordered array of entries; paths are exact case-sensitive ZIP names. |
@@ -62,7 +62,7 @@ Example (illustrative IDs and times; optional hashes omitted here):
 | `type` | Exact `combat-session`. Burst comparison reports are not session bundle entries. |
 | `payloadFormat` | `html-report` for current producer. `report-json` was emitted only by the retired Midir 49 data-only choice; retained in schema v1 for compatibility. |
 | `dataSchemaVersion` | Integer `1`: existing `companion.version`, **not** a new unified report schema. |
-| `dataSchemas` | Explicit version map for each existing stream (`companion`, `skillObservation`, `damageHit`, `skillUse`, `encounter`). All currently 1. Optional `timeShift: 1` describes the additive Time Shift stream in Midir 54+. Optional `damageTaken: 1` describes the incoming event stream when present. |
+| `dataSchemas` | Explicit version map for each existing stream (`companion`, `skillObservation`, `damageHit`, `skillUse`, `encounter`). All currently 1. Optional `timeShift: 1` describes the additive Time Shift stream in Midir 54+. Optional `damageTaken: 1` describes the incoming event stream when present. Optional `ownedEntities: 1` describes the additive recorded identity context inside `companion`. |
 | `startAt`, `endAt` | ISO 8601 UTC from saved summary `startTime` / `endTime` (recorded damage bounds, Unix seconds). Null if unavailable. No invented endpoint, no export/save clock substitution. |
 | `scope` | Object: `playerId` string for single-player export; null for whole-party or explicit multi-player export; optional `playerIds` (sorted unique string IDs, at least two) for explicit multi-player export; `targetId` string or null for all targets; `targetEntityIds` array of strings for a chosen group, otherwise empty. Current batch target scope is always all-targets. |
 | `healingIncomplete` | Boolean; true if incomplete healing was flagged in the saved recording. False means no incomplete flag, not independent proof of complete healing for old recordings. |
@@ -79,7 +79,7 @@ A saved report produced by Midir 49 or later includes the following top-level fi
 "exportMetadata": {
   "schemaVersion": 1,
   "id": "recording-00000000000000000000000000000001",
-  "exporterVersion": "64.n",
+  "exporterVersion": "64.o",
   "startAt": "2026-11-24T00:00:00.000Z",
   "endAt": "2026-11-24T00:01:30.000Z",
   "scope": {"playerId": null, "targetId": null, "targetEntityIds": []},
@@ -95,8 +95,8 @@ The combat evidence schema versions remain unchanged. `exportMetadata.schemaVers
 
 | Existing payload field | Version / interpretation |
 |---|---|
-| `companion` | `format: midir-companion`, `version: 1`; targets, HP, conditions, players, skills, logical/canonical encounters, per-encounter Arcana and provenance. |
-| `damageHitEvents`, `damageHitSchemaVersion` | v1 precise positive hits; `atMs` absolute Unix ms, `relativeMs` relative to summary start, string IDs, damage, critical/delayed and available pet context. |
+| `companion` | `format: midir-companion`, `version: 1`; targets, HP, conditions, players, skills, logical/canonical encounters, per-encounter Arcana and provenance. Additive owned entity identity context (schema 1) preserves pet instance, race, name and ownership; see [identity and condition sources](SKILL-AND-EXPORT-REFERENCE.md#owned-entity-identity-and-condition-sources). |
+| `damageHitEvents`, `damageHitSchemaVersion` | v1 precise positive hits; `atMs` absolute Unix ms, `relativeMs` relative to summary start, string IDs, damage, critical/delayed and available pet context (race, race label and optional exact pet instance, owner and custom name). |
 | `damageTakenEvents`, `damageTakenPlayers`, `damageTakenSchemaVersion`, `damageTakenEvidence` | v1 recorded receiver-scoped incoming HP/mana damage, source ID and timing. See [incoming damage evidence](SKILL-AND-EXPORT-REFERENCE.md#incoming-damage-evidence). Missing/unavailable is not zero damage. |
 | `skillUseEvents`, `skillUseSchemaVersion`, `skillUseEvidence` | v1 independent observed `0x6988` use events; not verified cast counts. Pre-pull relative times may be negative. |
 | `skillObservations`, `skillObservationSchemaVersion` | v1 raw typed skill observations; preserve candidate IDs, actor verification, fields and field types. |

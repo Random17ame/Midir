@@ -14,6 +14,7 @@ const (
 	_               // formerly eventIdSkillStart (9)
 	eventIdEntityHPUpdate
 	eventIdSkillObservation         // combat-gated raw evidence; interpreted at save/export
+	eventIdOwnedEntityObservation   // identity-only combat-start cache snapshot
 	eventIdSessionSummary   eventId = 9999
 )
 
@@ -79,6 +80,9 @@ type eventSkillUse struct {
 }
 
 type eventDamage struct {
+	PetEntityID string `json:"petEntityId,omitempty"`
+	PetOwnerID string `json:"petOwnerId,omitempty"`
+	PetEntityName string `json:"petEntityName,omitempty"`
 	PetRaceID uint32 `json:"petRaceId,omitempty"`
 	PetName   string `json:"petName,omitempty"`
 	eventBase

@@ -1,10 +1,10 @@
-# Skill Recording & Portable Export — Developer Reference (Midir-64.n)
+# Skill Recording & Portable Export — Developer Reference (Midir-64.o)
 
 **Purpose:** Current data contract and best-supported packet interpretations for the Companion. This document describes **what the source does now**, rather than every experiment that led here. Superseded hypotheses are omitted, and unverified dungeon/packet interpretations are marked explicitly. Build success alone does not validate inferred gameplay mechanics.
 
 **Session library:** Saved-session listing transfers compact metadata using a separate derived catalog. The full saved-summary/log endpoints remain authoritative for damage, condition, observation and export evidence. Do not use catalog summaries for replay or scoring. See [Session database](DATABASE-REFERENCE.md#session-library-and-database-layout).
 
-**Current release identifiers:** ordinary session/bundle exporter `64.n`, leaderboard scoring v7, database and existing evidence schemas v1. A release-number change alone is not a scoring or schema migration.
+**Current release identifiers:** ordinary session/bundle exporter `64.o`, leaderboard scoring v7, database and existing evidence schemas v1. A release-number change alone is not a scoring or schema migration.
 
 ## 1. Pipeline and source map
 
@@ -186,6 +186,19 @@ otherwise the event label is **Pets**. This is descriptive context, not
 proof of a pet summon, an applied debuff, or a stack/refresh count. The
 Companion receives available pet identity evidence without a new status-effect
 inference. The display-only label definitions are in `petLabels.ts`.
+
+### Owned entity identity and condition sources
+
+Saved replay preserves recorded identity evidence from entity appearance events (EventId 1) and identity-only combat-entry cache snapshots (EventId 12). The latter use the appearance record's ID/name/race/owner/entity-type fields but carry no HP or conditions and do not constitute a new summon. At combat entry the logger records current observed owned entities and explicit pet type 2 (including those without a known owner), within the existing combat-recording gate. Snapshots are lower priority than ordinary combat events and can be omitted under queue pressure. Normal appearances during combat and existing rollover snapshots remain available. Old NDJSON needs no migration or new packet decoder: re-export to recover its recorded appearances. Missing or dropped source appearances cannot be reconstructed from name or race.
+
+Both individual HTML and batch ZIP embed the following additive object fields in `companion` (version remains 1):
+
+- `ownedEntitiesSchemaVersion: 1`; `ownedEntityEvidence: "recorded" | "unavailable"`. Recorded indicates the replay searched saved events, not that every pet was captured; an empty array is no observed identity evidence.
+- `ownedEntities[]`: `entityId` (exact decimal string), `name` (recorded custom entity name), `raceId` (number or null), `raceName` (registry label or null), `ownerId`, `ownerName`, `secondaryOwnerId`, `secondaryOwnerName` (string or null), `entityType` (recorded code, 2 for pets), `ownershipAmbiguous` (boolean), `firstObservedAt` and `lastObservedAt` (seconds relative to the same session origin, possibly negative), `evidence: "recorded-entity-identity"`. Names are supplemental; unknown names remain null. First/last observation times are not summon, despawn or continuous presence intervals. Repeated matching observations coalesce, distinct identities stay separate. Same entity ID with conflicting owner/race/type evidence is explicitly ambiguous.
+- `damageHitEvents[]` retains the original owner-attributed `playerId` and existing pet-race breakdown; when raw pet identity is available, add `petEntityId`, `petOwnerId` (null when conflicting), `petEntityName` (custom name). Existing `petRaceId` and `petName` retain race ID and race label; unknown race names are not guessed. Incoming exact damage records carry the same optional fields. Do not count these as additional hits.
+- Condition interval `attackerId` is still the original source ID, not a rewritten owner ID. Go adds exact string `attackerEntityId` beside the legacy numeric field in its interval JSON for the frontend. The exporter uses this exact decimal ID; unsafe legacy JS numbers without a precise string become null rather than a fabricated ID.
+
+Join the condition's `attackerId` to `ownedEntities[].entityId`, then use an unambiguous observed owner ID matching the appropriate player identity. Keep primary and secondary owners separate; secondary ownership is not proof of a player caster. The array is session-wide context even in selected-target/player reports because an excluded player or pet can apply a condition to a selected target. It includes non-damaging pets and despawned pets, not merely damage contributors. Multiple pets of the same race/name never collapse across entity IDs; unknown or conflicting ownership remains unassigned. Do not infer a debuff application or buff duration from a hit, appearance, or identity. Previously suppressed refreshes or missing condition events cannot be recovered by this identity addition. Raw events, grouped damage totals, and existing condition uptime reconstruction are not changed for historical logs. New identity snapshots can recover ownership previously missing from new recordings.
 
 ### Encounter-scoped Arcana evidence
 

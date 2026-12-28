@@ -4,14 +4,14 @@ Midir is a Mabinogi combat parser and damage meter with a Go packet-processing
 backend and a Vue/TypeScript frontend. It is based on the
 [KR damage meter](https://gitlab.com/prilus/mabidilmeter).
 
-**Current release:** Midir-64.n.
+**Current release:** Midir-64.o.
 
 Live combat and new recordings use the December 17 combat-action format (`0x7936`). Historical recordings can be reopened and exported with their recorded `0x7926` skill evidence. A post-patch recording verified ordinary damage and multi-Arcana evidence. Re-export older recordings to include restored support-only observations and numeric effect field types. See [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) if damage is missing.
 
 ## Features
 
 - Live and saved damage dealt/taken, DPS, healing, skill breakdowns, boss HP, death flags and Ghost Runner comparisons.
-- Evidence-based target, boss and dungeon-run selections; encounter-scoped Arcana, pet attribution and custom colors.
+- Evidence-based target, boss and dungeon-run selections; encounter-scoped Arcana, pet attribution and custom colors. Export recorded pet/summon identity and ownership for condition-source attribution, even when no pet damage was observed.
 - Persistent session library with compact metadata, nested organizing folders, content/party/schedule filters, and full recording replay on demand.
 - Self-contained interactive HTML reports with dealt/taken scatter views, touchscreen inspection, independent skill/hit selection, Pall, Time Shift and music overlays.
 - Independent 10-, 30- and 60-second boss-damage personal bests, ordinary and Time Shift boards, and Mixed rankings.

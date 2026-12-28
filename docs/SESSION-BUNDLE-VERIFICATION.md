@@ -127,3 +127,13 @@ Midir-64.b additionally covers active-link retrieval, expiration and filename pe
 ## Current package validation
 
 The cumulative 64.n frontend regression suite, Vue typecheck and Vite production build passed on Node 24.24.0, including folder-local selection and drag handler tests, exact incoming source scoping, and mocked batch Share Links. Installed drag-and-drop, current Go compilation, current live capture and deployed Cloudflare/browser integration were not verified in this environment. The documentation cleanup does not change runtime code or evidence schemas. Historical test results above apply to the named checkpoints, not to unexecuted current builds.
+
+**Owned entity export evidence (64.o):** The frontend regression suite, Vue typecheck and Vite production build passed. The bundle fixture exercises non-damaging condition sources, same-name pets with different owners, conflicting ownership, exact 64-bit source IDs, scope/privacy behavior, and legacy summaries without recorded evidence. The saved-replay backend fixture is `TestOwnedEntityExportEvidenceFromSavedLog`; run it after building the embedded UI:
+
+```sh
+MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures go test -count=1 -run TestOwnedEntityExportEvidenceFromSavedLog ./cmd/dilmeterapi
+cd front
+MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures npm test
+```
+
+The Go toolchain was unavailable for this revision's verification; backend compilation, the integrated replay fixture, live pet capture and Companion consumption remain to be verified. Older sessions can recover only the identity evidence actually recorded.

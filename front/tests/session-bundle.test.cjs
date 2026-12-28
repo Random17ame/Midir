@@ -112,7 +112,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.n');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.o');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -124,7 +124,7 @@ async function bundle(items,filename,createdAt=fixed){
     assert.equal(e.payloadSha256,sha(payload));assert.equal(e.fileSha256,sha(file));assert.equal(payload,items[i].payload);
     const p=JSON.parse(payload);assert.equal(e.id,p.exportMetadata.id);assert.equal(e.id,items[i].metadata.id);assert.equal(e.startAt,p.exportMetadata.startAt);assert.equal(e.endAt,p.exportMetadata.endAt);
     assert.deepEqual(e.scope,p.exportMetadata.scope);assert.equal(e.healingIncomplete,p.exportMetadata.healingIncomplete);
-    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);assert.equal(e.dataSchemas.damageTaken,p.damageTakenSchemaVersion);
+    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);assert.equal(e.dataSchemas.damageTaken,p.damageTakenSchemaVersion);assert.equal(e.dataSchemas.ownedEntities,p.companion.ownedEntitiesSchemaVersion);
   }
   if(fixtureDir&&filename)fs.writeFileSync(path.join(fixtureDir,filename),bytes);
   return {manifest,files,size:bytes.length,bytes};
@@ -325,10 +325,61 @@ async function main(){
   const tuanBundle=await bundle([tuanEntry],'song-of-tuan.zip');
   assert.equal(tuanBundle.files.get(tuanBundle.manifest.sessions[0].path).toString(),buildPortableReportHTML(tuan,'Tuan fixture',selection.scope,names,'',selection.privateIds));
   console.log('Song of Tuan ordinary, split/private, target-scoped and bulk evidence preserved.');
+  // Two identical pet names and adjacent 64-bit IDs must not merge; a
+  // nondamaging despawned pet can be a condition source, including split exports.
+  const pets=structuredClone(A);pets.recordingId=id(93);pets.ownedEntitiesAvailable=true;
+  const p1='90071992547409931', p2='90071992547409932', p3='90071992547409933';
+  const sourceOwner=playerId, otherOwner='90071992547409940';
+  const rows=[
+    {entityId:p1,name:'Same pet',raceId:830051,raceName:'Fixture Purrling',ownerId:sourceOwner,ownerName:'Fixture One',entityType:2,firstObservedAt:start-5,lastObservedAt:start+2},
+    {entityId:p2,name:'Same pet',raceId:830051,raceName:'Fixture Purrling',ownerId:otherOwner,ownerName:'Fixture Two',entityType:2,firstObservedAt:start+1,lastObservedAt:start+1},
+    {entityId:p3,name:'Unknown race',raceId:830052,secondaryOwnerId:otherOwner,secondaryOwnerName:'Fixture Two',entityType:2,firstObservedAt:start,lastObservedAt:start,ownershipAmbiguous:true},
+    {entityId:p3,name:'Unknown race',raceId:830052,ownerId:sourceOwner,entityType:2,firstObservedAt:start+50,lastObservedAt:start+50,ownershipAmbiguous:true}
+  ];
+  // Use distinct IDs from the selected player and target.
+  pets.ownedEntities=rows.map((r,i)=>({...r,entityId:'9007199254741993'+(i===3?3:i+1)}));
+  const [petHit,petDebuff,ambiguous]=pets.ownedEntities.map(r=>r.entityId);
+  pets.players[playerId].damageEvents[0]={...pets.players[playerId].damageEvents[0],skillId:9999,petRaceId:830051,petName:'Fixture Purrling',petEntityId:petHit,petOwnerId:sourceOwner,petEntityName:'Same pet'};
+  pets.targets[targetId].conditions={123456:{id:123456,intervals:[
+    {start:start+5,end:start+25,attackerId:Number(petDebuff),attackerEntityId:petDebuff,metaData:'recorded source'},
+    {start:start+27,end:start+28,attackerId:Number(ambiguous),metaData:'legacy rounded'},
+    {start:start+30,end:start+35,attackerId:ambiguous,metaData:'ambiguous owner'}
+  ]}};
+  for(const [scope,target,privateIds] of [['all','',[]],[playerId,targetId,[playerId]]]){
+    const report=JSON.parse(extract(buildPortableReportHTML(pets,'Pet fixture',scope,names,target,privateIds)));
+    const context=report.companion;
+    assert.equal(context.ownedEntitiesSchemaVersion,1);assert.equal(context.ownedEntityEvidence,'recorded');
+    assert.equal(context.ownedEntities.length,4);
+    assert.equal(context.ownedEntities.find(r=>r.entityId===petHit).firstObservedAt,-5);
+    assert.equal(context.ownedEntities.find(r=>r.entityId===petDebuff).ownerId,otherOwner);
+    assert.equal(context.ownedEntities.filter(r=>r.entityId===ambiguous).length,2);
+    assert(context.ownedEntities.filter(r=>r.entityId===ambiguous).every(r=>r.ownershipAmbiguous));
+    assert.deepEqual(context.targets.find(t=>t.entityId===targetId).conditions.map(c=>c.attackerId),[petDebuff,null,ambiguous]);
+    const hit=report.damageHitEvents.find(h=>h.petEntityId===petHit);
+    assert.equal(hit.petOwnerId,sourceOwner);assert.equal(hit.petEntityName,'Same pet');assert.equal(hit.petRaceId,830051);
+    assert(!report.damageHitEvents.some(h=>h.petEntityId===petDebuff),'non-damaging pet identity must not require a hit');
+  }
+  const petEntry=prepareBundleReport(pets,'Pet fixture','pets.ndjson','all',names);
+  await bundle([petEntry],'owned-entities.zip');
+  const unavailable=JSON.parse(buildPortableReportPayload(A,'Older summary','all',names));
+  assert.equal(unavailable.companion.ownedEntityEvidence,'unavailable');assert.deepEqual(unavailable.companion.ownedEntities,[]);
+  // Optional real Go replay fixture verifies the exact original string survives
+  // JSON number conversion, including the no-damage source and manifest.
+  if(fixtureDir && fs.existsSync(path.join(fixtureDir,'owned-entity-summary.json'))){
+    const replay=JSON.parse(fs.readFileSync(path.join(fixtureDir,'owned-entity-summary.json'),'utf8'));
+    const data=JSON.parse(buildPortableReportPayload(replay,'Replay','all',names));
+    const hit=data.damageHitEvents.find(h=>h.petEntityId==='90071992547409931');
+    assert.equal(hit.playerId,'741001');assert.equal(hit.petOwnerId,'741001');
+    const noHit=data.companion.ownedEntities.find(r=>r.entityId==='90071992547409932');
+    assert.equal(noHit.ownerId,'741002');
+    assert.equal(data.companion.targets.find(t=>t.entityId==='741003').conditions.find(c=>c.conditionId===123456).attackerId,noHit.entityId);
+    await bundle([prepareBundleReport(replay,'Replay','replay.ndjson','all',names)],'owned-entities-replay.zip');
+  }
+  console.log('Owned entity identity: exact instance joins, non-damaging and conflicting ownership, scope and ZIP parity passed.');
   const oldHtml=buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names);
   if(process.env.MIDIR_BASELINE_FRONT){
     const baseline=load('portableReport',process.env.MIDIR_BASELINE_FRONT);
-    const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}return p;};
+    const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}if(!prior.companion.ownedEntitiesSchemaVersion){delete p.companion.ownedEntitiesSchemaVersion;delete p.companion.ownedEntityEvidence;delete p.companion.ownedEntities;}return p;};
     const oldPrior=JSON.parse(extract(baseline.buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names)));
     assert.deepEqual(alignTS(JSON.parse(extract(oldHtml)),oldPrior),oldPrior);
     for(const s of [A,B,C,pall,tsFixture,music,tuan]){
@@ -336,7 +387,7 @@ async function main(){
       const after=buildPortableReportHTML(s,title,'all',names);
       const payload=JSON.parse(extract(after)),prior=JSON.parse(extract(before));
       if(prior.exportMetadata)prior.exportMetadata.exporterVersion=payload.exportMetadata.exporterVersion;else delete payload.exportMetadata;
-      assert.deepEqual(alignTS(payload,prior),prior,'preserve every baseline payload field except additive Time Shift evidence and exporter version');
+      assert.deepEqual(alignTS(payload,prior),prior,'preserve every baseline payload field except additive evidence and exporter version');
     }
     console.log('Baseline combat payload and identity fields match (viewer intentionally updated)');
   }

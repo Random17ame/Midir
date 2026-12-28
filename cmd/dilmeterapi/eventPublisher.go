@@ -72,6 +72,7 @@ type eventPublisher struct {
 	preCombatBufferSeconds atomic.Int32
 	preCombatUses          []*eventSkillUse
 	preCombatMu            sync.Mutex
+	ownedSnapshotActive    bool // guarded by processingMu
 
 	// Condition tracking to prevent redundant log spam
 	activeConditions map[uint64]map[uint32]string
@@ -160,6 +161,7 @@ func (t *eventPublisher) ClearCache() {
 }
 func (t *eventPublisher) clearCacheLocked() {
 	t.aggregator.Clear()
+	t.ownedSnapshotActive = false
 	t.preCombatMu.Lock()
 	t.preCombatUses = nil
 	t.preCombatMu.Unlock()
@@ -1025,6 +1027,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 	// Bound the saved event log to active combat targets. Decide at packet time,
 	// not when the asynchronous logger drains its queue after the boss dies.
 	if !t.aggregator.CombatRecordingActive() {
+		t.ownedSnapshotActive = false
 		// Keep only a small, bounded cache of observed player uses. The
 		// regular logger, encounter gate and encounter shutdown are unchanged.
 		if t.preCombatBufferSeconds.Load() > 0 && p.Op == opcodeSkillUse {
@@ -1081,6 +1084,27 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 		default:
 			logger.Println("Log channel full, dropping event!")
 		}
+	}
+	// Capture already-present pets/summons at combat entry. This is identity
+	// evidence only, not a new summon, HP sample, or condition application.
+	if !t.ownedSnapshotActive {
+		t.ownedSnapshotActive = true
+		t.aggregator.mu.RLock()
+		for _, entity := range t.aggregator.entityCache {
+			// Reserve queue capacity for ordinary combat events.
+			if cap(t.logCh) > 0 && len(t.logCh) >= cap(t.logCh)/2 {
+				logger.Println("Log channel busy, skipping remaining owned entity observations!")
+				break
+			}
+			if observation := ownedEntitySnapshot(entity, p.At); observation != nil {
+				select {
+				case t.logCh <- observation:
+				default:
+					logger.Println("Log channel full, dropping owned entity observation!")
+				}
+			}
+		}
+		t.aggregator.mu.RUnlock()
 	}
 }
 
@@ -1187,6 +1211,8 @@ func getEventName(id eventId) string {
 		return "HP Update"
 	case eventIdEntityAppear:
 		return "Entity Appear"
+	case eventIdOwnedEntityObservation:
+		return "Owned Entity Observation"
 	case eventIdEntityDisappear:
 		return "Entity Disappear"
 	case eventIdDamage:

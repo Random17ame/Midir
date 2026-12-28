@@ -1,3 +1,4 @@
+import { exactConditionSource } from './conditionSource';
 import { selectReportPlayers, canonicalReportScope, type ReportPlayerScope } from './reportPlayers';
 import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL } from './petLabels';
 import { resolvePlayerArcana, resolvePlayerArcanaForIds } from './arcanaEncounter';
@@ -25,7 +26,7 @@ function relative(value: unknown, origin: number | null): number | null {
 function conditions(source: Record<number, ConditionStats> | undefined, origin: number | null) {
   return Object.entries(source || {}).flatMap(([id, entry]) => (entry.intervals || []).map(interval => ({
     conditionId: Number(id), start: relative(interval.start, origin), end: relative(interval.end, origin),
-    attackerId: String(interval.attackerId || '') || null, metadata: interval.metaData || null,
+    attackerId: exactConditionSource(interval), metadata: interval.metaData || null,
     evidence: 'saved-condition-interval'
   })).filter(item => item.start !== null && item.end !== null && item.end >= item.start));
 }
@@ -81,6 +82,18 @@ export function buildCompanionExport(summary: FightSummary, title: string, scope
   });
   return {
     format: 'midir-companion', version: 1, timeUnit: 'seconds', timeOrigin: 'encounter-start',
+    // Session-wide identity context is not a damage/participation claim. Keep
+    // non-damaging and despawned pets, including sources owned by an unselected
+    // player, for joins to the original condition attacker ID.
+    ownedEntitiesSchemaVersion: 1,
+    ownedEntityEvidence: summary.ownedEntitiesAvailable ? 'recorded' : 'unavailable',
+    ownedEntities: (summary.ownedEntities || []).map(e => ({
+      entityId: e.entityId, name: e.name, raceId: e.raceId || null, raceName: e.raceName || null,
+      ownerId: e.ownerId || null, ownerName: e.ownerName || null,
+      secondaryOwnerId: e.secondaryOwnerId || null, secondaryOwnerName: e.secondaryOwnerName || null,
+      entityType: e.entityType, ownershipAmbiguous: !!e.ownershipAmbiguous, firstObservedAt: relative(e.firstObservedAt,start),
+      lastObservedAt: relative(e.lastObservedAt,start), evidence:'recorded-entity-identity'
+    })),
     session: {title, scope: typeof scope === 'string' ? scope : 'selected', ...(typeof scope !== 'string' ? {playerIds:scope} : {}), targetScope:targetId?'selected-target':'all-targets', targetId:targetId||null, targetEntityIds:targetMembers, startUnixSeconds: start, durationSeconds: duration},
     provenance: {skillEvents: 'damage-hit-groups-not-verified-casts', conditions: 'saved-intervals',
       encounterCompletion: 'per-entity-evidence-and-matched-gate1-replacement-zero-hp'},
