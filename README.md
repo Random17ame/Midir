@@ -4,7 +4,9 @@ Midir is a Mabinogi combat parser and damage meter with a Go packet-processing
 backend and a Vue/TypeScript frontend. It is based on the
 [KR damage meter](https://gitlab.com/prilus/mabidilmeter).
 
-**Current release:** Midir-64.o.
+**Current release:** Midir-64.q.
+
+Saved HTML/ZIP exports include per-player HP/Max HP and independent observed Veil of Life capacity/reduction changes when recorded (see [export reference](docs/SKILL-AND-EXPORT-REFERENCE.md)).
 
 Live combat and new recordings use the December 17 combat-action format (`0x7936`). Historical recordings can be reopened and exported with their recorded `0x7926` skill evidence. A post-patch recording verified ordinary damage and multi-Arcana evidence. Re-export older recordings to include restored support-only observations and numeric effect field types. See [packet diagnostics](docs/PACKET-DIAGNOSTICS.md) if damage is missing.
 

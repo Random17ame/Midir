@@ -21,5 +21,13 @@ vm.runInNewContext(code,{module:mod,exports:mod.exports,require:n=>{assert.equal
  const panel=fs.readFileSync(path.join(root,'components/SessionPanel.vue'),'utf8');
  assert.match(panel,/batchDialog.privacy" title="Public report links are unavailable for Private exports" @click="saveBatchExport\(false,true\)"/);
  assert.match(panel,/if\(link&&privacy\)throw/);assert.match(panel,/if\(link\)openBatchReportLink\(filename,blob,/);
+ const settings=fs.readFileSync(path.join(root,'components/ReportShareSettings.vue'),'utf8');
+ const instructions=settings.slice(settings.indexOf('<ol class="ml-5 mt-0'),settings.indexOf('</ol>'));
+ const headings=['Create a Cloudflare account.','Create storage for your reports.','Create your Worker.', "Install Midir's sharing code.",'Connect your storage.','Create your private upload key.','Enable automatic cleanup.','Connect Midir to Cloudflare.'];
+ let previous=-1;for(const heading of headings){const index=instructions.indexOf('<strong>'+heading+'</strong>');assert(index>previous,heading+' is present in order');previous=index;}
+ for(const text of ['Storage &amp; databases → R2 Object Storage','Compute → Workers &amp; Pages','<code>exports</code>','<code>share-links</code>','<strong>Add a binding</strong>','<code>REPORTS</code>','<code>UPLOAD_KEY</code>','<code>15 * * * *</code>','@click="copyWorker"','@click="showCode"'])assert(instructions.includes(text),text);
+ assert(!settings.includes('Browser-only setup.'));assert(!settings.includes('Set a neutral workers.dev subdomain if asked'));
+ assert(settings.includes('@click="generateKey"')&&settings.includes('@click="copyKey"')&&settings.includes('@click="downloadSetup"')&&settings.includes('@click="test"'));
+ console.log('Beginner sharing setup: eight steps, sidebar paths, exact binding/secret names, and retained setup controls passed.');
  console.log('Batch share: v1 preflight guard, v2 exact ZIP upload, single HTML compatibility, Private restriction passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

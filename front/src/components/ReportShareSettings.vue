@@ -17,21 +17,111 @@
   </div>
  </v-card>
  <v-expansion-panels class="mb-4" v-model="setupPanel"><v-expansion-panel value="setup"><v-expansion-panel-title>Set up your own report service</v-expansion-panel-title><v-expansion-panel-text>
- <p class="text-body-2 my-2">Browser-only setup. No terminal, Node.js, or AI prompt required. Already connected? To enable batch links, copy and deploy the updated Worker code in your existing Worker. Keep your bucket, key and bindings.</p>
- <ol class="ml-5 my-2 text-body-2">
-  <li class="mb-2"><strong>Create storage.</strong> Open the <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare dashboard</a> and enable R2. Create a Standard bucket named <code>midir-private-reports</code>. Keep public access disabled.</li>
-  <li class="mb-2"><strong>Create a Worker.</strong> Workers &amp; Pages → Create application → Hello World → Deploy. Name it <code>midir-report-sharing</code> or choose an unused name. Set a neutral workers.dev subdomain if asked. Skip AI or Git onboarding.</li>
-  <li class="mb-2"><strong>Install the code.</strong> Open Edit code. Replace all template JavaScript with the code below and Deploy.
+ <ol class="ml-5 mt-0 mb-3 text-body-2">
+  <li class="mb-4">
+   <strong>Create a Cloudflare account.</strong>
+   <ul class="ml-5 mt-1">
+    <li>Open the <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard</a>.</li>
+    <li>Create a free Cloudflare account or sign in to an existing account.</li>
+   </ul>
+   <p class="text-caption text-medium-emphasis mt-1">Choose your account name carefully, as it may appear in your generated share links.</p>
+  </li>
+  <li class="mb-4">
+   <strong>Create storage for your reports.</strong>
+   <ul class="ml-5 mt-1">
+    <li>In the sidebar, navigate to <strong>Storage &amp; databases → R2 Object Storage</strong>.</li>
+    <li>If prompted, activate R2 and complete the billing setup.
+     <p class="text-caption text-medium-emphasis mt-1 mb-1">Under normal usage, even several links a week should remain within the free monthly allowance. Excessive storage or traffic may incur charges.</p>
+    </li>
+    <li>Click <strong>Create Bucket</strong>.</li>
+    <li>Enter <code>exports</code> as the bucket name (or choose your own name).</li>
+    <li>Select <strong>Standard</strong> storage and leave the location on Automatic.</li>
+    <li>Click <strong>Create Bucket</strong>.</li>
+    <li>Leave public access disabled.</li>
+   </ul>
+  </li>
+  <li class="mb-4">
+   <strong>Create your Worker.</strong>
+   <ul class="ml-5 mt-1">
+    <li>In the sidebar, navigate to <strong>Compute → Workers &amp; Pages</strong>.</li>
+    <li>Click <strong>Create application</strong>.</li>
+    <li>Select <strong>Hello World</strong>.</li>
+    <li>Name your Worker <code>share-links</code> (or choose your own name).</li>
+    <li>Click <strong>Deploy</strong>.</li>
+   </ul>
+  </li>
+  <li class="mb-4">
+   <strong>Install Midir's sharing code.</strong>
+   <ul class="ml-5 mt-1">
+    <li>Click <strong>Copy Worker Code</strong> below.</li>
+    <li>Return to Cloudflare and navigate to <strong>Compute → Workers &amp; Pages → share-links</strong> (or your chosen Worker name).</li>
+    <li>Click <strong>Edit code</strong> in the upper-right corner.</li>
+    <li>Click inside the code editor and press <strong>Ctrl+A</strong>, followed by <strong>Ctrl+V</strong> (Cmd+A and Cmd+V on macOS).</li>
+    <li>Click <strong>Deploy</strong>.</li>
+   </ul>
    <div class="d-flex flex-wrap ga-2 my-2"><v-btn size="small" variant="tonal" prepend-icon="mdi-content-copy" :disabled="busy" @click="copyWorker">Copy Worker Code</v-btn><v-btn size="small" variant="text" :disabled="busy" @click="showCode">Show code</v-btn></div>
    <v-textarea v-if="workerCodeVisible" :model-value="workerCode" label="Worker code (copy all)" readonly rows="5" hide-details class="mb-2"/>
   </li>
-  <li class="mb-2"><strong>Connect storage.</strong> Worker → Bindings → Add binding → R2 bucket. Variable name: <code>REPORTS</code>. Select the bucket from step 1 and save/deploy.</li>
-  <li class="mb-2"><strong>Set your key.</strong> Use Generate Upload Key below, then Copy Upload Key. In the Worker, Settings → Variables and Secrets → Add → Secret. Name: <code>UPLOAD_KEY</code>. Paste the key and deploy/save. Keep the key private; never paste it into the source code.</li>
-  <li class="mb-2"><strong>Enable cleanup.</strong> Worker → Settings → Triggers → Cron Triggers (or Trigger Events). Add <code>15 * * * *</code> to delete expired reports every hour.</li>
-  <li><strong>Connect Midir.</strong> Copy the production HTTPS workers.dev address from the Worker overview into Service URL below (not a preview URL). Save and Test connection, then try sharing a report. To remove your username from the address, change Your subdomain on the Workers &amp; Pages page. This affects every Worker in the account and may break old links. Update the URL here and re-enter your existing key.</li>
+  <li class="mb-4">
+   <strong>Connect your storage.</strong>
+   <ul class="ml-5 mt-1">
+    <li>Navigate to <strong>Compute → Workers &amp; Pages → share-links</strong>.</li>
+    <li>On the <strong>Overview</strong> page, locate the <strong>Bindings</strong> section.</li>
+    <li>Click <strong>Add a binding</strong>.</li>
+    <li>Select <strong>R2 bucket</strong>.</li>
+    <li>Enter the following:
+     <dl class="ml-3 my-1">
+      <dt class="font-weight-medium">Variable name</dt><dd class="ml-3"><code>REPORTS</code></dd>
+      <dt class="font-weight-medium mt-1">R2 bucket</dt><dd class="ml-3"><code>exports</code> (or the bucket created in Step 2)</dd>
+     </dl>
+    </li>
+    <li>Save and deploy your changes.</li>
+   </ul>
+  </li>
+  <li class="mb-4">
+   <strong>Create your private upload key.</strong>
+   <ul class="ml-5 mt-1">
+    <li>Return to Midir.</li>
+    <li>Click <strong>Generate Upload Key</strong>, then <strong>Copy Upload Key</strong> below these instructions.</li>
+    <li>Return to Cloudflare and navigate to <strong>Compute → Workers &amp; Pages → share-links → Settings</strong>.</li>
+    <li>Find <strong>Variables and Secrets</strong> and click <strong>Add</strong>.</li>
+    <li>Enter the following:
+     <dl class="ml-3 my-1">
+      <dt class="font-weight-medium">Type</dt><dd class="ml-3">Secret</dd>
+      <dt class="font-weight-medium mt-1">Variable name</dt><dd class="ml-3"><code>UPLOAD_KEY</code></dd>
+      <dt class="font-weight-medium mt-1">Value</dt><dd class="ml-3">Paste your copied key</dd>
+     </dl>
+    </li>
+    <li>Click <strong>Deploy</strong>.</li>
+   </ul>
+   <p class="text-caption text-medium-emphasis mt-1">Keep this key private. It prevents unauthorized uploads to your storage.</p>
+  </li>
+  <li class="mb-4">
+   <strong>Enable automatic cleanup.</strong>
+   <ul class="ml-5 mt-1">
+    <li>Navigate to <strong>Compute → Workers &amp; Pages → share-links → Settings</strong>.</li>
+    <li>Find <strong>Triggers</strong> or <strong>Trigger Events</strong>.</li>
+    <li>Add a <strong>Cron Trigger</strong>.</li>
+    <li>Enter the following schedule: <code>15 * * * *</code></li>
+    <li>Save your changes.</li>
+   </ul>
+   <p class="text-caption text-medium-emphasis mt-1">This automatically removes expired reports every hour.</p>
+  </li>
+  <li>
+   <strong>Connect Midir to Cloudflare.</strong>
+   <ul class="ml-5 mt-1">
+    <li>Navigate to <strong>Compute → Workers &amp; Pages → share-links</strong>.</li>
+    <li>On the <strong>Overview</strong> page, copy the website address displayed near the top (not a preview URL). It should look similar to: <code class="d-block my-1" style="overflow-wrap:anywhere">https://share-links.example.workers.dev</code></li>
+    <li>Return to Midir and paste this address into <strong>Service URL</strong>.</li>
+    <li>Click <strong>Save</strong>, then <strong>Test Connection</strong>.</li>
+    <li>Once connected successfully, try sharing a saved session.</li>
+   </ul>
+  </li>
  </ol>
- <p class="text-caption">Each user deploys their own service. <a href="https://developers.cloudflare.com/r2/pricing/" target="_blank" rel="noopener noreferrer">R2 pricing</a> · <a href="https://developers.cloudflare.com/workers/platform/pricing/" target="_blank" rel="noopener noreferrer">Workers pricing</a>. Usage charges may apply. The optional setup ZIP includes the full guide, code and command-line scripts.</p><v-btn class="mt-3" variant="tonal" prepend-icon="mdi-download" :disabled="busy" @click="downloadSetup">Download setup package</v-btn></v-expansion-panel-text></v-expansion-panel></v-expansion-panels>
- <template v-if="config?.canManage"><v-text-field v-model="url" label="Service URL" placeholder="https://midir-report-sharing.example.workers.dev" :disabled="busy"/><v-text-field v-model="key"  :type="keyVisible ? 'text' : 'password'" autocomplete="off" label="Private upload key (blank retains key for unchanged URL)" :disabled="busy"/><div class="d-flex flex-wrap ga-2 mb-2"><v-btn size="small" variant="tonal" :disabled="busy || config.configured || !!key" @click="generateKey">Generate Upload Key</v-btn><v-btn size="small" variant="text" :disabled="busy || !key" @click="copyKey">Copy Upload Key</v-btn><v-btn size="small" variant="text" :disabled="busy || !key" @click="keyVisible=!keyVisible">{{keyVisible ? 'Hide key' : 'Show key'}}</v-btn></div><v-switch v-model="lan" label="Allow trusted LAN devices to create public share links" :disabled="busy"/>
+ <p class="text-body-2 mb-2"><strong>Already connected?</strong> If a Worker code update is needed, repeat Step 4 using your existing Worker. Keep your existing storage, binding and upload key.</p>
+ <p class="text-caption text-medium-emphasis mb-2">The storage and Worker names are only suggestions. If you choose different names, select those when following the steps. Only <code>REPORTS</code> and <code>UPLOAD_KEY</code> must match exactly.</p>
+ <p class="text-caption"><a href="https://developers.cloudflare.com/r2/pricing/" target="_blank" rel="noopener noreferrer">Storage pricing</a> · <a href="https://developers.cloudflare.com/workers/platform/pricing/" target="_blank" rel="noopener noreferrer">Worker pricing</a>. The optional setup ZIP includes the full guide, code and command-line scripts.</p><v-btn class="mt-3" variant="tonal" prepend-icon="mdi-download" :disabled="busy" @click="downloadSetup">Download setup package</v-btn></v-expansion-panel-text></v-expansion-panel></v-expansion-panels>
+ <template v-if="config?.canManage"><v-text-field v-model="url" label="Service URL" placeholder="https://share-links.example.workers.dev" :disabled="busy"/><v-text-field v-model="key"  :type="keyVisible ? 'text' : 'password'" autocomplete="off" label="Private upload key (blank retains key for unchanged URL)" :disabled="busy"/><div class="d-flex flex-wrap ga-2 mb-2"><v-btn size="small" variant="tonal" :disabled="busy || config.configured || !!key" @click="generateKey">Generate Upload Key</v-btn><v-btn size="small" variant="text" :disabled="busy || !key" @click="copyKey">Copy Upload Key</v-btn><v-btn size="small" variant="text" :disabled="busy || !key" @click="keyVisible=!keyVisible">{{keyVisible ? 'Hide key' : 'Show key'}}</v-btn></div><v-switch v-model="lan" label="Allow trusted LAN devices to create public share links" :disabled="busy"/>
  <div class="d-flex flex-wrap ga-2"><v-btn color="primary" :disabled="busy" @click="save">Save</v-btn><v-btn :disabled="busy||!config.configured" @click="test">Test connection</v-btn><v-btn :disabled="busy||!config.configured" @click="disconnect">Disconnect</v-btn></div>
  </template>
  <v-alert v-else-if="config" type="info" variant="tonal">Manage Share Links using localhost on the capture computer. LAN uploads require the host's explicit permission.</v-alert>

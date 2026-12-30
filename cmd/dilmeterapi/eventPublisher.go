@@ -706,6 +706,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 				eventBase: eventBase{
 					EventId: eventIdEntityDisappear,
 					At:      p.At.Unix(),
+					AtMs:    p.At.UnixMilli(),
 					Id:      strconv.FormatUint(dID, 10),
 				},
 			})
@@ -721,6 +722,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 					eventBase: eventBase{
 						EventId: eventIdEntityDisappear,
 						At:      p.At.Unix(),
+					AtMs:    p.At.UnixMilli(),
 						Id:      strconv.FormatUint(dID, 10),
 					},
 				})
@@ -752,6 +754,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 						eventBase: eventBase{
 							EventId: eventIdCharacterConditionEnable,
 							At:      p.At.Unix(),
+					AtMs:    p.At.UnixMilli(),
 							Id:      strconv.FormatUint(cond.Id, 10),
 						},
 						CCId:       cond.CCId,
@@ -772,6 +775,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 					eventBase: eventBase{
 						EventId: eventIdCharacterConditionDisable,
 						At:      p.At.Unix(),
+					AtMs:    p.At.UnixMilli(),
 						Id:      strconv.FormatUint(cond.Id, 10),
 					},
 					CCId: cond.CCId,
@@ -878,6 +882,14 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 		if !isPlayer && !t.aggregator.IsCombatTarget(statPack.EntityId) {
 			break
 		}
+		if isPlayer {
+			_, hasHP := statPack.Stats[28]
+			_, hasBase := statPack.Stats[30]
+			_, hasAdditional := statPack.Stats[31]
+			if !(hasHP || hasBase || hasAdditional) || !validHealthPair(curHP, maxHP) {
+				break
+			}
+		}
 
 		// Look up or create the last logged HP state
 		state, found := t.hpLogStates[statPack.EntityId]
@@ -893,7 +905,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 
 		// Apply HP change threshold check:
 		// Skip if this is not the first log, HP is not 0, Max HP didn't change, and the delta is < 0.1% of Max HP
-		if !state.LastLoggedAt.IsZero() && curHP > 0 && baseHP == state.LastBaseHP && additionalHP == state.LastBonusHP {
+		if !isPlayer && !state.LastLoggedAt.IsZero() && curHP > 0 && baseHP == state.LastBaseHP && additionalHP == state.LastBonusHP {
 			hpDiff := curHP - state.LastCurrentHP
 			if hpDiff < 0 {
 				hpDiff = -hpDiff
@@ -911,7 +923,8 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 		//    - If recently active in combat (within 5 seconds), log at most once per 3.0s.
 		//    - If idle, log at most once per 10.0s.
 		shouldLog := false
-		if curHP == 0 {
+		if isPlayer || curHP == 0 {
+			// Player HP changes are independent of attack packets; retain changed values.
 			shouldLog = true
 		} else if baseHP != state.LastBaseHP || additionalHP != state.LastBonusHP {
 			shouldLog = true
@@ -934,6 +947,7 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 				eventBase: eventBase{
 					EventId: eventIdEntityHPUpdate,
 					At:      p.At.Unix(),
+					AtMs:    p.At.UnixMilli(),
 					Id:      strconv.FormatUint(statPack.EntityId, 10),
 				},
 				CurrentHP:    curHP,
@@ -1085,11 +1099,33 @@ func (t *eventPublisher) logPacketAsEvent(p *packet.GamePacket) {
 			logger.Println("Log channel full, dropping event!")
 		}
 	}
-	// Capture already-present pets/summons at combat entry. This is identity
-	// evidence only, not a new summon, HP sample, or condition application.
+	// Capture cached player HP/shield and already-present owned entities at
+	// combat entry. These are state observations, not new casts or spawns.
 	if !t.ownedSnapshotActive {
 		t.ownedSnapshotActive = true
 		t.aggregator.mu.RLock()
+		for _, entity := range t.aggregator.entityCache {
+			if !IsPlayer(entity) || !validHealthPair(entity.CurrentHP, entity.MaxHP) {
+				continue
+			}
+			if cap(t.logCh) > 0 && len(t.logCh) >= cap(t.logCh)/2 {
+				break
+			}
+			baseline := &eventPlayerHealthBaseline{
+				eventBase: eventBase{EventId: eventIdPlayerHealthBaseline, At: p.At.Unix(), AtMs: p.At.UnixMilli(), Id: strconv.FormatUint(entity.Id, 10)},
+				CurrentHP: entity.CurrentHP, MaxHP: entity.MaxHP,
+			}
+			metadata, active := t.activeConditions[entity.Id][999]
+			baseline.VeilActive = &active
+			if active {
+				baseline.VeilMetadata = &metadata
+			}
+			select {
+			case t.logCh <- baseline:
+			default:
+				logger.Println("Log channel full, dropping player health baseline!")
+			}
+		}
 		for _, entity := range t.aggregator.entityCache {
 			// Reserve queue capacity for ordinary combat events.
 			if cap(t.logCh) > 0 && len(t.logCh) >= cap(t.logCh)/2 {
@@ -1124,6 +1160,7 @@ func newEventFromEntity(entity *packet.EntityInfo, at time.Time) iEvent {
 		eventBase: eventBase{
 			EventId: eventIdEntityAppear,
 			At:      at.Unix(),
+			AtMs:    at.UnixMilli(),
 			Id:      strconv.FormatUint(entity.Id, 10),
 		},
 		Name:             entity.Name,
@@ -1187,6 +1224,11 @@ func (t *eventPublisher) addClient(ctx context.Context, ch chan<- []byte) uint32
 
 // Helper to track conditions from an appearing entity
 func (t *eventPublisher) trackEntityConditions(entityID uint64, condMap map[uint32]*packet.EntityCharacterCondition) {
+	// An appearance provides the current condition list. Do not carry an
+	// earlier Veil of Life into a new appearance that lacks condition 999.
+	if _, ok := condMap[999]; !ok {
+		delete(t.activeConditions[entityID], 999)
+	}
 	if len(condMap) == 0 {
 		return
 	}
@@ -1213,6 +1255,8 @@ func getEventName(id eventId) string {
 		return "Entity Appear"
 	case eventIdOwnedEntityObservation:
 		return "Owned Entity Observation"
+	case eventIdPlayerHealthBaseline:
+		return "Player Health Baseline"
 	case eventIdEntityDisappear:
 		return "Entity Disappear"
 	case eventIdDamage:

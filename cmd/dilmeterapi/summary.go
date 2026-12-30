@@ -196,6 +196,7 @@ type SkillHitMeta struct {
 
 // PlayerStats is now more detailed.
 type PlayerStats struct {
+	HealthHistory *PlayerHealthHistory `json:"healthHistory,omitempty"` // saved player observations only
 	ID                  string                     `json:"id"`
 	Name                string                     `json:"name"`
 	TalentIcon          string                     `json:"talentIcon,omitempty"`

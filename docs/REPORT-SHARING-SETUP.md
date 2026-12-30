@@ -1,22 +1,101 @@
 # Optional temporary report sharing
 
-This service belongs to the individual Midir user. It does not use the developer's Cloudflare account, Arcana Companion, a public R2 bucket, a Discord bot, or a running capture computer once a report is uploaded. It serves standalone session and leaderboard/TS Burstboard HTML unchanged, or multiple session reports from a single batch ZIP. ZIP and CSV sharing remain available through Discord or local downloads; CSV is not hosted.
-
 ## First-time setup (browser only)
 
-No PowerShell, Node.js, command line, GitHub or AI onboarding is required. Use the Cloudflare dashboard in your browser and Midir on the capture computer via localhost. Existing working deployments can skip this entire section; keep the same URL, key and bucket.
+1. **Create a Cloudflare account.**
+   - Open the [Cloudflare Dashboard](https://dash.cloudflare.com/).
+   - Create a free Cloudflare account or sign in to an existing account.
 
-1. **Create storage.** Sign in to your own [Cloudflare dashboard](https://dash.cloudflare.com/). Open **R2 Object Storage**, enable R2 if necessary, then create a Standard bucket named `midir-private-reports` (or another unused name). Leave public access disabled. Cloudflare may require a payment method; review [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/). Free allowances are not a hard spending limit.
-2. **Create a Worker.** Go to **Workers & Pages → Create application → Hello World** (sometimes called Start with Hello World). Name the Worker `midir-report-sharing` or choose an unused name. Deploy the template. If prompted, set a free `workers.dev` subdomain. Choose the actual Hello World Worker, not an AI prompt, Pages site, or Git integration. [Cloudflare dashboard guide](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/#via-the-cloudflare-dashboard).
-3. **Install the report code.** In the Worker, select **Edit code**. In Midir → Settings → Share Links, click **Copy Worker Code**. Alternatively download the setup ZIP and open `worker.mjs` in a text editor (do not execute it). Replace the entire contents of the template's JavaScript file with that code, then click **Deploy**. The code is ready to paste and requires no modifications or dependencies.
-4. **Connect the bucket.** In the Worker dashboard open **Bindings → Add binding** (or Settings → Bindings). Choose **R2 bucket**, enter the exact variable name `REPORTS`, and select the private bucket from step 1. Save/deploy the binding. Do not create a public R2 URL or paste R2 API credentials into Midir. [Bindings reference](https://developers.cloudflare.com/workers/runtime-apis/bindings/).
-5. **Set the upload key.** In Midir, click **Generate Upload Key** and **Copy Upload Key**. Alternatively generate a random 64-character hexadecimal password in a password manager. In the Worker dashboard open **Settings → Variables and Secrets → Add**; choose **Secret**, set the name to `UPLOAD_KEY`, paste the generated key as its value and deploy/save. Do not put the key into the Worker source code. Keep the same key in Midir's Private upload key field. [Cloudflare secrets guide](https://developers.cloudflare.com/workers/configuration/secrets/).
-6. **Enable automatic cleanup.** Under the Worker's **Settings → Triggers → Cron Triggers** (sometimes Trigger Events), add the custom cron expression `15 * * * *`, which deletes expired reports every hour at minute 15 UTC. Save. Links already enforce expiration even before cleanup, but this scheduled trigger is needed to reclaim storage. [Cron trigger guide](https://developers.cloudflare.com/workers/configuration/cron-triggers/). The default maximum of 100 active reports needs no setting; optionally add a text variable `MAX_REPORTS` with a lower positive integer.
-7. **Connect Midir.** Copy the production HTTPS `https://midir-report-sharing.<your-subdomain>.workers.dev` address from the Worker's Overview/Domains & Routes (enable the production workers.dev route if needed; not a preview URL). Paste it into Midir's Service URL field. Check that the Private upload key is the same value as the Worker secret, then Save and Test connection. Keep the key and `share-links.json` private. For other trusted local-network devices, explicitly enable LAN uploads on the host. Never expose Midir's port to the internet.
+   *Choose your account name carefully, as it may appear in your generated share links.*
+
+2. **Create storage for your reports.**
+   - In the sidebar, navigate to **Storage & databases → R2 Object Storage**.
+   - If prompted, activate R2 and complete the billing setup.
+
+     *Under normal usage, even several links a week should remain within the free monthly allowance. Excessive storage or traffic may incur charges.*
+
+   - Click **Create Bucket**.
+   - Enter `exports` as the bucket name (or choose your own name).
+   - Select **Standard** storage and leave the location on Automatic.
+   - Click **Create Bucket**.
+   - Leave public access disabled.
+
+3. **Create your Worker.**
+   - In the sidebar, navigate to **Compute → Workers & Pages**.
+   - Click **Create application**.
+   - Select **Hello World**.
+   - Name your Worker `share-links` (or choose your own name).
+   - Click **Deploy**.
+
+4. **Install Midir's sharing code.**
+   - In Midir, open **Settings → Share Links**, and click **Copy Worker Code**. If using the downloaded setup ZIP instead, open `worker.mjs` in a text editor and copy its entire contents (do not execute it).
+   - Return to Cloudflare and navigate to **Compute → Workers & Pages → share-links** (or your chosen Worker name).
+   - Click **Edit code** in the upper-right corner.
+   - Click inside the code editor and press **Ctrl+A**, followed by **Ctrl+V** (Cmd+A and Cmd+V on macOS).
+   - Click **Deploy**.
+
+5. **Connect your storage.**
+   - Navigate to **Compute → Workers & Pages → share-links**.
+   - On the **Overview** page, locate the **Bindings** section.
+   - Click **Add a binding**.
+   - Select **R2 bucket**.
+   - Enter the following:
+
+     | Setting | Value |
+     |---|---|
+     | Variable name | `REPORTS` |
+     | R2 bucket | `exports` (or the bucket created in Step 2) |
+
+   - Save and deploy your changes.
+
+6. **Create your private upload key.**
+   - Return to Midir.
+   - Click **Generate Upload Key**, then **Copy Upload Key** below the instructions.
+   - Return to Cloudflare and navigate to **Compute → Workers & Pages → share-links → Settings**.
+   - Find **Variables and Secrets** and click **Add**.
+   - Enter the following:
+
+     | Setting | Value |
+     |---|---|
+     | Type | Secret |
+     | Variable name | `UPLOAD_KEY` |
+     | Value | Paste your copied key |
+
+   - Click **Deploy**.
+
+   *Keep this key private. It prevents unauthorized uploads to your storage.*
+
+7. **Enable automatic cleanup.**
+   - Navigate to **Compute → Workers & Pages → share-links → Settings**.
+   - Find **Triggers** or **Trigger Events**.
+   - Add a **Cron Trigger**.
+   - Enter the following schedule: `15 * * * *`
+   - Save your changes.
+
+   *This automatically removes expired reports every hour.*
+
+8. **Connect Midir to Cloudflare.**
+   - Navigate to **Compute → Workers & Pages → share-links**.
+   - On the **Overview** page, copy the website address displayed near the top (not a preview URL). It should look similar to `https://share-links.example.workers.dev`.
+   - Return to Midir and paste this address into **Service URL**.
+   - Click **Save**, then **Test Connection**.
+   - Once connected successfully, try sharing a saved session.
+
+**Already connected?** If a Worker code update is needed, repeat Step 4 using your existing Worker. Keep your existing storage, binding and upload key.
+
+The storage and Worker names are only suggestions. If you choose different names, select those when following the steps. Only `REPORTS` and `UPLOAD_KEY` must match exactly.
+
+[Storage pricing](https://developers.cloudflare.com/r2/pricing/) · [Worker pricing](https://developers.cloudflare.com/workers/platform/pricing/). Free allowances are not a hard spending limit. 
+
+No terminal, GitHub, AI onboarding or programming is needed for these browser steps. Use Midir on the capture computer via localhost. Never paste the upload key into the Worker source, enable a public R2 URL, or enter R2 API credentials into Midir. The generated upload key must match the Worker secret. Links enforce expiry even if the cleanup trigger has not yet run; the trigger reclaims storage. The default cap of 100 active reports needs no setting; optionally set the text variable `MAX_REPORTS` to a lower positive integer.
+
+This service belongs to the individual Midir user and remains available after upload without a running capture computer. It serves standalone session and leaderboard/TS Burstboard HTML unchanged, or multiple session reports from a single batch ZIP. ZIP and CSV sharing remain available through Discord or local downloads; CSV is not hosted.
+
+Official Cloudflare resources: [Worker creation](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/#via-the-cloudflare-dashboard), [R2 storage](https://developers.cloudflare.com/r2/get-started/workers-api/), [bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/), [secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
 
 ## Remove your username from share URLs
 
-The middle label in a `worker.account-subdomain.workers.dev` URL is the account-wide Workers subdomain. In Cloudflare → Workers & Pages, select Change next to Your subdomain and choose an available neutral label. This changes the default address of all Workers in that account; existing links may stop working. Pages project addresses are separate. Keep the same Worker, private bucket and upload key. In Midir update Service URL, re-enter the existing upload key (required when the URL changes), then Save and Test connection. Existing reports can be listed again at the new address. See [Cloudflare workers.dev configuration](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Custom domains are not accepted by this release of Midir; no domain purchase is needed.
+The middle label in a `worker.account-subdomain.workers.dev` URL is the account-wide Workers subdomain. In Cloudflare → Compute → Workers & Pages, select Change next to Your subdomain and choose an available neutral label. This changes the default address of all Workers in that account; existing links may stop working. Pages project addresses are separate. Keep the same Worker, private bucket and upload key. In Midir update Service URL, re-enter the existing upload key (required when the URL changes), then Save and Test connection. Existing reports can be listed again at the new address. See [Cloudflare workers.dev configuration](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Custom domains are not accepted by this release of Midir; no domain purchase is needed.
 
 ## Batch Share Links
 
@@ -32,7 +111,7 @@ If Test connection fails, verify the production URL, deployed code and matching 
 
 ## Optional command-line setup
 
-For users who prefer Wrangler automation, the original `setup.ps1` (Windows) and `setup.sh` (macOS/Linux) scripts remain in the deployment ZIP. Install a supported [Node.js LTS](https://nodejs.org/) first. In the extracted folder run `powershell -ExecutionPolicy Bypass -File .\setup.ps1` or `sh setup.sh`. Authorize the intended account. After the browser opens, return to the terminal and wait for the deployment and secret-installation commands to finish; copy the printed Worker URL and upload key into Midir. Ignore unrelated Cloudflare AI onboarding. These scripts are for new deployments; rerunning them rotates the key. If R2 provisioning fails, create the private bucket named in `wrangler.toml` first. Do not rerun against an existing working deployment just to update these instructions.
+For users who prefer Wrangler automation, the original `setup.ps1` (Windows) and `setup.sh` (macOS/Linux) scripts remain in the deployment ZIP. Install a supported [Node.js LTS](https://nodejs.org/) first. In the extracted folder run `powershell -ExecutionPolicy Bypass -File .\setup.ps1` or `sh setup.sh`. Authorize the intended account. After the browser opens, return to the terminal and wait for the deployment and secret-installation commands to finish; copy the printed Worker URL and upload key into Midir. Ignore unrelated Cloudflare AI onboarding. These scripts are for new deployments; rerunning them rotates the key. The optional CLI scripts continue to use the existing defaults from `wrangler.toml` rather than the suggested browser-only names. If R2 provisioning fails, create the private bucket named in `wrangler.toml` first. Do not rerun against an existing working deployment just to update these instructions.
 
 ## Privacy and management
 

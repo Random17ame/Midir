@@ -86,7 +86,32 @@ export interface SkillObservation {
   fieldTypes?: number[];
 }
 
+export interface PlayerHPObservation {
+  at: number;
+  atMs?: number;
+  currentHp: number | null;
+  maxHp: number | null;
+  source: string;
+}
+
+export interface PlayerShieldObservation {
+  at: number;
+  atMs?: number;
+  active: boolean | null;
+  capacity: number | null;
+  damageReduction: number | null;
+  source: string;
+  attackerId?: string;
+}
+
+export interface PlayerHealthHistory {
+  hp?: PlayerHPObservation[] | null;
+  overshield?: PlayerShieldObservation[] | null;
+}
+
 export interface PlayerStats {
+  healthHistory?: PlayerHealthHistory;
+
   id: string;
   name: string;
   talentIcon?: string;

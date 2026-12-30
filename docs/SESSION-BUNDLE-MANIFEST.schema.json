@@ -104,6 +104,9 @@
               },
               "ownedEntities": {
                 "const": 1
+              },
+              "playerHealth": {
+                "const": 1
               }
             }
           },

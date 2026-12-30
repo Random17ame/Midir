@@ -15,6 +15,7 @@ const (
 	eventIdEntityHPUpdate
 	eventIdSkillObservation         // combat-gated raw evidence; interpreted at save/export
 	eventIdOwnedEntityObservation   // identity-only combat-start cache snapshot
+	eventIdPlayerHealthBaseline     // combat-entry cached player state, not a packet observation
 	eventIdSessionSummary   eventId = 9999
 )
 
@@ -33,6 +34,7 @@ type eventEntityRevive struct {
 type eventBase struct {
 	EventId eventId
 	At      int64
+	AtMs    int64 `json:"AtMs,omitempty"` // precise timestamp when recorded; legacy uses At
 	Id      string
 }
 
@@ -134,4 +136,15 @@ type eventSkillObservation struct {
 	ActorVerified bool     `json:"ActorVerified,omitempty"`
 	Fields        []string `json:"Fields,omitempty"`
 	FieldTypes    []uint8  `json:"FieldTypes,omitempty"`
+}
+
+
+// eventPlayerHealthBaseline preserves available cached state at the combat gate.
+// Unknown shield state is omitted, not represented as a zero-capacity shield.
+type eventPlayerHealthBaseline struct {
+	eventBase
+	CurrentHP float32 `json:"currentHp"`
+	MaxHP float32 `json:"maxHp"`
+	VeilMetadata *string `json:"veilMetadata,omitempty"`
+	VeilActive *bool `json:"veilActive,omitempty"`
 }

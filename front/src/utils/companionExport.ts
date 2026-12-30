@@ -1,4 +1,5 @@
 import { exactConditionSource } from './conditionSource';
+import { exportPlayerHealth } from './playerHealthEvidence';
 import { selectReportPlayers, canonicalReportScope, type ReportPlayerScope } from './reportPlayers';
 import { PET_DAMAGE_SKILL_ID, PET_DAMAGE_SKILL_LABEL } from './petLabels';
 import { resolvePlayerArcana, resolvePlayerArcanaForIds } from './arcanaEncounter';
@@ -46,6 +47,7 @@ export function buildCompanionExport(summary: FightSummary, title: string, scope
     deathTimes: (p.deaths || []).map(at => relative(at, start)).filter((at): at is number => at !== null && at >= 0 && (duration === null || at <= duration)),
     reviveTimes: (p.revives || []).map(at => relative(at, start)).filter((at): at is number => at !== null && at >= 0 && (duration === null || at <= duration)),
     conditions: conditions(p.overallStats?.conditions, start),
+    health: exportPlayerHealth(p.healthHistory, start),
     skills: Object.entries(targetId ? targetMembers.reduce((acc,id)=>{
       const by=p.damageByTarget?.[id];for(const [k,v] of Object.entries(by?.skills||{})) {
         const key=Number(k); const old=acc[key];
@@ -82,6 +84,7 @@ export function buildCompanionExport(summary: FightSummary, title: string, scope
   });
   return {
     format: 'midir-companion', version: 1, timeUnit: 'seconds', timeOrigin: 'encounter-start',
+    playerHealthSchemaVersion: 1,
     // Session-wide identity context is not a damage/participation claim. Keep
     // non-damaging and despawned pets, including sources owned by an unselected
     // player, for joins to the original condition attacker ID.

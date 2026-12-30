@@ -1,10 +1,10 @@
-# Skill Recording & Portable Export — Developer Reference (Midir-64.o)
+# Skill Recording & Portable Export — Developer Reference (Midir-64.q)
 
 **Purpose:** Current data contract and best-supported packet interpretations for the Companion. This document describes **what the source does now**, rather than every experiment that led here. Superseded hypotheses are omitted, and unverified dungeon/packet interpretations are marked explicitly. Build success alone does not validate inferred gameplay mechanics.
 
 **Session library:** Saved-session listing transfers compact metadata using a separate derived catalog. The full saved-summary/log endpoints remain authoritative for damage, condition, observation and export evidence. Do not use catalog summaries for replay or scoring. See [Session database](DATABASE-REFERENCE.md#session-library-and-database-layout).
 
-**Current release identifiers:** ordinary session/bundle exporter `64.o`, leaderboard scoring v7, database and existing evidence schemas v1. A release-number change alone is not a scoring or schema migration.
+**Current release identifiers:** ordinary session/bundle exporter `64.q`, leaderboard scoring v7, database and existing evidence schemas v1. A release-number change alone is not a scoring or schema migration.
 
 ## 1. Pipeline and source map
 
@@ -199,6 +199,49 @@ Both individual HTML and batch ZIP embed the following additive object fields in
 - Condition interval `attackerId` is still the original source ID, not a rewritten owner ID. Go adds exact string `attackerEntityId` beside the legacy numeric field in its interval JSON for the frontend. The exporter uses this exact decimal ID; unsafe legacy JS numbers without a precise string become null rather than a fabricated ID.
 
 Join the condition's `attackerId` to `ownedEntities[].entityId`, then use an unambiguous observed owner ID matching the appropriate player identity. Keep primary and secondary owners separate; secondary ownership is not proof of a player caster. The array is session-wide context even in selected-target/player reports because an excluded player or pet can apply a condition to a selected target. It includes non-damaging pets and despawned pets, not merely damage contributors. Multiple pets of the same race/name never collapse across entity IDs; unknown or conflicting ownership remains unassigned. Do not infer a debuff application or buff duration from a hit, appearance, or identity. Previously suppressed refreshes or missing condition events cannot be recovered by this identity addition. Raw events, grouped damage totals, and existing condition uptime reconstruction are not changed for historical logs. New identity snapshots can recover ownership previously missing from new recordings.
+
+### Player HP and Veil of Life observations
+
+Player health is independent of outgoing/incoming damage and boss HP. Saved
+replay reads ordinary entity appearances (EventId 1), HP updates (10),
+condition enables/disables (4/5), disappearances (2), and new cached player
+combat-entry baselines (13) before collapsing the condition interval history.
+New capture retains changed player HP/max HP values from public stat updates
+(28/30/31), without the enemy HP threshold or throttle; unchanged tuples are
+discarded. Enemy sampling and the existing damage and live healing meters
+remain unchanged. Cached baselines are bounded by the existing combat gate
+and available queue capacity; they describe the latest observed cached state,
+not an independently timed server snapshot. Ordinary maximum HP remains
+BaseHP + AdditionalHP; stat 31 is not overshield.
+
+HTML and bundled HTML add `companion.playerHealthSchemaVersion: 1` and a
+`health` object on each selected `companion.players[]` row. Join by the
+existing exact string `entityId`. No change to Companion v1, report identity,
+damage calculations, or existing encounter schemas. The optional manifest
+`dataSchemas.playerHealth: 1` identifies this additive evidence.
+
+- `hpEvidence` and `overshieldEvidence`: `recorded` or `unavailable`, independently. Recorded means at least one valid observation (not complete coverage).
+- `hp[]`: `time` (seconds relative to encounter/session origin, may be negative), `timePrecision` (`second` or `millisecond`), `currentHp`, `maxHp` (numbers or null), `source` (`appearance`, `stat-update`, `combat-baseline`, `disappear`). Negative HP is preserved, as is explicit zero. Invalid or absent pairs are null, not 0.
+- `overshield[]`: same `time` / `timePrecision`, `active` (boolean or null), `capacity` (SBBV, nonnegative number or null), `damageReduction` (SBBDDR, fraction 0–1 or null), `attackerId` (exact decimal source ID or null), `source` (`appearance`, `combat-baseline`, `condition-enable`, `condition-disable`, `disappear`). A recorded removal or condition-list absence yields inactive/zero; unavailable state yields null. A known active shield may have unknown capacity or reduction. A cached baseline uses tracked condition state, not an inferred new shield cast. No shield amount is added to ordinary maximum HP.
+
+Use the newest observed state at or before a replay position, preserving
+array order for timestamp ties. Do not apply damage a second time to an
+observed HP value, infer a shield consumption amount from damage, carry known
+values through an explicit unavailable/disappear point, or infer the exact
+post-hit state from a last-known observation. Percentage is calculated by the
+consumer from valid HP / Max HP, with display clamping separate from the raw
+value. The same selected players' session-wide observations remain available in
+selected-target reports for encounter-window projection; no unselected player
+health is added. Private display masking has the same limitations as earlier
+reports. Older logs can be re-exported without migration; missing stat packets,
+previously throttled updates, missing appearance/condition records, and
+deduplicated identical-condition refreshes cannot be recreated. Legacy
+timestamps use seconds. New HP, appearance, disappearance and condition
+records carry millisecond timing where observed; the existing condition
+debounce may align a rapid replacement's disable and enable. Same-time
+replacement records are ordered evidence, not proof of a period with no shield.
+The existing Minimalist Mode healing completeness flag is unchanged; this
+state evidence is not a measure of shield generation or healing totals.
 
 ### Encounter-scoped Arcana evidence
 

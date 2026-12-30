@@ -112,7 +112,7 @@ function readZip(bytes){
 async function bundle(items,filename,createdAt=fixed){
   const result=await makeSessionBundle(items,createdAt), bytes=Buffer.from(await result.blob.arrayBuffer());
   const files=readZip(bytes),manifest=JSON.parse(files.get('manifest.json'));
-  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.o');
+  assert.equal(manifest.format,'midir-session-bundle');assert.equal(manifest.schemaVersion,1);assert.equal(manifest.exporterVersion,'64.q');
   assert.equal(manifest.createdAt,createdAt);assert.equal(manifest.sessionCount,items.length);assert.equal(files.size,items.length+1);
   assert.equal(manifest.sessions.length,items.length);
   const seen=new Set();
@@ -124,7 +124,7 @@ async function bundle(items,filename,createdAt=fixed){
     assert.equal(e.payloadSha256,sha(payload));assert.equal(e.fileSha256,sha(file));assert.equal(payload,items[i].payload);
     const p=JSON.parse(payload);assert.equal(e.id,p.exportMetadata.id);assert.equal(e.id,items[i].metadata.id);assert.equal(e.startAt,p.exportMetadata.startAt);assert.equal(e.endAt,p.exportMetadata.endAt);
     assert.deepEqual(e.scope,p.exportMetadata.scope);assert.equal(e.healingIncomplete,p.exportMetadata.healingIncomplete);
-    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);assert.equal(e.dataSchemas.damageTaken,p.damageTakenSchemaVersion);assert.equal(e.dataSchemas.ownedEntities,p.companion.ownedEntitiesSchemaVersion);
+    assert.equal(e.dataSchemaVersion,p.companion.version);assert.equal(e.dataSchemas.skillUse,p.skillUseSchemaVersion);assert.equal(e.dataSchemas.skillObservation,p.skillObservationSchemaVersion);assert.equal(e.dataSchemas.damageHit,p.damageHitSchemaVersion);assert.equal(e.dataSchemas.encounter,p.encounterSchemaVersion);assert.equal(e.dataSchemas.timeShift,p.timeShiftSchemaVersion);assert.equal(e.dataSchemas.damageTaken,p.damageTakenSchemaVersion);assert.equal(e.dataSchemas.ownedEntities,p.companion.ownedEntitiesSchemaVersion);assert.equal(e.dataSchemas.playerHealth,p.companion.playerHealthSchemaVersion);
   }
   if(fixtureDir&&filename)fs.writeFileSync(path.join(fixtureDir,filename),bytes);
   return {manifest,files,size:bytes.length,bytes};
@@ -376,10 +376,62 @@ async function main(){
     await bundle([prepareBundleReport(replay,'Replay','replay.ndjson','all',names)],'owned-entities-replay.zip');
   }
   console.log('Owned entity identity: exact instance joins, non-damaging and conflicting ownership, scope and ZIP parity passed.');
+  // Player HP and shield are independent of hits, including negative HP,
+  // max HP changes, unchanged damage, missing state and scoped/ZIP exports.
+  const health=structuredClone(A);health.recordingId=id(94);
+  health.players[playerId].healthHistory={
+    hp:[
+      {at:start-1,currentHp:900,maxHp:1000,source:'appearance'},
+      {at:start+1,atMs:(start+1)*1000+125,currentHp:700,maxHp:1000,source:'stat-update'},
+      {at:start+1,atMs:(start+1)*1000+450,currentHp:-12,maxHp:1200,source:'stat-update'},
+      {at:start+2,currentHp:0,maxHp:1200,source:'stat-update'},
+      {at:start+3,currentHp:null,maxHp:null,source:'disappear'},
+      {at:start+5,currentHp:1200,maxHp:1200,source:'appearance'}
+    ],
+    overshield:[
+      {at:start,active:true,capacity:1500,damageReduction:.55,attackerId:'90071992547409933',source:'combat-baseline'},
+      {at:start+1,atMs:(start+1)*1000+250,active:true,capacity:100,damageReduction:.55,source:'condition-enable'},
+      {at:start+1,atMs:(start+1)*1000+500,active:false,capacity:0,damageReduction:0,source:'condition-disable'},
+      {at:start+3,active:null,capacity:null,damageReduction:null,source:'disappear'},
+      {at:start+5,active:true,capacity:null,damageReduction:.4,source:'appearance'}
+    ]
+  };
+  for(const [scope,target,privateIds] of [['all','',[]],[playerId,targetId,[playerId]]]){
+    const data=JSON.parse(extract(buildPortableReportHTML(health,'Health fixture',scope,names,target,privateIds)));
+    assert.equal(data.companion.playerHealthSchemaVersion,1);
+    const actual=data.companion.players.find(p=>p.entityId===playerId).health;
+    assert.equal(actual.hpEvidence,'recorded');assert.equal(actual.overshieldEvidence,'recorded');
+    assert.deepEqual(actual.hp.map(p=>p.currentHp),[900,700,-12,0,null,1200]);
+    assert.deepEqual(actual.hp.map(p=>p.maxHp),[1000,1000,1200,1200,null,1200]);
+    assert.deepEqual(actual.hp.map(p=>p.time),[-1,1.125,1.45,2,3,5]);
+    assert.equal(actual.hp[1].timePrecision,'millisecond');assert.equal(actual.hp[0].timePrecision,'second');
+    assert.deepEqual(actual.overshield.map(p=>p.capacity),[1500,100,0,null,null]);
+    assert.equal(actual.overshield[0].attackerId,'90071992547409933');
+    assert.equal(actual.overshield[1].damageReduction,.55);
+    assert.equal(actual.overshield[4].active,true);
+    assert.equal(actual.hp[2].maxHp,1200,'shield capacity must never inflate max HP');
+    assert.equal(data.damageHitEvents.length,A.players[playerId].damageEvents.length);
+  }
+  const healthEntry=prepareBundleReport(health,'Health fixture','health.ndjson','all',names);
+  await bundle([healthEntry],'player-health.zip');
+  const absent=unavailable.companion.players.find(p=>p.entityId===playerId).health;
+  assert.equal(absent.hpEvidence,'unavailable');assert.equal(absent.overshieldEvidence,'unavailable');
+  assert.deepEqual(absent.hp,[]);assert.deepEqual(absent.overshield,[]);
+  if(fixtureDir && fs.existsSync(path.join(fixtureDir,'player-health-summary.json'))){
+    const replay=JSON.parse(fs.readFileSync(path.join(fixtureDir,'player-health-summary.json'),'utf8'));
+    const report=JSON.parse(buildPortableReportPayload(replay,'Replay HP','all',names));
+    const one=report.companion.players.find(p=>p.entityId==='741101').health;
+    const two=report.companion.players.find(p=>p.entityId==='741102').health;
+    assert.deepEqual(one.hp.map(p=>p.currentHp),[900,700,-12,0,null,1200]);
+    assert.deepEqual(one.overshield.map(p=>p.capacity),[1500,100,0,null,0]);
+    assert.equal(two.hp[0].currentHp,400);
+    await bundle([prepareBundleReport(replay,'Replay HP','health-replay.ndjson','all',names)],'player-health-replay.zip');
+  }
+  console.log('Player health: absolute HP, max HP, separate shield updates, explicit gaps, precise timing, scope and ZIP passed.');
   const oldHtml=buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names);
   if(process.env.MIDIR_BASELINE_FRONT){
     const baseline=load('portableReport',process.env.MIDIR_BASELINE_FRONT);
-    const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}if(!prior.companion.ownedEntitiesSchemaVersion){delete p.companion.ownedEntitiesSchemaVersion;delete p.companion.ownedEntityEvidence;delete p.companion.ownedEntities;}return p;};
+    const alignTS=(p,prior)=>{if(!prior.timeShiftSchemaVersion){delete p.timeShift;delete p.timeShiftSchemaVersion;}if(!prior.companion.ownedEntitiesSchemaVersion){delete p.companion.ownedEntitiesSchemaVersion;delete p.companion.ownedEntityEvidence;delete p.companion.ownedEntities;}if(!prior.companion.playerHealthSchemaVersion){delete p.companion.playerHealthSchemaVersion;for(const player of p.companion.players)delete player.health;}return p;};
     const oldPrior=JSON.parse(extract(baseline.buildPortableReportHTML({...C,recordingId:undefined},'Historical summary','all',names)));
     assert.deepEqual(alignTS(JSON.parse(extract(oldHtml)),oldPrior),oldPrior);
     for(const s of [A,B,C,pall,tsFixture,music,tuan]){

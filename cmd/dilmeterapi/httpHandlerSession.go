@@ -277,6 +277,13 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 	skillUsesByPlayer := make(map[string][]SkillUseEvent)
 	// HP history tracking by Target/Entity ID
 	hpHistoryByTarget := make(map[string][]TargetHPPoint)
+	playerHealth := make(map[string]*PlayerHealthHistory)
+	healthCandidates := make(map[string]bool)
+	if savedSessionSummary != nil {
+		for _, p := range savedSessionSummary.Players {
+			if parseUint64(p.ID) != 0 { healthCandidates[p.ID] = true }
+		}
+	}
 	// Player deaths history by Player ID
 	playerDeaths := make(map[string][]int64)
 	playerRevives := make(map[string][]int64)
@@ -286,6 +293,16 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 		var baseEvent eventBase
 		if err := json.Unmarshal(line, &baseEvent); err != nil {
 			continue
+		}
+
+		if healthEventRelevant(baseEvent.EventId) {
+			if candidate, checked := healthCandidates[baseEvent.Id]; !checked {
+				_, candidate = playerCache.Get(parseUint64(baseEvent.Id))
+				healthCandidates[baseEvent.Id] = candidate
+			}
+			if healthCandidates[baseEvent.Id] {
+				collectPlayerHealth(playerHealth, baseEvent, line)
+			}
 		}
 
 		switch baseEvent.EventId {
@@ -563,6 +580,7 @@ func generateSummaryFromFile(logPath string, includeNaming bool) (*FightSummary,
 	attachSkillGroupsFromDamageEvents(&summary, allDamageEvents, startTime)
 	// Restore support-only participants before attaching observations.
 	applySavedSupportAndSkillData(&summary, savedSessionSummary)
+	attachPlayerHealth(&summary, playerHealth)
 	finishOwnedEntities(ownedEntities, entitiesInLog, summary.Players, ambiguousOwned)
 	summary.OwnedEntities = ownedEntities
 	summary.OwnedEntitiesAvailable = true

@@ -137,3 +137,44 @@ MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures npm test
 ```
 
 The Go toolchain was unavailable for this revision's verification; backend compilation, the integrated replay fixture, live pet capture and Companion consumption remain to be verified. Older sessions can recover only the identity evidence actually recorded.
+
+**Player HP and Veil of Life (64.p):** The full frontend suite, Vue typecheck
+and Vite production build passed on Node 24.24.0. Baseline 64.o payload
+comparison passed, excluding only the additive player health evidence and
+exporter version. HTML/ZIP regression covers positive, negative and zero HP,
+changed maximum HP, millisecond/legacy second clocks, separate shield
+capacity/reduction changes, exact IDs, gaps, scope, and old summaries without
+health evidence. Independently inspected the supplied historical Crom Abyss
+NDJSON: the four numeric player IDs have 6,760 / 164 / 118 / 62 valid HP
+observations (appearance plus stat updates); one contains 85 negative-HP
+values. The recording also contains direct and appearance-nested condition
+999 observations. This is a raw-record inspection, not a verified Go replay.
+The original private capture is not distributed. The actual Go toolchain
+was unavailable in the packaging environment; new backend fixtures and
+current live capture still require verification on the supported build host.
+
+After building the embedded frontend, run from the project root:
+
+```sh
+MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures go test -count=1 -run 'TestPlayerHealth' ./cmd/dilmeterapi
+cd front
+MIDIR_BUNDLE_FIXTURES=/tmp/midir-fixtures npm test
+```
+
+Test a live party with full and damaged HP, changes to maximum HP, shield
+application/replacement/consumption/removal, revival and player visibility
+changes. Reopen and export both individual HTML and batch ZIP. Compare the
+observed values with in-game displays; a missing server update is not a zero
+or an exact post-hit value. Actual remote-party update frequency and shield
+consumption semantics remain to be validated with gameplay.
+
+**Beginner Share Links setup (64.q):** All frontend regression tests,
+Vue typecheck and the production Vite build passed on Node 24.24.0. The
+suite verifies the eight setup steps, sidebar navigation, exact binding and
+secret names, and preserved setup controls; existing Worker tests pass.
+The embedded setup ZIP's README matches the primary guide and its code,
+configuration and scripts match the previous release byte-for-byte.
+The Worker service protocol and report evidence schemas are unchanged;
+no Worker redeployment is required for this wording update. The Go
+toolchain and live Cloudflare deployment/UI testing were not available
+in this environment.
